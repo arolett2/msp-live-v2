@@ -137,10 +137,10 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
       voice.said[name] = { value, at }
       if (has?.value === value) continue
       if (has) {
-        const holder = has.source === source ? undefined : aircraft.voices.get(has.source)?.said[name]
+        const holder = aircraft.voices.get(has.source)?.said[name]
         const confirmedAt = holder?.value === has.value ? holder.at : has.asOf
         if (at < confirmedAt) continue
-        if (has.source !== source && said?.value === value && at - confirmedAt <= NEW_START_MS) continue
+        if (said?.value === value && at - confirmedAt <= NEW_START_MS) continue
       }
       after[name] = { value, basis: 'reported', source, asOf: at }
       changed = true
@@ -217,7 +217,6 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     if (passed === 0) return
     for (const aircraft of known.values()) {
       for (const [source, voice] of aircraft.voices) if (working.has(source)) voice.silentMs += passed
-      if (!aircraft.track) continue
       const state = situation(aircraft)
       if (state === 'missing') aircraft.missingMs += passed
       if (state === 'held' && working.size > 0) aircraft.heldMs += passed
@@ -237,8 +236,6 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
       const inStream = [...aircraft.voices].some(([source, voice]) => working.get(source)?.mode === 'stream' && voice.silentMs < STREAM_SILENCE_MS)
       if ((state === 'missing' && aircraft.missingMs >= limits.removeAfterMs && !inStream) || aircraft.heldMs >= limits.holdMaxMs) {
         aircraft.track = undefined
-        aircraft.missingMs = aircraft.heldMs = 0
-        for (const voice of aircraft.voices.values()) voice.said = {}
         shown.delete(aircraftId)
         events.push({ type: 'removed', aircraftId })
       } else if (track.held !== (state === 'held')) {

@@ -91,12 +91,12 @@ test('the same report again changes nothing, though its age is rounded to a tent
 
 test('a copy repeated by a provider with a fast clock grows old, goes, and does not come back', () => {
   const m = setUp([{ id: 'a' }])
-  const copy = [row(0, { observedAt: T + 29 * S })]
-  m.say(0, 'a', copy, 30 * S)
+  const copy = [row(0, { observedAt: T + 599 * S })]
+  m.say(0, 'a', copy, 600 * S)
   assert.equal(m.seen(), -1 * S)
   let gone: Ms | undefined
   for (let at = 2 * S; at <= 400 * S; at += 2 * S) {
-    m.say(at, 'a', copy, 30 * S)
+    m.say(at, 'a', copy, 600 * S)
     if (!m.track()) gone ??= at
     else assert.ok(gone === undefined && m.seen() === -1 * S, `back or renewed at ${at}`)
   }
@@ -206,7 +206,7 @@ test('a jump is rejected, and accepted when the next report of that source agree
   assert.equal(at(4, 0), true)
   assert.equal(at(6, 10_101), false)
   assert.equal(at(8, 200), true, 'back in place')
-  assert.equal(at(10, 30_000), false, 'an earlier jump confirms nothing')
+  assert.equal(at(10, 10_500), false, 'an earlier jump confirms nothing')
   assert.equal(at(12, -30_000), false, 'does not agree')
   assert.equal(at(14, -30_000), true)
 })
@@ -275,6 +275,13 @@ test('identity comes from reports that do not win the position too, as an update
   // The position is the same; the callsign is news.
   assert.deepEqual(kinds(m.say(5 * S, 'a', [row(2 * S, { callsign: 'TST9' })])), ['updated'])
   assert.equal(m.track()!.identity.callsign!.value, 'TST9')
+})
+
+test('identity: a late report does not bring back what the same source said before', () => {
+  const m = setUp([{ id: 'a' }])
+  for (const s of [0, 10]) m.say(s * S, 'a', [row(s * S, { callsign: 'TST2' })])
+  m.say(12 * S, 'a', [row(5 * S, { callsign: 'TST1' })])
+  assert.equal(m.track()!.identity.callsign!.value, 'TST2')
 })
 
 test('two sources that disagree do not change a field back and forth', () => {
@@ -385,6 +392,24 @@ test('the 10 minutes count only while the partial source works', () => {
   assert.equal(goneAt(m, 901 * S, 2000 * S), 1500 * S)
 })
 
+test('each time it is held the 10 minutes start again', () => {
+  const m = setUp([{ id: 'a' }, { id: 'near', partial: true }])
+  m.say(0, 'a', [row(0)])
+  m.works(0, { a: false })
+  m.tick(500 * S)
+  m.works(501 * S, { a: true }); m.say(501 * S, 'a', [row(501 * S)])
+  m.works(502 * S, { a: false })
+  assert.equal(goneAt(m, 503 * S, 2000 * S), 1102 * S)
+})
+
+test('a source of something else has no say', () => {
+  const m = setUp([{ id: 'a' }, { id: 'weather', provides: ['weather'] }])
+  m.say(0, 'a', [row(0)])
+  m.works(0, { a: false })
+  assert.equal(goneAt(m, 1 * S, 900 * S), undefined)
+  assert.equal(m.track()!.held, true)
+})
+
 test('a partial source decides about an aircraft it was the last to hear, and not about one another heard later', () => {
   const own = setUp([{ id: 'a' }, { id: 'near', partial: true }])
   own.say(0, 'near', [row(0)])
@@ -466,6 +491,9 @@ test('tracks from before a restart: kept, held while nobody works, and removed b
   assert.deepEqual(m.say(300 * S, 'a', [row(299 * S)]).map((event) => event.type === 'accepted' && event.track.identity.callsign?.value), ['TST1'])
   m.say(330 * S, 'a', [row(329 * S)])
   assert.deepEqual([...m.merge.tracks().keys()], [ID])
+  // What a stream had keeps its 60 s.
+  const stream = setUp([{ id: 'a', mode: 'stream' }], { tracks: [...old.merge.tracks().values()] })
+  assert.equal(goneAt(stream, 1 * S, 100 * S), 60 * S)
   // An older report than the one saved is still old.
   const again = setUp([{ id: 'a' }], { tracks: [...old.merge.tracks().values()] })
   assert.deepEqual(again.say(10 * S, 'a', [row(-1 * S), row(0)]), [])
