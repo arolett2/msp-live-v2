@@ -9,7 +9,7 @@ export const HISTORY = {
 } as const
 
 export interface HistoryStore {
-  offer(frame: () => RecordedFrame): boolean // never two within 4 s, nor more than one per 5 s plus one; calls `frame` only when one is due
+  offer(frame: () => RecordedFrame): boolean // never two within 5 s; calls `frame` only when one is due
   add(frame: RecordedFrame): void      // always, in time order; for simulated history and the tools
   addMovements(movements: Movement[]): void // same id: the newer replaces the older
   range(from: Ms, to: Ms): RecordedFrame[] // no length limit; the API sets it

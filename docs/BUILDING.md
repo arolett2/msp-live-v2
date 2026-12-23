@@ -43,6 +43,9 @@ For anyone, person or agent, working on this repository. [`SPEC.md`](../SPEC.md)
 - One branch and worktree for each task: `tools/dev/worktree.sh <task>` makes `.work/<task>` on branch `task/<task>`,
   with its own copy of `node_modules`. Without that copy, Node would find the main folder's packages and test the wrong
   code.
+- `tools/dev/merge.sh <task> <through> [builder|author|lead]` is the only way into `main`. It merges `main` into your branch,
+  refuses files your role may not change, runs the typecheck, the unit tests and `verify --through <through>`, then
+  moves `main` forward. Never commit in the main folder.
 - Before `git add -A`, look at `git status`. Never commit `node_modules`, a link to it, `plugins/`, `data/` or `dist/`.
 - Small commits. The message says what changed and why, in a sentence.
 - Record a decision the spec leaves open in `docs/DECISIONS.md`: the decision, why, and what would change it.

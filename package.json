@@ -14,7 +14,13 @@
   ],
   "scripts": {
     "start": "node packages/server/src/main.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test:unit": "node tools/dev/unit.ts",
+    "verify": "node tools/verify.ts",
+    "verify:private": "node tools/verify.ts --command verify:private",
+    "verify:perf": "node tools/verify.ts --command verify:perf",
+    "verify:install": "node tools/verify.ts --command verify:install",
+    "verify:mutants": "node tools/mutants.ts"
   },
   "dependencies": {
     "cesium": "1.148.1"

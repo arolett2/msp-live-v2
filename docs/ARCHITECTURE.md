@@ -180,7 +180,7 @@ alone and reported. With history off, only `request-counts.json` is written. Whi
 simulated, by `--simulate` or by the settings, `createApp` does not touch `storage`: history is in memory, under the same
 24 hours and at most 40 MB compressed.
 
-Frames are never less than 4 s apart, and never more than one per 5 s passed plus one, as in the old `record()`.
+Frames are never less than 5 s apart.
 
 Two private files, both ignored by git:
 
