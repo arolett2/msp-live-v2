@@ -1,0 +1,11 @@
+# no trailing slash: a symlink with this name must be ignored too
+node_modules
+plugins
+config.json
+data
+dist
+.work
+test-results
+*.log
+.DS_Store
+.env*

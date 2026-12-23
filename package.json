@@ -1,0 +1,29 @@
+{
+  "name": "msp-live-v2",
+  "version": "2.0.0-rc.0",
+  "description": "A live 3D view of the aircraft at and around an airport, built from pluggable sources",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "sources/*"
+  ],
+  "scripts": {
+    "start": "node packages/server/src/main.ts"
+  },
+  "dependencies": {
+    "cesium": "1.148.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "ts-json-schema-generator": "2.10.0",
+    "typescript": "5.9.3"
+  }
+}

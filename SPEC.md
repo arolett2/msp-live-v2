@@ -1,0 +1,796 @@
+# Live airport viewer: specification for a clean build
+
+Status: revision 3, 2026-12-23, after two rounds of review by three independent reviewers. Nothing here is built yet.
+
+| File | What it is |
+| --- | --- |
+| `SPEC.md` | What to build, how it must behave, and how we know it is finished |
+| [`spec/contracts.ts`](spec/contracts.ts) | The interfaces, as code that compiles. Where prose and this file differ, this file wins |
+| [`spec/contracts.examples.ts`](spec/contracts.examples.ts) | Real awkward cases written in those types |
+| [`spec/PARITY.md`](spec/PARITY.md) | Every feature to carry over, one row each, with its numbers and its test |
+
+## 1. Summary
+
+Rebuild the private MSP Live app as **MSP Live v2**, a project with three parts that meet only at written interfaces:
+
+1. **Sources**: small plugins that each fetch one kind of data.
+2. **Core**: combines what the sources say into one picture of each flight, and serves it through an API.
+3. **Viewer**: the 3D page and the ground map, which know only the API.
+
+An airport becomes a folder of data. Anything with restrictive terms becomes a private plugin outside the public
+repository. The build keeps the old app's **features and proven rules, and leaves its faults behind**. Section 3
+lists every deliberate difference.
+
+The build runs from start to finish without questions and ends with a **release candidate** for the owner to try.
+Making anything public is a separate step that only the owner takes.
+
+## 2. What "the same as the old app" means
+
+"Old app" means the private MSP Live repository at commit d10f0ca. The builder gets its path in the environment
+variable `OLD_APP` and never changes it.
+
+When two descriptions disagree, the higher one wins:
+
+1. `spec/contracts.ts`
+2. This document, including the changes in section 3
+3. `spec/PARITY.md`
+4. The old app's code, for anything the first three do not mention
+
+Rule 4 matters. Something the old app does that nobody wrote down here is still wanted, unless it is a fault. The
+builder adds a row for it to `PARITY.md` and carries it over.
+
+**A fault is not a feature.** If the builder finds old behaviour that is plainly wrong:
+
+- Fix it when the right behaviour is clear and the fix is small.
+- Add it to section 3 with before, after, reason and test, marked "found while building".
+- A change to a status rule also needs proof: no accuracy figure on the private recordings may get worse.
+- If the right behaviour is a matter of taste, keep the old behaviour and list it in the final report.
+
+## 3. Changed on purpose
+
+The owner can veto any row. A test that compares old and new treats these rows, and no others, as allowed
+differences.
+
+### Faults we fix
+
+| ID | Old behaviour | New behaviour | Why | Test |
+| --- | --- | --- | --- | --- |
+| C-01 | Altitudes are shown uncorrected for the day's air pressure. The old notes measured them 180 to 250 ft high | Below 18,000 ft, corrected with the airport's weather report. If that is missing or over 90 min old, the panel says "pressure altitude" | The number shown was wrong | RES-6 |
+| C-02 | An aircraft once seen on the ground stays "on ground" until it exceeds 80 kt, so slow aircraft are miscounted | Two reports in a row that say airborne and at least 500 ft above the field also count as flying | Known mislabel in the old notes | ENG-7 |
+| C-03 | Arrival Cam assumes runway 30L when it cannot tell | It does not start without a runway; it offers its other choices | It stated a guess as fact | CAM-8 |
+| C-04 | Arrival Cam and the Tour return you to live, losing the replay you were watching. Arrival Cam also drops Follow | Every camera restores the replay time, speed, pause state, selection and Follow. Takeoff Cam already did. A Tour that plays to its end still finishes on the Airport view | Loses the user's place | CAM-7 |
+| C-05 | Arrival Cam changes to its rollout shot seconds after the drawn touchdown | It changes at the drawn touchdown. The caption still says "touchdown not observed" until a report confirms it | Looks late | CAM-2 |
+| C-06 | On the ground, the 3D page picks the nearest of several possible listing rows and shows its gate. The ground map withholds it | Both pages withhold the gate and city when more than one row is believable | The two pages could disagree, and one could be wrong | RES-2 |
+| C-07 | A cancelled or diverted listing row can be matched to an aircraft | Those rows are never matched. The code allows this fault; we have not seen it happen | A cancelled flight's gate is wrong for the aircraft in front of you | RES-3 |
+| C-08 | An aircraft whose latest row omits its type or registration loses them on screen | Identity is kept for as long as the aircraft is tracked; an empty field never erases a known one | Models and labels flicker | MRG-5 |
+| C-09 | History keeps 24 files, which can reach back more than 24 hours after a gap, and the newest file can exceed the disk cap | Data older than 24 hours is removed, and the cap includes every file | It did not do what it said | HIS-3 |
+| C-10 | A `#sel=` link to an aircraft that never appears fails silently after 60 s | A short message says it is not in range | Looks broken | VIEW-9 |
+| C-11 | Pressing Esc in the search box during a replay leaves the replay | Esc clears a search being typed first | Surprising loss of place | VIEW-10 |
+
+### Design changes
+
+| ID | Old behaviour | New behaviour | Why | Test |
+| --- | --- | --- | --- | --- |
+| C-20 | One feed at a time; the first that answers wins everything | Several at once, merged per aircraft; a source can also be marked standby | A home receiver and a public feed can fill each other's gaps | MRG-1 |
+| C-21 | adsb.lol first, adsb.fi as fallback. adsb.lol rejects this polling rate | adsb.fi first, adsb.lol standby | Fewer rejected requests | SRC-7 |
+| C-22 | Each browser tab decides arriving or departing | The server decides once | Tabs could disagree | ENG-3 |
+| C-23 | A replay works out status again from thinned data | A replay shows the status the engine gave at the time. Status that came only from the flight listing is not stored | Replay and live agree on everything we may record | HIS-1 |
+| C-24 | The provider's clock is believed | Age is never understated, and a suspect clock is flagged | Old data could look fresh | MRG-3 |
+| C-25 | The ground map's page fetches airport broadcasts from a third party itself | The server fetches them through a plugin | One place for limits and credits | PUB-3 |
+| C-26 | Debug addresses are always on, change state with GET and reveal a folder path | Development mode only, POST only, no paths | Safe to share | API-4 |
+| C-27 | Any Host header is accepted | Only this computer and names you list | Blocks hostile web pages from reading your server | API-4 |
+| C-28 | MSP is written into code and text | Airport values come from the airport pack | Any airport | ENG-4 |
+| C-29 | Esri imagery, whose terms for this use we have not confirmed | USGS imagery by default, with runways, taxiways and terminals drawn on top up close. A map is a drop-in folder, so your copy keeps Esri as a private one | Safe to publish. **Close-up ground detail is worse in the public default** | PUB-2 |
+| C-30 | Flight board, broadcasts and audio links are built in | Private plugins, installed in the owner's copy | Their terms do not clearly allow us to publish them | SRC-4 |
+| C-31 | Port 5400; settings in environment variables | Port 5500; a settings file, with the old variables still honoured | Runs beside the old app | API-7 |
+| C-32 | A new aircraft model means editing a generator script, a type table and a metadata file | Put a folder with a 3D file and a short `model.json` in `visuals/aircraft/`. No code changes | Better models should be easy to add | MDL-1 |
+
+**Not carried over:** old recordings (they expire in 24 hours anyway), one-off evidence scripts, reports and design
+studies.
+
+### Known limits we are not fixing
+
+These need new recordings or better data, not a rewrite. The page must not claim otherwise.
+
+- **Starting with no history.** The old rules then called 12 of 55 flights from smaller nearby airports MSP's own.
+  Saved state (section 7) makes such starts rare.
+- A small aircraft flying level toward MSP can read as arriving.
+- Database routes for airline flights are often out of date. They stay marked "best effort".
+- Runways and arriving or departing are inferred. Feeds do not report them.
+- Drawn positions drift in turns between reports; the old app measured a median of 63 m.
+
+## 4. Goals
+
+1. Everything in `PARITY.md` works, apart from the changes above.
+2. Adding a source needs one folder and no edits to core or viewer.
+3. Several sources of one kind run at once, and the best current report wins for each aircraft.
+4. Every displayed fact can say where it came from, how old it is, and whether it was observed, reported or inferred.
+5. The public repository contains nothing we lack the right to share.
+6. It runs from a fresh clone with no keys and no accounts.
+7. Another airport needs a new data folder, not new code.
+8. A better aircraft model needs a new folder, not new code. Other visuals can follow the same way later.
+
+**Not goals:** a hosted public service, navigation or safety use, a plugin marketplace, protection from malicious
+plugins, turning radio speech into text.
+
+## 5. Architecture
+
+```
+ sources/ (plugins)            core (Node)                          viewer (browser)
+ ------------------            -----------                          ----------------
+ positions, weather,  ----->   scheduler: limits, back-off
+ schedule, bulletins,          merge: one track per aircraft  --->  client store
+ links                         engine: status, runways, legs  API   3D page
+                               resolver: route, schedule, gate v1   ground map
+ routes  <--- on request ---   history: record, replay        --->  cameras
+
+ airports/kmsp: position, runways, nearby fields, views, classifier settings, default map
+```
+
+| Choice | Why | What we give up |
+| --- | --- | --- |
+| Clean build | Restricted data and one-airport assumptions run through the old code and its history | A larger job up front |
+| Port the flight rules | They hold fixes for faults found only on real traffic | Some dense code comes along |
+| Core does timing, retries and limits | A mistake there gets us blocked by a free service | Plugins have less freedom |
+| Status decided on the server | One answer for every tab, testable without a browser | The server does more |
+| One shape for live, replay and simulation | One code path, so tests on made-up traffic exercise the real one | The simulator must be realistic |
+| Restricted sources are private plugins | The owner keeps them and the public copy stays clean | Public users see fewer facts |
+
+### Packages
+
+```
+packages/model        types from contracts.ts, validation, history decoding, wording of facts
+packages/engine       classifier, take-off, runways, movements, legs, schedule matching, route rules
+packages/motion       prediction, wheel contact, attitude, coasting, geometry, sun position
+packages/source-kit   helpers and the conformance test for plugin authors
+packages/server       scheduler, merge, resolver, history, API
+packages/viewer       3D page, ground map, cameras
+sources/*             public plugins
+visuals/aircraft/*    aircraft models, one folder each
+visuals/map/*         maps, one folder each
+airports/kmsp         airport pack;  airports/testfield is the made-up airport used in tests
+plugins/              private plugins, models and settings; ignored by git
+tests/                acceptance tests, invented fixtures, deliberate faults
+```
+
+Rules, each checked by `PUB-3`:
+
+- Sources import only `source-kit` and `model`.
+- `engine`, `motion` and `model` never touch the network, disk, screen, Cesium or the real clock. Time is passed in.
+- `viewer` may import `model` and `motion`. From `engine` it may import only the pure helpers listed in
+  `packages/engine/shared.ts` (aircraft catalog, type filter, size sort, flight search). It never decides a status.
+- `viewer` never imports `server` or a source, and contacts nothing but the API and the imagery provider.
+- No airport-specific value appears outside `airports/`, `plugins/`, configuration, tests and documentation.
+- No source id or map id appears in core or viewer.
+
+### Technology, already decided
+
+| Item | Decision |
+| --- | --- |
+| Name | **MSP Live v2**, npm package and repository `msp-live-v2`. The page reads it from the airport pack's `appName`, so another airport's copy can use its own. Build it in the folder that holds this spec, never in the old app's folder |
+| Language | TypeScript, strict, `exactOptionalPropertyTypes`; Node 24 or newer; npm workspaces; lockfile committed |
+| Runtime dependency | `cesium`, exactly 1.148.1. Follow and picking rely on its private internals |
+| Development dependencies | `typescript`, `esbuild`, `playwright` 1.66.0, `ajv`, `ts-json-schema-generator`, `@types/node`; versions fixed at step 0 |
+| Anything else | Not allowed. Write it, or do without |
+| Test runner | Node's built-in one, and Playwright's Chromium for browser tests |
+| Licence | MIT for our code. OpenStreetMap geometry keeps ODbL and its credit |
+| Browsers | Current Chrome, Edge and Safari on a computer. The ground map must also work on a phone |
+
+## 6. Sources
+
+A plugin is `sources/<id>/index.ts` or `plugins/<id>/index.ts` with a default export made by `defineSource`. The three
+kinds (`poll`, `lookup`, `stream`) and all types are in `contracts.ts`. The server finds plugins by folder at start.
+It refuses to start, naming the problem, on a duplicate id, a wrong interface version, a missing required setting or
+an unknown name in `priority`. A missing `plugins/` folder is normal.
+
+### What the core guarantees
+
+| Topic | Rule |
+| --- | --- |
+| Requests | Every HTTP attempt counts against `limits`: retries, pages and failures too. `perDay` is saved to disk |
+| Sharing | One poll serves every tab. Two callers never cause two requests |
+| Activity | `intervalMs` while a viewer is open. After 60 s with none, `idleIntervalMs`, or no polling if it is absent |
+| Rate limits | Retry-After is obeyed in seconds or date form, at any length |
+| Other failures | Wait 5 s, doubling to 5 min; reset on success |
+| Standby | A standby source is polled only while every normal source of that kind is failing or resting. It takes over on the next cycle and stops when a normal one recovers |
+| Bad rows | Dropped, counted, and one short sample kept |
+| Containment | An exception, rejected promise, time-out or reply over 20 MB fails that source only |
+| Poll batches | A successful poll is a complete snapshot. A failed one says nothing about any aircraft |
+| Stream batches | Partial updates. Missing from one means nothing |
+
+A plugin that blocks the whole process with an endless loop will stop the server. Plugins are trusted code with full
+access to the computer. The README must say so.
+
+`terms` has effects: credits are built from it, `mayRecord: false` keeps positions out of history, and a source with
+`use: 'unconfirmed'` is off until its settings say `"enabled": true`.
+
+### Lookups
+
+A route is looked up only for an aircraft someone has selected or a camera is filming, only for a callsign of 2 to 8
+letters and digits, and never in a replay or simulation. The viewer asks for `GET /flights/{id}` when it selects an
+aircraft and every 30 s while it stays selected; that marks the flight as wanted for 60 s. The answer arrives through
+the normal stream.
+
+### Sources to build
+
+| Source | Kind | Settings | Where |
+| --- | --- | --- | --- |
+| simulator | positions | Section 11 | public |
+| adsb-fi | positions | 2 s, idle 10 s, gap 1 s, time-out 3 s; may record, may not redistribute; personal non-commercial, credit and link | public, on |
+| adsb-lol | positions | same timing; standby | public, on as standby |
+| readsb-local | positions | 1 s; the owner's own receiver, address in settings | public, off until given an address |
+| metar | weather | 10 min; aviationweather.gov | public, on. Terms to be confirmed by the owner before publishing |
+| adsbdb | route | 2 at a time, 6 s time-out; keeps answers and "unknown" 6 h, errors 60 s | public, `unconfirmed`, so off by default |
+| msp-board | schedule | 2 min, not when idle; up to 8 pages each way, 500 ms apart, 15 s time-out, all or nothing; stale after 15 min | **private** |
+| msp-datis | bulletins | 5 min, not when idle | **private** |
+| msp-audio | links | LiveATC and Airframes links; they open the provider's own page | **private** |
+
+`plugins/owner.config.json` turns on the private plugins, adsbdb and the private Esri map, so the owner's copy has
+everything the old app has.
+
+**Builders never contact a real provider.** Plugins are written and tested against saved replies: private ones in
+`OLD_APP`, invented ones in the public tests. The first live run belongs to the owner.
+
+### Settings
+
+`config.json` in the project folder, or the path in `CONFIG_PATH`. The shape is `Config` in `contracts.ts`. Environment
+variables win over the file: `PORT`, `BIND`, `ALLOWED_HOSTS`, `HISTORY=0`, `HISTORY_DIR`, `HISTORY_MAX_MB`, `RECORD=0`,
+`DEV_MODE=1`. `FEED_URLS` and `BOARD` are replaced by source settings. Secrets come only from environment variables. An
+unknown setting stops the server with a message.
+
+## 7. How sources are combined
+
+### Clocks
+
+The server's clock is the reference. Within one reply, the provider's clock and its report times agree with each other,
+so age is worked out from both and the **older** answer is used:
+
+```
+age by our clock      = receivedAt − report time
+age by their clock    = providerNow − report time      (only when providerNow is given)
+observedAt            = receivedAt − max(0, both ages)
+```
+
+- A fast provider clock is therefore corrected from its first reply. Nothing can look newer than it is.
+- A slow clock and an old cached copy look the same to us. Both make the data look old, which is the safe mistake.
+- `offset` is receivedAt − `providerNow`. The clock is flagged as soon as one reply is below −2 s, or when the median of
+  the last 20 replies is above 5 s. The flag clears after 20 normal replies.
+- If a provider's clock is set back, its reports look old and are ignored until it catches up. Aircraft age visibly
+  meanwhile, or another source takes over.
+- Without `providerNow`, a report time in the future is set to the time received and the clock is flagged. No promise
+  about age is made for that source.
+
+### Positions, for each aircraft
+
+1. **Validate.** Drop reports without a real latitude and longitude, outside the pack's `feedNm` plus 25%, or more
+   than 60 s old.
+2. **Order.** Never accept a report older than the last one accepted for that aircraft. The same report again changes
+   nothing.
+3. **Choose a source.** Stay with the current one, unless:
+   - its last accepted report is at least 4 s older than the new one, or
+   - the new source ranks higher and has sent good reports for this aircraft for 10 s.
+
+   Rank is direct reception (`adsb`, `adsr`) first, then the `priority` list, then source id.
+4. **Reject jumps.** Work out how far the aircraft could have gone at the faster of the two reported speeds. If it
+   moved more than 10 km beyond that, reject the report. If the next report from that source agrees with the rejected
+   one, accept it.
+5. **Take motion as a set.** Position, height, speed, direction and ground flag come from one report. Values from two
+   sources are never mixed.
+6. **Take identity per field.** Callsign, registration, type, category, operator and description each keep the newest
+   non-empty value. A changed callsign replaces the old one and starts a new entry in the identity record.
+
+Steps 3 and 4 are new: the old app never merged feeds. Their numbers are starting values and can be changed under
+`merge` in the settings. In the 11 December recording (93,000 pairs of reports) the largest unexplained movement was
+5.2 km, so step 4 catches gross errors only. The first draft's tighter limits rejected 34 recorded reports.
+
+### When an aircraft disappears
+
+- A report over 60 s old counts as absent.
+- The 30 s countdown starts at the first good update that lacks the aircraft, and needs every *active* source that
+  carried it in the past minute to agree. At 30 s it is removed. A stream-only aircraft is removed 60 s after its last
+  report.
+- If every source that carried it has stopped working or gone back to standby, any other working `poll` source that
+  covers the area decides instead.
+- If no such source is working, the countdown pauses and the aircraft is **held**: kept, dimmed and marked, until one
+  returns. A local receiver sees only nearby aircraft, so `partial: true` is the default for `readsb-local`, and it never decides for
+  another source's aircraft. When only partial sources are working, others' aircraft are held for at most 10 minutes.
+- A camera may go on drawing its own estimate for up to 45 s after the server has removed the aircraft. The estimate is
+  never counted, listed or stored. For a flight marked as wanted (section 6), the engine keeps its state for 60 s after
+  removal, so an aircraft that comes back in that time carries on with the same runway and approach.
+
+### Status
+
+For every accepted report the engine runs these steps in this order, all ported: take-off detection, runway
+assignment, classifier, movement detection. The resolver then combines the result with the schedule and route claims.
+
+Two engines run when any position source has `mayRecord: false`: one sees everything and feeds the API; the other
+sees only recordable reports and feeds history and the saved state. Otherwise one engine does both. This keeps
+unrecordable data out of anything written to disk, including conclusions drawn from it.
+
+### Resolving facts
+
+| Fact | Order of trust |
+| --- | --- |
+| Role | Vehicle; rolling for take-off; on the ground; schedule row; classifier. A seen landing or lift-off upgrades the basis to observed |
+| Route | Schedule row; what the aircraft plainly does (`to-here`, `from-here`); route database |
+| Gate, status | Schedule only |
+| Runway | Landed on or on it now; rolling; aligned; likely |
+
+- Matching a callsign to a schedule row is generic and lives in the engine: airline code table, believable time
+  windows and tie rules are ported from the old `board.js`, with C-06 and C-07.
+- A schedule older than 15 minutes is not used. The reason shown becomes `stale`.
+- When a schedule row expires, becomes ambiguous or is withdrawn, everything that came from it is worked out again in the
+  same update: role, route, gate, schedule, conflicts and counts.
+- In a replay, route, schedule and gate are unknown with reason `historical`. In a simulation the reason is
+  `simulated`.
+- What a camera draws through a gap in reports is an estimate. It stays in the viewer, is always labelled, and never
+  changes a fact.
+
+### Restarting
+
+Every 60 s, and on a normal stop, the recording engine's state is saved with a temporary file and a rename. At start:
+
+1. Load it, if it is under 10 minutes old and from the same engine version and pack.
+2. Otherwise run the last 30 minutes of recorded positions through the engine, skipping simulated ones.
+3. With neither, start cold.
+
+## 8. API v1
+
+All types are in `contracts.ts`. Times are epoch milliseconds. Every reply carries `mode` and `serverNow`.
+
+| Endpoint | Returns | Notes |
+| --- | --- | --- |
+| `GET /api/v1/airport` | `AirportReply` | Geometry, views, the chosen map |
+| `GET /api/v1/airport/info` | `AirportInfoReply` | Weather, current broadcasts, links |
+| `GET /api/v1/flights` | `FlightsReply` | Every current aircraft |
+| `GET /api/v1/flights/{aircraftId}` | `FlightDetail` | Up to 15 min of track; marks the flight as wanted |
+| `GET /api/v1/stream` | `StreamMessage` as server-sent events | See below |
+| `GET /api/v1/history/index` | `HistoryIndex` | What is recorded, busy times, playable flights |
+| `GET /api/v1/history?from=&to=` | `HistoryRange` | At most 30 min; a longer range is an error |
+| `GET /api/v1/history/flights` | `HistoryFlights` | Newest first |
+| `GET /api/v1/visuals` | `VisualsReply` | Every usable aircraft model and map, and any problems found |
+| `GET /api/v1/sources` | `SourcesReply` | Health, limits, credits |
+| `POST /api/v1/dev/scenario`, `/dev/outage`, `/dev/clock` | `Envelope` | Bodies are `DevScenarioRequest`, `DevOutageRequest` and `DevClockRequest`. Development mode only; otherwise 404 |
+
+The three history endpoints accept `simulation=rush|arrival|departure`. The server then makes that history in memory,
+keeps it 30 minutes, and never writes it to disk or touches live traffic.
+
+**Playable** means the runway is known and at least 50 s before an arrival, or 20 s before a departure, is recorded.
+
+### Stream rules
+
+- A new connection gets a `snapshot`, then a `delta` after each change, and a `heartbeat` after 5 s of silence.
+- `seq` rises by one with each message. `epoch` changes when the server restarts.
+- After a gap in `seq`, a new `epoch` or a reconnection, the viewer replaces its whole state from a new snapshot.
+- Heartbeats let the viewer tell three things apart: quiet skies, failing sources and a lost server.
+- The viewer closes its stream when its tab is hidden and opens it when visible. If hidden for more than 5 s, aircraft
+  jump to their new places instead of gliding. An open stream is what "a viewer is open" means in section 6.
+- During a replay the stream stays open, and its state is kept apart so that "Live" is instant.
+- A client that falls 2 MB behind is disconnected.
+
+### Safety
+
+- Listens on 127.0.0.1 unless `bind` is changed. The Host header must be localhost, 127.0.0.1, [::1] or a name in
+  `allowedHosts`.
+- GET and HEAD only, except the development endpoints, which need a same-origin POST.
+- Limits: 2 KB address, 8 KB headers, 4 KB body. Bad encoding, NUL bytes and paths outside the public folder are
+  refused, after links are followed.
+- Replies never contain source addresses, local paths, secrets or raw provider errors.
+- Page policy allows scripts from this server only, and connections to it and the imagery provider only.
+- Text and files are compressed. Static files use ETags. First load at most 3.5 MB, repeat load at most 0.1 MB,
+  without imagery.
+
+Within v1, fields may be added but not changed or removed.
+
+## 9. History
+
+- At most one frame every 5 s, taken from successful updates. It never causes an extra request.
+- Kept: aircraft within `historyNm` (40), at or below `historyMaxAltFt` (18,000) or on the ground, whose report is
+  under 30 s old.
+- Each frame holds position, height, heading, how it was received, identity **as of that moment** and the status the
+  engine gave it. Nothing from schedule, route, weather or broadcast sources is stored, nor any status that rests on them.
+- One compressed file per UTC hour, plus the last 3 hours in memory. Written every 60 s and on stop, by temporary file
+  and rename. An unreadable file is skipped with a warning.
+- Files older than 24 hours go, then the oldest until everything the app wrote is within `maxMb` (150). Only files it
+  recognises as its own are ever deleted.
+- With no viewer open the server keeps recording every 10 s, unless `recordWhenIdle` is false.
+- Simulated traffic never enters the real history.
+- Movements, partial clips and legs follow the ported rules in `legs.js` and `history.mjs`. A partial clip shows in
+  search, and is never counted or offered to a camera.
+
+The file layout is the builder's choice. Old history files are not imported.
+
+## 10. Viewer
+
+`PARITY.md` lists every feature with its numbers. The rules that apply to all of them:
+
+- One store holds server state. Drawing objects are separate and can be rebuilt from it at any time.
+- All text from the API, the pack, the address bar or an imported file is untrusted, and is inserted as text.
+- Counts come from the server and ignore filters. The list, labels, trails and automatic camera choices obey them.
+- Wording that depends on basis, such as "likely Rwy 30L" or "touchdown not observed", comes from one module in
+  `packages/model`, so the panel, list and captions cannot disagree.
+- Simulated and replayed traffic is always badged, even with the controls hidden.
+- "Not for navigation" is always reachable.
+- Storage that is blocked or full never breaks the page.
+
+**Maps are drop-in folders.** The public copy and the owner's run the same code. A map is a folder in `visuals/map/`, or
+in `plugins/visuals/map/` for one we may not share, holding a `map.json` (`MapSetup` in `contracts.ts`): the tile
+addresses, how sharp they go, whether the airport surface is drawn on top, and the credit. It is data, with no code. To
+use one, name its folder in the settings:
+
+```json
+{ "map": "esri" }
+```
+
+| Map | Where | Notes |
+| --- | --- | --- |
+| `usgs` | public | The default |
+| `plain` | public | No tiles; works offline |
+| `esri` | **private** | The old app's tile address, `drawnSurface: 'never'`; chosen in `plugins/owner.config.json` |
+
+No code may test which map is in use, only its values. The server takes the page's allowed connections and the credit
+from the chosen map. An unknown id stops the server and lists the ids it found. An `unconfirmed` map works, and the
+server names it at start.
+
+**Drawn airport surface.** When the map asks for it (`usgs`: with the camera below 3 km), runways are
+filled at true width with markings, taxiways and terminals are filled, and gates are labelled, all from the pack.
+
+**Ground map.** `/ground.html` accepts only live data and refuses simulated data. It shows nothing rather than old
+positions: when data is over 20 s old it clears markers, details and Follow links.
+
+### Aircraft models
+
+A model is a folder in `visuals/aircraft/`, or in `plugins/visuals/aircraft/` for ones we may not share. It holds a `.glb` file from any 3D
+program and a `model.json` (`AircraftModel` in `contracts.ts`). Being in the folder is what registers it.
+
+```
+npm run model:add -- my-a321.glb --type A321
+```
+
+This makes the folder, measures the file, guesses the nose direction, wheels and lights, and writes `model.json`. It
+then says in plain words what it guessed and what looks wrong, such as "this is 445 m long; did you mean
+centimetres?". It downloads nothing. `npm run model:check` runs the same checks on every model.
+
+The smallest `model.json` that works:
+
+```json
+{
+  "modelVersion": 1, "kind": "aircraft", "id": "better-a321", "name": "Detailed A321", "file": "model.glb",
+  "draws": [{ "type": "A321", "fit": "exact" }],
+  "credit": "Made at home", "licence": "MIT"
+}
+```
+
+Everything else is optional and improves the result:
+
+| If the model has | Then |
+| --- | --- |
+| A material named `status` | It shows the arriving or departing colour. Otherwise only the outline does |
+| A part named `gear` | It is hidden in cruise. Otherwise the wheels always show |
+| Parts listed in `spinParts` | Rotors, propellers or fans turn |
+| `airline` in `draws` | It is used only for that airline, so liveries are just more models |
+| `farFile` | The simple version is drawn at a distance |
+| `catalog` | It introduces an aircraft type the app did not know |
+
+**Which model is drawn:** right airline and exact type; exact type; airline and scaled; scaled; the generic shape for
+the type; the generic shape for its size. When two are equal, `plugins/visuals/aircraft/` wins, then the higher
+`priority`, then the folder name in alphabetical order. The 33 bundled models have priority -100 and a new one has 0, so a
+new model replaces the bundled one without any setting. A type filter or label never depends on which model is drawn.
+
+**Keeping it fast.** A model may be up to 100,000 triangles and 10 MB. Anything over 10,000 triangles is drawn only for
+the 12 nearest aircraft; the rest use `farFile`, or the next best model that is light enough.
+
+**When a model is broken,** it is skipped, the reason appears in `model:check` and on the models page, and the next best
+one is drawn. It never stops the server or the page.
+
+**Models page.** `/models.html` shows every model on a turntable, with its size against the real aircraft, wheel and
+light points, a gear switch, and the model it would replace. In development mode, saving a file updates this page and
+the live view without a restart.
+
+The 33 old models are ported in this form. Their generator moves to `tools/build-models` and writes these folders, so
+they use no private route of their own.
+
+### Room for other visuals later
+
+The owner expects to improve the ground and other visuals the same way. This build does **not** add those, but it must
+not block them:
+
+- Everything that can be registered lives in `visuals/<kind>/<id>/` with a small JSON file naming its `kind`, credit
+  and licence. Finding, checking, private copies, fallback, live reload and `GET /api/v1/visuals` are written once,
+  for any kind. This build has two, `aircraft` and `map`.
+- The scene is drawn by separate layers: ground, sky and light, airport lights, aircraft, trails and stems, labels.
+  Each fits the `VisualLayer` interface in `contracts.ts`, reads only the store and the pack, and can be replaced
+  without touching the others.
+- The ground layer already has two forms, imagery alone and imagery with the drawn airport surface. A photoreal or 3D
+  ground would be a third.
+
+## 11. Airport pack and simulator
+
+A pack is `airports/<id>/` holding JSON files that together make one `AirportPack`. It is checked at start. Every data
+file has an origin and licence. MSP's values come from the old app: 841 ft above sea level, 229 m above the ellipsoid,
+the seven nearby fields, the classifier numbers and the views.
+
+`airports/testfield` is invented. It must be at least 30° of latitude from MSP, over 4,000 ft high, in another time
+zone, with three runway ends or more, none named or angled like MSP's, no "Terminal 1", and few taxiways.
+
+The simulator is a normal `positions` source, so its traffic goes through the real pipeline. It is seeded, so a run
+repeats exactly. It works on any pack. `npm start -- --simulate rush` serves it instead of live traffic; it can never
+run beside a real position source.
+
+| Scenario | Shows |
+| --- | --- |
+| `rush`, `thin`, `empty`, `arrival`, `departure`, `churn` | As in the old app. Rush is about 165 aircraft |
+| `go-around`, `rejected-takeoff`, `overflight`, `vehicle`, `runway-crossing`, `touch-and-go` | One case each |
+| `nearby-field` | Traffic at each nearby airport that must not be counted as ours |
+| `early-airborne-flag`, `late-ground-flag` | The two faults real feeds show around take-off and landing |
+| `callsign-change`, `round-trip` | Identity against flight |
+| `slow-flyer` | C-02 |
+| `gap-arrival`, `gap-departure` | A 30 s hole at the worst moment |
+| `two-sources` | Overlapping receivers with faults, offsets and a wrong clock |
+
+Each scenario also returns the true answers, to the tests only. They never reach the server or the API.
+
+## 12. Acceptance tests
+
+| Command | Needs | Contains |
+| --- | --- | --- |
+| `npm run verify` | Nothing outside the repository once installed | Every public test except MDL-4 and PUB-4 |
+| `npm run verify -- --through N` | The same | Only tests and parity rows due by step N; later ones are listed as "not due" |
+| `npm run verify:private` | `OLD_APP`, with its packages installed | Recordings, private plugins, comparison with the old app |
+| `npm run verify:perf` | A visible window; machine otherwise idle; `OLD_APP` | PERF-1, MDL-4 |
+| `npm run verify:install` | The internet, during `npm ci` only | PUB-4, which runs `verify` in a fresh clone |
+| `npm run verify:mutants` | Nothing | The tests of the tests |
+
+Rules for all of them:
+
+- Two checks need a fresh agent, not a script, and are done at step 9 with results in `docs/REPORT.md`: adding a model
+  from the README alone, and judging the PAR-3P screenshots. The scripts only prepare for them.
+- The old app is only ever run from a temporary copy, with synthetic or saved data, its own port and `HISTORY_DIR` set to
+  a temporary folder.
+- One line per test ID: pass, fail or **not run**. "Not run" is never a pass, and a missing ID is a failure.
+- Outgoing connections are blocked except to this computer. An attempt is a failure.
+- Time is passed in, so ten simulated minutes take seconds. Real waits only where a browser needs one.
+- Every test states how many samples it needs. Zero samples is a failure.
+- **Every row in `PARITY.md` has its own assertion**, tagged with the row's ID. `verify` fails if a row has none.
+- Expected answers are written from this spec or the old app, never copied from the new code's output.
+- Numbers marked † were measured on the old app. Others are targets.
+
+### Sources and merging
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| SRC-1 | Every plugin against good, bad-row, wrong-format, slow, oversized, 429 and 500 replies | Good rows survive; bad ones are counted; errors are typed; a paged reply is all or nothing |
+| SRC-2 | 10 simulated minutes with 0, 1 and 20 stream clients | Same request count for 1 and 20, never above any limit, and at least 90% of the polls the interval allows; idle rate with 0 |
+| SRC-3 | 429 with Retry-After of 60 s, of 20 min, and as a date; 500s in a row | No early request; one at the first allowed poll; 5 s doubling to 5 min |
+| SRC-4 | A sample plugin of each mode is added as a folder, then removed | Its data appears and goes with no change outside its folder and settings; each `Kind` is covered |
+| SRC-5 | One plugin throws, rejects, hangs or floods | Others and the API are unaffected; its health says why |
+| SRC-6 | Lookups: selected, filmed, unselected, replayed, simulated and odd callsigns; restart near a daily limit | Only the first two cause a request; 2 at once; caches as set; the daily count survives |
+| SRC-7 | The normal source fails, then recovers | Standby is polled only in between; useful data within 5 s of the failure |
+| MRG-1 | `two-sources`: receiver covers the air, public feed the ground, one aircraft lands | One aircraft throughout; `observedAt` never goes back |
+| MRG-2 | The same reports arriving in 20 shuffled orders | Never an older position; the same source and position 15 s after they settle |
+| MRG-3 | Provider clock 30 s fast, 30 s slow, and jumping | Checked from the first reply after each change: age is never understated by more than 2 s; clock flagged; after a jump back, updates resume once it catches up |
+| MRG-4 | The preferred source stops for 60 s and returns | The other takes over within 8 s; at most 2 switches in all |
+| MRG-5 | Type missing in some rows; a new callsign; a jump; speed zero; heading missing | Identity kept; new callsign shown; jump rejected once, then accepted if repeated; zero kept; no mixed motion |
+| MRG-6 | One source fails; all fail for 3 min, then return; a healthy but empty reply; standby takes over while aircraft land; the main source recovers; only a partial receiver works | Held, dimmed, removed and timed as in section 7. No aircraft outlives 35 s of good updates without it |
+
+### Engine and resolver
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| ENG-1 | Ported rule tests on invented tracks (Appendix A) | Same expected answers as the old app, apart from section 3 |
+| ENG-1P (private) | Ported rule tests on recordings | Same, and no report rejected as a jump. Fixtures that hold only the time received say so in the result |
+| ENG-2 | Each single-case scenario in section 11 | Role, phase, runway, take-off and movement match the truth at every report after 15 s |
+| ENG-3 | The server restarted at five moments, with saved state and with history only | With saved state: identical after the next report. With history only: at most 5% of reports differ† |
+| ENG-4 | ENG-2 on `testfield` | Same truth |
+| ENG-5P (private) | The old app's scorer on its recordings: full starts, history-seeded starts, four cadences | At least 90% precision and recall for arriving and departing within 40 nm; at most 2% of reports and 5% of flights from STP, FCM, ANE and MIC called ours†. Cold starts are reported, not gated |
+| ENG-6P (private) | Old and new rules on the same recorded morning, report by report | At least 99% the same; every other difference belongs to a row in section 3 |
+| ENG-7 | `slow-flyer`, and a taxiing aircraft with one odd height report | Flying by the second qualifying report; the taxiing one stays on the ground |
+| RES-1 | EDV5282 from the examples file, end to end through a sample schedule plugin | Climbing, departing, ORD, T1A14, "not yet updated" |
+| RES-2 | DAL100: two believable rows; two aircraft with one callsign; two airline codes with one number | No gate or city from either page; reason `ambiguous` |
+| RES-3 | Cancelled and diverted rows; rows just inside and outside each time window | Never matched; windows as in the old `board.js` |
+| RES-4 | Schedule 14 and 16 minutes old, down, and off | Used, then `stale`, `source-down`, `source-off`. Afterwards no fact names the schedule as its source, and role, route and counts have fallen back in the same update |
+| RES-5 | Database route that is right, reversed, unrelated; on final, landed, lifted off, merely "arriving" | Overruled only in the cases `routelabel.js` allows |
+| RES-6 | High and low pressure; 90-minute-old weather; none | Corrected height within 30 ft of 27.3 ft per hPa from 1013.25; otherwise labelled. Status unchanged in all cases |
+
+### API and history
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| API-1 | Every endpoint, normal, empty, disabled and error, against a schema generated from `contracts.ts` and hand-written examples | No mismatch |
+| API-2 | A client loses, repeats and reorders messages, reconnects, and sees a restart | Its state equals a new client's, field by field, including withdrawn gates |
+| API-3 | A rush with sample schedule, route and weather plugins | Every fact has source, basis and age; every `UnknownReason` occurs at least once across the suite |
+| API-4 | Path tricks, links out of the folder, wrong Host, cross-site POST, wrong method, oversized input, dev addresses | All refused; no path, secret or provider address in any reply or log |
+| API-5 | Simulation and live together; a simulated history request during live traffic | First refused at start; second leaves live and disk untouched; always marked |
+| API-6 | First and repeat page load; a day-long stream in simulated time | Size limits in section 8; server memory growth under 50 MB |
+| API-7 | Settings file, each variable, unknown and missing settings | Precedence as written; clear messages |
+| HIS-1 | Record a rush with callsign changes, then replay it across an hour boundary | At each frame: exactly the live aircraft that section 9 says to keep, and no others. Every field in `HistoryRow` equals live; position within 2 m; status equals the live engine's with no schedule source on |
+| HIS-2 | A source with `mayRecord: false` wins, loses, and changes a status | No file differs from a run without that source |
+| HIS-3 | Fill past the cap and past 24 h; kill during write, rename and pruning; leave a corrupt file and an unrelated one | Cap and age hold; at most 60 s lost; clean restart; unrelated file untouched |
+| HIS-4 | `round-trip` and both gap scenarios | Two flights with separate ids, runways and clips; a gap gives a partial clip, never a movement |
+| HIS-5 | Restart, then open saved flight links; one that has expired | Same flights; a clear message for the expired one |
+| HIS-6 | Index and range limits, disabled history, idle recording | As in sections 8 and 9 |
+
+### Viewer, in a real browser with local map tiles
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| VIEW-1 | Open on a rush | No console errors; list, icons and counts equal the API's; vehicles hidden until switched on |
+| VIEW-2 | At least 20 moving aircraft from camera headings 0, 120, 215 and 300° | Icon within 2° of the projected heading and of its model; within 12° of its motion on screen† |
+| VIEW-3 | Follow a moving aircraft for 60 s across reports, then through a touchdown | Mean shift under 0.2 px a frame, largest under 1 px, camera origin within 5 cm† |
+| VIEW-4 | All sources fail for 30 s, and for 3 min; then the server itself stops | Banner after 10 to 12 s with a countdown; aircraft drift at most as predicted, then hold; no aircraft vanishes; on return each eases to its new place in about 1 s over several frames, without overshoot; a lost server is worded differently |
+| VIEW-5 | Zoom from 20 km to 100 m on each model type | Icon or model visible in every frame; right size to 2%; loaded model replaces the stand-in |
+| VIEW-6 | Labels on a rush, 10 s, in every view | No overlaps; at most 2 changes a second† |
+| VIEW-7 | Hostile text in every API string, pack string, link, address and imported file | Shown as text; nothing runs; no unsafe link opens |
+| VIEW-8 | Every filter, sort, search and empty state in `PARITY.md` | Exact expected set of aircraft each time, on map, labels, trails and list |
+| VIEW-9 | Links, remembered view, first-run card, blocked storage | As listed |
+| VIEW-10 | Every key in `PARITY.md`, typing and dialogs included | As listed; never fires while typing |
+| VIEW-11 | 1440x900, 1024x768 and 900x650; panels open and closed | No panels overlap, except dialogs and pop-ups; the selected aircraft is within 5% of the centre of the free area and can be clicked |
+| VIEW-12 | Keyboard and screen-reader pass | Every control reachable and named; focus returns; selections and mode changes announced |
+| VIEW-13 | Day, dusk and night by clock; each light group; reduced-motion setting | Sun height within 0.5° of reference values; lights on and off as listed |
+| VIEW-14 | 50 zoom steps and 5 s of pointer movement on a rush | At most 2 graphics read-backs for the zoom; at most 1 per 150 ms while moving† |
+| VIEW-15 | Tab hidden 3 s, and 60 s | Glides; jumps |
+| VIEW-16 | Default imagery, camera below 3 km; then every scene layer in turn | Runway, taxiway, terminal and gate drawn within 3 m of the pack; lights, haze, rings, centrelines and runway glow present, placed and hidden as listed |
+| VIEW-18 | The same build with `usgs`, then `plain`, then a new map folder added to `plugins/`, all on local tiles; then an unknown id | Nothing changes outside the new folder and the one settings line. Tiles, sharpness, drawn surface, credit and allowed connections follow the map; no other request; aircraft and counts identical. The unknown id gives a clear message |
+| VIEW-17 | `npm start -- --simulate rush` and the recorded-flights demo, each started as a user would | Prints its address, serves the page, needs no key or `plugins/` folder |
+| MDL-1 | `model:add` is run on a new `.glb` for `better-a321`, then a DAL version, then a type the app does not know; then all are removed | Each replaces the bundled model on the right aircraft and no other; removal brings the bundled one back; nothing outside its folder changed |
+| MDL-2 | A model in centimetres, one facing backwards, one without wheels, lights or `status`, one oversized, one corrupt, one with no licence | Each problem named in plain words; usable ones drawn; broken ones replaced by the next best; no licence is refused in `visuals/aircraft/` and a warning in `plugins/` |
+| MDL-3 | Every model: size, wheels, lights, gear and moving parts | Size within 2% of the catalog; lowest wheel point within 10 cm of the model's ground level, gear down; required parts found |
+| MDL-4 | Rush with a 100,000-triangle model for the commonest type | At most 12 drawn in full; frame rate no more than 2 below the same run without it. Runs in `verify:perf` |
+| MDL-5 | Remove a model, and change one in development mode | The next best is drawn; the view updates without an empty frame |
+| VIS-1 | Swap each scene layer for a plain stand-in, then back; register an item of a made-up kind | The rest of the page works; nothing is left in the scene; the unknown kind is listed as a problem, not a crash |
+| MOT-1 | Wheel height for every model on approach, touchdown, rollout, taxi and rotation | Main wheels within 10 cm of the ground† whenever they should touch it, and within 10 cm of the expected height above it otherwise. The nose wheel lifts in rotation and lowers after touchdown. Attitude continuous |
+| MOT-2 | Reports stop in the air, on a roll and while taxiing | Prediction ends after 10, 6 and 4 s, plus up to 8 s of known delay |
+| MOT-3 | A recorded-shape arrival at 1, 2 and 5 s report spacing | No backward step. No frame moves more than 1.1 m beyond drawn speed × frame time; no speed change over 35% lasting 3 frames; no height step over 0.4 m |
+| RPL-1 | Replay: open, scrub back and forward over chunk edges, each speed, end, return to live | As listed; right callsign at every moment; live state fresh |
+| COM-1 | Import messages: valid, invalid, too big, no time zone, ambiguous, both identifiers, seek back, clear | As listed; no network request; nothing stored |
+| GND-1 | Ground map on live-shaped data at 390x844 and 1440x900 | Aircraft, trail, nearest feature, sorting and Follow link as listed |
+| GND-2 | Simulated, late, future-dated and failing data | Refused or cleared, with the reason |
+| GND-3 | Broadcasts: arrival, departure, combined, over midnight, 89 and 91 min old | Only current ones; letter and time shown |
+
+### Cameras
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| CAM-1 | Arrival Cam on a full arrival | All four shots at the listed distances; end card says "landed" and the runway |
+| CAM-2 | `gap-arrival`: 30 s gap on final | Subject coasts, is labelled estimated, cuts at the drawn touchdown, never claims a landing until reported; no jump on return |
+| CAM-3 | Takeoff Cam on a full departure | All four shots; lift-off given as a time between two reports |
+| CAM-4 | `gap-departure`: 30 s gap | No coasting; ends after 20 s: "Lost contact · no take-off recorded" |
+| CAM-5 | Rejected take-off, runway crossing, landing rollout, four-minute hold | Rejection reported; crossing and rollout refused; hold ends as listed |
+| CAM-6 | Tour on rush, thin and empty, with and without history | Seven beats; the right fallback each time; no false claim about traffic |
+| CAM-7 | Leave each camera by Esc, click, wheel and natural end, starting live and mid-replay | View, lens, panels, filters, selection, Follow and replay state all restored; the click selects nothing. Only a Tour that plays to its end differs: it finishes on Airport |
+| CAM-8 | No candidate; no known runway; a gap on base leg; a gap over 45 s | Offers shown; does not start; ends after 20 s; ends at 45 s. One that returns after 40 s carries on with the same runway |
+
+### Compared with the old app (private)
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| PAR-1P | One fake feed drives old and new through rush and the private recordings | Same aircraft, roles, phases, runways, counts and list order at 20 set moments, apart from section 3 |
+| PAR-2P | The owner's settings with all private plugins, on saved replies | Every private row in `PARITY.md` passes |
+| PAR-3P | Old and new screenshots, side by side: 13 views, day and night, 3 cameras, ground map | The script makes every pair without errors. A fresh reviewer then lists every visible difference; each is fixed or listed in section 3 |
+| PERF-1 | Old, then new, on the same rush, machine and window sizes: 13 views, 10 s each, best of 3 | New mean frame rate no more than 2 below the old; 95th-percentile frame no more than 2 ms longer |
+
+### Safe to publish
+
+| ID | Test | Passes when |
+| --- | --- | --- |
+| PUB-1 | Scan files, built output and all git history for keys, home paths, private addresses, and the patterns in a private ignored file (names, email, host names) | Nothing found. 127.0.0.1, localhost and the example `raspberrypi.local` are allowed |
+| PUB-2 | Every data file, model, image and fixture against a manifest of origin and licence | None missing; none from recordings; nothing from `OLD_APP` that is not listed |
+| PUB-3 | The package rules in section 5 | No violation |
+| PUB-4 | Fresh clone in an empty folder with no `plugins/` or `OLD_APP`, following only the README | Running on simulated traffic within 5 minutes; `verify` passes |
+| PUB-5 | Credits and links on the page against sources and imagery in use | All present; none for sources that are off |
+| PUB-6 | Tracked files and links | No `node_modules`, history, settings, private plugins or links out of the repository |
+
+### Testing the tests
+
+`tests/mutants/<ID>.patch` holds one small deliberate fault for each public test, except PUB-4 and MDL-4. It counts only if the
+test passes without it, the faulty code still builds, and the test fails on its own assertion. A crash, time-out or
+failure elsewhere does not count.
+
+## 13. Definition of done
+
+### A task is done when
+
+1. The test IDs and parity rows it names pass, along with everything that passed before.
+2. Each new test has been seen to fail without the change.
+3. No test, threshold or expected answer was weakened.
+4. A reviewer who did not write it, given this spec and the change, found no open blocker or major fault.
+5. Anything visible was looked at in the running app, with a screenshot kept.
+6. `docs/STATUS.md` says what was proven and on what data: invented or recorded.
+7. Anything not checked is written down as not checked.
+
+"The code is written" and "it should work" are not done.
+
+### Steps
+
+Each gate also reruns everything before it. No step waits for a person.
+
+| Step | Delivers | Gate |
+| --- | --- | --- |
+| 0. Foundation | Model, source kit, test harness, both packs, simulator with truths, empty server | PUB-3, PUB-6; every later test ID exists and is listed as "not due" |
+| 1. Sources | Scheduler, all public plugins, sample plugins of each mode | SRC-1 to SRC-5, SRC-7 |
+| 2. Tracks | Merge, holding, saved limits | MRG-1 to MRG-6 |
+| 3. Engine | Classifier, take-off, runways, movements, resolver, saved state, history on disk | ENG-1 to ENG-7, RES-1 to RES-6, HIS-2 to HIS-4 |
+| 4. API | All endpoints, stream, simulated history, lookups on request | SRC-6, API-1 to API-7, HIS-1, HIS-5, HIS-6 |
+| 5. Viewer core | Scene, models with their tools and README section, motion, labels, panel, list, filters, layout, keys, night | VIEW-1 to VIEW-16, VIEW-18, MOT-1 to MOT-3, MDL-1 to MDL-5, VIS-1 |
+| 6. Ground, replay, search | Ground map, timeline, flight search, clips, messages | GND-1 to GND-3, RPL-1, COM-1, VIEW-17 |
+| 7. Cameras | Arrival, Takeoff, Tour | CAM-1 to CAM-8 |
+| 8. Private and parity | Private plugins, owner settings | PAR-1P to PAR-3P, PERF-1 |
+| 9. Release candidate | README, licence, credits, full rerun, mutants, clean clone, both fresh-agent checks | All commands; every parity row; PUB-1 to PUB-6 |
+
+Tests in step 3 that read history use the store directly; the API comes in step 4.
+
+### The build is done when
+
+- Every public test passes, and `verify:private` and `verify:perf` pass on the owner's machine.
+- Every row in `PARITY.md` has a passing assertion.
+- `docs/REPORT.md` lists each test ID with its result, everything not run and why, every change found while building,
+  and side-by-side screenshots.
+- The repository is a local git repository with no remote.
+
+If anything is still failing, the build is **not done**, and the report says so first.
+
+### Left to the owner
+
+1. Try the release candidate beside the old app.
+2. Stop the old server and run the new one live for a day. This is the first time it meets a real provider.
+3. Confirm the terms of adsbdb and aviationweather.gov.
+4. Create the GitHub repository and decide when it becomes public.
+
+## 14. How agents build it
+
+| Rule | Why |
+| --- | --- |
+| `contracts.ts` is fixed before parallel work starts | Agents on moving interfaces undo each other's work |
+| Each task has a brief: goal, files it may touch, test IDs, parity rows, what is out of scope | A narrow brief is easier to do well and to check |
+| Acceptance tests are written first, by a different agent from the one writing the code | An agent testing its own work tests what it built, not what was asked |
+| Builders cannot change acceptance tests. The test's author decides a dispute from the spec | Otherwise the easiest way to pass is to change the test |
+| One branch and worktree per task, merged only when `verify --through` the current step passes | Every merge leaves a working app |
+| Review by a fresh agent that sees the spec and change, not the builder's reasoning | It will not inherit the builder's assumptions |
+| Claims need the command, its output and the kind of data | Made-up success has hidden real failures here before |
+| Decisions and status live in `docs/DECISIONS.md` and `docs/STATUS.md` | A new agent can continue without the chat history |
+
+### Running without questions
+
+- Decisions this spec leaves open belong to the builder. Take the simplest that passes, and record it.
+- If a contract turns out not to work, make the smallest addition that fixes it, record the failing case, add an
+  example, and continue. Never remove or rename a field.
+- After three failed attempts at one fault, hand it to a fresh agent with the evidence. If that fails too, record it
+  as open and carry on with work that does not depend on it.
+- **Never:** contact a real data provider, publish or push anything, create accounts, spend money, change `OLD_APP` or
+  its server, weaken a test, or add a dependency.
+
+### Before the build starts
+
+The owner has Node 24 or newer, has run `npx playwright install chromium`, and gives the path for `OLD_APP`, with its packages
+installed. The builder
+checks these first and stops at once if one is missing.
+
+## 15. Risks
+
+- **Merging is the only large new logic.** Its numbers are untested on two real sources. The owner's live day may
+  change them, and they are settings for that reason.
+- **The default imagery is softer near the gates than what you have now.** This is the most visible difference in the
+  public version.
+- **Status accuracy is proven only on 11 and 12 December traffic at MSP.** Other days and other airports are unproven.
+- **Free feeds can change their terms or limits.** Terms sit in each plugin, and the simulator always works.
+- **Cesium is pinned.** An upgrade needs VIEW-3, VIEW-11 and VIEW-14 rerun.
+
+## Appendix A. The old tests, and where each goes
+
+| Old test | New home |
+| --- | --- |
+| `qa-classify.cjs` | ENG-1, public |
+| `route-label`, `typefilter`, `types`, `plane-size`, `pose`, `twilight`, `ground` `.offline.mjs` | RES-5, VIEW-8, VIEW-5, MOT-1, VIEW-13, GND-1, public |
+| `flight`, `takeoff`, `legs`, `identity`, `flightbook`, `movements`, `board` `.offline.mjs` | Invented cases public (ENG-1, RES-1 to RES-4, HIS-4); recorded cases private (ENG-1P). Each recorded case needs an invented twin that shows the same fault |
+| `classify-real`, `seed-real` `.offline.mjs` | ENG-5P |
+| `history-test.mjs`, `replay-identity.cjs` | HIS-1 to HIS-6 |
+| `routes-test.mjs`, `server-test.mjs` | SRC-3, SRC-6, API-4, API-6 |
+| `qa-direction.cjs` | VIEW-2, VIEW-3, VIEW-14 |
+| `qa-visual.cjs`, `lod-sweep.cjs` | VIEW-5, VIEW-6 |
+| `qa-ux.cjs`, `qa-status.cjs`, `qa-filter.cjs`, `qa-size.mjs` | VIEW-4, VIEW-8 to VIEW-12 |
+| `qa-flights.mjs` | HIS-5, RPL-1, COM-1 |
+| `qa-live-ground.mjs`, `qa-ground.mjs` | GND-1 to GND-3 |
+| `qa-demos.cjs`, `qa-takeoff.cjs`, `arrival-gap.cjs`, `chase-smooth.cjs`, `touchdown.cjs` | CAM-1 to CAM-8, MOT-3 |
+| `perf-views.cjs`, `perf-compare.cjs` | PERF-1 |
+| `repo.offline.mjs` | PUB-6 |
+| Recorders, fixture builders, scorers, review and sheet tools | Stay in the old app |
