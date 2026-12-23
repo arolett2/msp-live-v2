@@ -1,0 +1,57 @@
+{
+  "packVersion": 1,
+  "id": "kmsp",
+  "appName": "MSP Live v2",
+  "icao": "KMSP",
+  "iata": "MSP",
+  "name": "Minneapolis–Saint Paul International Airport",
+  "shortName": "MSP",
+  "center": { "lat": 44.8848, "lon": -93.2223 },
+  "elevationMslFt": 841,
+  "ellipsoidHeightM": 229,
+  "timeZone": "America/Chicago",
+  "range": { "feedNm": 60, "historyNm": 40, "historyMaxAltFt": 18000 },
+  "quietHours": { "from": "22:00", "to": "06:30" },
+  "surfaceBounds": { "west": -93.24524, "south": 44.86369, "east": -93.19214, "north": 44.89576 },
+  "groundChart": {
+    "frameM": [-1950, -1370, 4450, 3890],
+    "runwayLabels": [
+      { "name": "17", "xM": -1630, "yM": -470 },
+      { "name": "35", "xM": -1140, "yM": 2270 },
+      { "name": "12R", "xM": -1160, "yM": -480 },
+      { "name": "30L", "xM": 1840, "yM": 1460 },
+      { "name": "12L", "xM": 14, "yM": -1010 },
+      { "name": "30R", "xM": 2160, "yM": 600 },
+      { "name": "04", "xM": -1450, "yM": 1540 },
+      { "name": "22", "xM": 1220, "yM": -1050 }
+    ]
+  },
+  "views": [
+    { "name": "Airport", "target": [-93.2223, 44.8848], "headingDeg": 0, "pitchDeg": -48, "rangeM": 8500 },
+    { "name": "Top-down", "target": [-93.2223, 44.8848], "headingDeg": 0, "pitchDeg": -90, "rangeM": 9000 },
+    { "name": "Airspace", "target": [-93.2223, 44.8848], "headingDeg": 0, "pitchDeg": -35, "rangeM": 90000 },
+    { "name": "Terminal 1", "target": [-93.2065, 44.883], "headingDeg": 30, "pitchDeg": -52, "rangeM": 1150 }
+  ],
+  "tour": { "terminal": { "name": "Terminal 1", "at": [-93.2065, 44.883] }, "defaultRunway": "30L" },
+  "simulator": { "arrivalRunways": ["30L", "30R"], "departureRunways": ["30R", "17", "30L"], "defaultRunway": "30L", "taxiPaths": [] },
+  "links": [],
+  "defaultMap": "usgs",
+  "licences": [
+    {
+      "file": "airport.json",
+      "origin": "Written for this project: public facts about the airport, and views and layout chosen by hand",
+      "licence": "MIT"
+    },
+    {
+      "file": "status.json",
+      "origin": "Written for this project: public facts about nearby airports, and limits tuned by hand on recorded traffic. No recording is included",
+      "licence": "MIT"
+    },
+    {
+      "file": "geometry.json",
+      "origin": "© OpenStreetMap contributors: aeroway runways, taxiways, gates and terminals. Pieces of one runway are joined; runwayEnds are worked out from them",
+      "licence": "ODbL-1.0",
+      "url": "https://www.openstreetmap.org/copyright"
+    }
+  ]
+}
