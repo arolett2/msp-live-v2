@@ -1,9 +1,10 @@
 // Connects the parts. Everything real is passed in, so a test can run it on a virtual clock.
 import { notBuilt } from '@msp-live/model'
-import type { AirportPack, Clock, Config, Flight, LiveState } from '@msp-live/model'
+import type { AirportPack, ApiError, Clock, Config, Flight, LiveState } from '@msp-live/model'
 import type { CreateScenario } from '@msp-live/source-kit'
 import type { Handle } from './api.ts'
 import type { HistoryStore } from './history.ts'
+import { listen } from './http.ts'
 import type { Listening } from './http.ts'
 import type { ConfiguredSource } from './plugins.ts'
 import type { Fetch } from './scheduler.ts'
@@ -40,4 +41,26 @@ export interface App {
 }
 // Loads saved state, starts polling and ticking, and returns. The first requests go out before it returns, so on a
 // virtual clock `await clock.settle()` is enough to have the first replies. Throws StartupError.
-export const createApp = (options: AppOptions): App => notBuilt('createApp')
+export function createApp(options: AppOptions): App {
+  let listening: Promise<Listening> | undefined, closing: Promise<void> | undefined
+  // Step 4 puts createApi here. Until then there is nothing to ask for.
+  const nothing: ApiError = { error: { code: 'not-found', message: 'There is nothing at this address.' } }
+  const handle: Handle = async () => ({ status: 404, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(nothing) })
+  return {
+    handle,
+    openStream: () => notBuilt('openStream'),
+    async listen() {
+      if (closing) throw new Error('listen() after close()')
+      return listening ??= listen(handle, options.config.server)
+    },
+    close: () => closing ??= (async () => {
+      // A port that never opened has been reported by listen() and needs no closing.
+      const open = await listening?.catch(() => undefined)
+      await open?.close()
+    })(),
+    // True of a server without sources.
+    flights: () => [],
+    state: () => ({ counts: { arriving: 0, departing: 0, ground: 0, passing: 0, vehicle: 0 }, runwaysInUse: [], positions: { ok: false }, sources: [] }),
+    history: undefined,
+  }
+}
