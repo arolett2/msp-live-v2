@@ -1,0 +1,34 @@
+{
+  "nearbyFields": [
+    { "id": "XTA", "lat": -22.7554, "lon": 20.6421, "elevationFt": 4180, "scored": true },
+    { "id": "XTB", "lat": -23.0809, "lon": 20.5084, "elevationFt": 4520, "scored": true },
+    { "id": "T3", "lat": -22.809, "lon": 20.3285, "elevationFt": 4390, "scored": true },
+    { "id": "XTD", "lat": -22.953, "lon": 20.7423, "elevationFt": 4250, "scored": false }
+  ],
+  "classifier": {
+    "rangeNm": 45,
+    "farNm": 20,
+    "behindNm": 12,
+    "fitLow": -1.05,
+    "fitHigh": 1.35,
+    "climbTable": [
+      [0, -300, 0, 900],
+      [3, 1400, 1900, 2900],
+      [5, 2000, 2900, 4400],
+      [10, 3900, 5600, 8300],
+      [15, 6100, 8400, 11700],
+      [20, 8200, 10400, 14300],
+      [30, 10500, 13900, 19000],
+      [45, 11000, 18500, 25000],
+      [90, 11000, 30000, 38000]
+    ],
+    "bands": {
+      "arrMin": { "baseFt": -750, "ftPerNm": 225 },
+      "arrMax": { "baseFt": 8200, "ftPerNm": 410 },
+      "lvlMax": { "baseFt": 2600, "ftPerNm": 450 },
+      "lvlAny": { "baseFt": 9100, "ftPerNm": 400 },
+      "depMin": { "baseFt": -1600, "ftPerNm": 415, "fromNm": 4, "capFt": 8900 },
+      "depMax": { "baseFt": 12200, "ftPerNm": 610 }
+    }
+  }
+}
