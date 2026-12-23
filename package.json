@@ -20,7 +20,8 @@
     "verify:private": "node tools/verify.ts --command verify:private",
     "verify:perf": "node tools/verify.ts --command verify:perf",
     "verify:install": "node tools/verify.ts --command verify:install",
-    "verify:mutants": "node tools/mutants.ts"
+    "verify:mutants": "node tools/mutants.ts",
+    "history:fill": "node tools/history-fill.ts"
   },
   "dependencies": {
     "cesium": "1.148.1"
