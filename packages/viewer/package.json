@@ -1,0 +1,14 @@
+{
+  "name": "@msp-live/viewer",
+  "version": "2.0.0-rc.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./build": "./build.ts" },
+  "dependencies": {
+    "@msp-live/model": "2.0.0-rc.0",
+    "@msp-live/engine": "2.0.0-rc.0",
+    "@msp-live/motion": "2.0.0-rc.0",
+    "cesium": "1.148.1"
+  }
+}

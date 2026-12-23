@@ -1,0 +1,11 @@
+{
+  "name": "@msp-live/motion",
+  "version": "2.0.0-rc.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@msp-live/model": "2.0.0-rc.0"
+  }
+}
