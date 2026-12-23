@@ -1,9 +1,12 @@
 // A merge and an engine that belong together. There are two when some positions may not be recorded: one sees every
 // source and feeds the API, the other sees only recordable sources and feeds history and the saved state. Each has its
 // own merge, because which report wins must not depend on a source that may not be recorded (HIS-2).
-import { notBuilt } from '@msp-live/model'
-import type { AircraftId, AirportPack, Movement, Ms, RecordedFrame, RecordedStatus, RunwayInUse } from '@msp-live/model'
-import type { MergeSettings, Track } from './merge.ts'
+import { createEngine, seedEngine } from '@msp-live/engine'
+import { createField } from '@msp-live/model'
+import type { AircraftId, AirportPack, Movement, Ms, RecordedAircraft, RecordedFrame, RecordedStatus, RunwayInUse } from '@msp-live/model'
+import { HISTORY } from './history.ts'
+import { createMerge } from './merge.ts'
+import type { MergeEvent, MergeSettings, Track } from './merge.ts'
 import type { SavedState } from './saved-state.ts'
 import type { ReceivedBatch, SourceStanding } from './scheduler.ts'
 
@@ -30,4 +33,70 @@ export interface PictureOptions {
   // history they came from has them. takeMovements() is empty at first, but for clips that were still open when saved.
   from?: SavedState | { frames: RecordedFrame[] }
 }
-export const createPicture = (options: PictureOptions): Picture => notBuilt('createPicture')
+
+const KEPT_AFTER_REMOVAL_MS = 60_000
+const REPORT_COUNTS_MS = 60_000        // an older report counts as absent (SPEC section 7)
+
+export const createPicture = (options: PictureOptions): Picture => {
+  const { pack, simulated, from } = options, field = createField(pack.center)
+  const saved = from && 'engine' in from ? from : undefined
+  const engine = createEngine(pack, saved?.engine, { simulated })
+  if (from && 'frames' in from) seedEngine(engine, from.frames)
+  const merge = createMerge({ pack, priority: options.priority, ...(options.merge ? { settings: options.merge } : {}), ...(saved ? { tracks: saved.tracks } : {}) })
+  // Aircraft from the saved state that no source has reported since: known, and not shown.
+  const unseen = new Set(saved?.tracks.map((track) => track.aircraftId))
+  const leaving = new Map<AircraftId, Ms>() // when an aircraft that somebody was watching was removed
+
+  const follow = (events: MergeEvent[], now: Ms): void => {
+    for (const event of events) {
+      if (event.type === 'accepted') {
+        leaving.delete(event.track.aircraftId)
+        engine.accept(event.input)
+      } else if (event.type === 'removed') {
+        unseen.delete(event.aircraftId)
+        if (options.wanted(event.aircraftId, now)) leaving.set(event.aircraftId, now)
+        else engine.remove(event.aircraftId)
+      }
+    }
+  }
+  const tracks = (): ReadonlyMap<AircraftId, Track> =>
+    unseen.size === 0 ? merge.tracks() : new Map([...merge.tracks()].filter(([id]) => !unseen.has(id)))
+
+  // SPEC section 9: near, low or on the ground, and heard lately. In the air without any altitude is not kept, as before.
+  const isKept = ({ position }: Track, t: Ms): boolean => {
+    const { historyNm, historyMaxAltFt } = pack.range, altFt = position.altBaroFt ?? position.altGeomHaeFt
+    return t - position.observedAt < HISTORY.reportMaxAgeMs && field.nmFromCenter(position) <= historyNm
+      && (position.ground === 'ground' || (altFt !== undefined && altFt <= historyMaxAltFt))
+  }
+
+  return {
+    batch(received) {
+      const { receivedAt, batch } = received
+      follow(merge.batch(received), receivedAt)
+      // The same report as before the restart is not accepted again, and still says that the aircraft is there.
+      if (unseen.size > 0) for (const { aircraftId } of batch.positions ?? []) {
+        const track = merge.tracks().get(aircraftId)
+        if (track && receivedAt - track.position.observedAt <= REPORT_COUNTS_MS) unseen.delete(aircraftId)
+      }
+    },
+    setStandings(standings, now) { follow(merge.setStandings(standings, now), now) },
+    tick(now) {
+      follow(merge.tick(now), now)
+      for (const [id, since] of leaving) if (now - since >= KEPT_AFTER_REMOVAL_MS) { leaving.delete(id); engine.remove(id) }
+      engine.tick(now)
+    },
+    tracks,
+    status: engine.status,
+    runwaysInUse: engine.runwaysInUse,
+    takeMovements: engine.takeMovements,
+    clockSuspect: merge.clockSuspect,
+    frame: (t) => ({
+      t, simulated, runwaysInUse: engine.runwaysInUse(t).map(({ name }) => name),
+      aircraft: [...tracks().values()].flatMap((track): RecordedAircraft[] => {
+        const { aircraftId, kind, identity, position } = track, status = engine.status(aircraftId)
+        return status && isKept(track, t) ? [{ aircraftId, kind, identity, position, status }] : []
+      }),
+    }),
+    save: (at) => ({ version: 1, at, engine: engine.save(), tracks: [...merge.tracks().values()] }),
+  }
+}
