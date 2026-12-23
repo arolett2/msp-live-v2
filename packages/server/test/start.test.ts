@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -73,8 +73,50 @@ test('--simulate takes a known scenario and a whole seed', () => {
   }
 })
 
-function npmStart(env: Record<string, string>) {
-  const child = spawn(process.execPath, [join(repository, 'packages/server/src/main.ts')], { env: { PATH: process.env['PATH'] ?? '', PORT: '0', ...env } })
+// A source that asks nobody, as somebody would drop it in.
+function addSource(root: string, folder: string, id: string, more = ''): void {
+  mkdirSync(join(root, folder, id), { recursive: true })
+  writeFileSync(join(root, folder, id, 'index.ts'), `export default { interfaceVersion: 1, id: '${id}', name: '${id}', provides: ['positions'], mode: 'poll', intervalMs: 1000, idleIntervalMs: 5000,
+    limits: { minRequestGapMs: 0, maxConcurrent: 1, timeoutMs: 1000 }, terms: { attribution: '', use: 'any', mayRecord: true, mayRedistribute: true }, poll: async () => ({ positions: [] }), ${more} }`)
+}
+const states = (app: { state(): { sources: { id: string; state: string }[] } }) => Object.fromEntries(app.state().sources.map((s) => [s.id, s.state]))
+
+test('runs the sources of both folders, and says after the address which are off and why', async () => {
+  const root = project({ airport: 'testfield', history: { enabled: false }, sources: { third: { enabled: false } } }), clock = createVirtualClock(1_000_000), log: string[] = []
+  addSource(root, 'sources', 'first'); addSource(root, 'plugins', 'second', `config: { address: { type: 'url', required: true } }`); addSource(root, 'plugins', 'third')
+  const { app, close } = await start(options(root, { clock, log: (line) => { log.push(line) } }))
+  await clock.settle()
+  assert.deepEqual(states(app), { first: 'ok', second: 'off', third: 'off' })
+  assert.equal(log.length, 3)
+  assert.match(log[0]!, /http:/); assert.match(log[1]!, /"second".*address/); assert.match(log[2]!, /"third".*settings/)
+  await close()
+})
+
+test('--simulate runs the simulator alone, whatever the settings say, and makes no folder', async () => {
+  const root = project({ airport: 'testfield', sources: { real: { enabled: true, gone: 1 }, 'not-installed': { enabled: true }, simulator: { enabled: false, seed: 1 } }, priority: { positions: ['not-installed'] } })
+  addSource(root, 'sources', 'real', 'limits: { minRequestGapMs: 0, maxConcurrent: 1, timeoutMs: 1000, perDay: 5 }')
+  await assert.rejects(start(options(root, { args: ['--simulate', 'thin'] })), (error) => error instanceof StartupError && /is none/.test(error.message))
+  symlinkSync(join(repository, 'sources/simulator'), join(root, 'sources/simulator'))
+  const clock = createVirtualClock(1_000_000), { app, close } = await start(options(root, { clock, args: ['--simulate', 'thin'] }))
+  await clock.settle()
+  assert.deepEqual(states(app), { real: 'off', simulator: 'ok' })
+  assert.match(lines.at(-1)!, /thin, seed 7/)
+  await close()
+  assert.equal(existsSync(join(root, 'data')), false)
+})
+
+test('the folder for history is made only when something will be written to it', async () => {
+  for (const [settings, more, expected] of [[{}, '', true], [{ enabled: false }, '', false], [{ enabled: false }, 'limits: { minRequestGapMs: 0, maxConcurrent: 1, timeoutMs: 1000, perDay: 5 }', true]] as const) {
+    const root = project({ airport: 'testfield', history: { dir: 'kept/here', ...settings } })
+    addSource(root, 'sources', 'one', more)
+    await (await start(options(root))).close()
+    assert.equal(existsSync(join(root, 'kept', 'here')), expected, JSON.stringify([settings, more]))
+  }
+})
+
+// Only with --simulate or a mistake in the settings: anything else would ask the real providers.
+function npmStart(env: Record<string, string>, args: string[] = []) {
+  const child = spawn(process.execPath, [join(repository, 'packages/server/src/main.ts'), ...args], { env: { PATH: process.env['PATH'] ?? '', PORT: '0', ...env } })
   let out = '', err = ''
   child.stdout.on('data', (chunk: Buffer) => { out += chunk })
   child.stderr.on('data', (chunk: Buffer) => { err += chunk })
@@ -85,7 +127,7 @@ function npmStart(env: Record<string, string>) {
 
 test('main.ts serves until it is told to end, and says a problem in one sentence', { timeout: 30_000 }, async () => {
   const settings = join(project({ airport: 'testfield' }), 'config.json')
-  const good = npmStart({ CONFIG_PATH: settings })
+  const good = npmStart({ CONFIG_PATH: settings }, ['--simulate', 'thin'])
   const url = await Promise.race([good.address, good.ended.then((code) => assert.fail(`ended with ${code}: ${good.err()}`))])
   assert.equal((await fetch(url)).status, 404)
   good.child.kill('SIGTERM')
