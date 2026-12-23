@@ -1,0 +1,12 @@
+{
+  "mapVersion": 1,
+  "kind": "map",
+  "id": "plain",
+  "name": "Plain ground",
+  "priority": -100,
+  "tiles": [],
+  "drawnSurface": "always",
+  "credit": "Plain ground, no imagery",
+  "licence": "MIT",
+  "use": "open"
+}
