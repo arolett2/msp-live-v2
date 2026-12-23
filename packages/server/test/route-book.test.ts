@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import type { AircraftId, LookupSource } from '@msp-live/model'
 import { createRouteBook, createVirtualClock } from '@msp-live/server'
 import type { LookupOutcome, SourceStanding } from '@msp-live/server'
+import { configured, runScheduler } from '../../../tests/fixtures/scheduler.ts'
+import { routeSource } from '../../../tests/harness/index.ts'
 
 const START = Date.parse('2026-01-15T12:00:00Z'), SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN
 const ID: AircraftId = 'icao:a00001'
@@ -110,4 +112,26 @@ test('the oldest answers go when there are over 5000', async () => {
   const { asked, book, want } = setup({ one: found('A') })
   for (let i = 0; i < 5001; i++) await want(`T${i}`)
   assert.deepEqual([asked.length, book.claim('T0').state, book.claim('T1').state, book.claim('T5000').state], [5001, 'pending', 'found', 'found'])
+})
+
+test('with the real scheduler: two at a time, one request a callsign, and a standby that a failure wakes', async () => {
+  const limits = { minRequestGapMs: 0, maxConcurrent: 2, timeoutMs: 6000 }, main = 'https://main.example/', spare = 'https://spare.example/', names = ['XA1', 'XB2', 'XC3', 'XD4', 'XE5', 'XF6']
+  const routes = Object.fromEntries([...names, 'LATE1'].map((callsign) => [callsign, { callsign }]))
+  let broken = false
+  const sources = [configured(routeSource(routes, { id: 'main', url: main, limits }).source), configured(routeSource(routes, { id: 'spare', url: spare, limits }).source, { standby: true })]
+  const { scheduler, clock, web } = await runScheduler(sources, { web: (fake) => { fake.on(main, () => broken ? { fails: 'never' } : { body: 'ok', afterMs: 800 }); fake.on(spare, { body: 'ok' }) } })
+  const book = createRouteBook({ sources, priority: [], clock, standings: scheduler.standings, lookup: scheduler.lookup, onAnswer: () => {} })
+  for (const name of [...names, ...names]) book.want(ID, name)
+  await clock.advance(700)
+  assert.equal(web.requests(main).length, 2)
+  await clock.advance(5000)
+  assert.deepEqual([web.requests(main).length, web.mostAtOnce(main), names.map((name) => book.claim(name).state)], [6, 2, names.map(() => 'found')])
+  broken = true
+  book.want(ID, 'LATE1')
+  await clock.advance(5900)
+  assert.deepEqual([book.claim('LATE1').state, web.requests(spare).length], ['pending', 0])
+  await clock.advance(200)
+  const claim = book.claim('LATE1')
+  assert.deepEqual([claim.state, 'source' in claim && claim.source, web.requests(spare).length], ['found', 'spare', 1])
+  scheduler.stop()
 })
