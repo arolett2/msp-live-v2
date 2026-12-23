@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -8,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { StartupError, createVirtualClock, readArgs, start } from '@msp-live/server'
 import type { StartOptions } from '@msp-live/server'
 import { addMap } from '../../../tests/fixtures/api.ts'
+import { temporaryFolder } from '../../../tests/harness/folders.ts'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 const folders: string[] = []
@@ -126,14 +129,14 @@ test('a folder for history that cannot be made is a StartupError', async () => {
 })
 
 // Only with --simulate or a mistake in the settings: anything else would ask the real providers.
-function npmStart(env: Record<string, string>, args: string[] = []) {
-  const child = spawn(process.execPath, [join(repository, 'packages/server/src/main.ts'), ...args], { env: { PATH: process.env['PATH'] ?? '', PORT: '0', ...env } })
+function npmStart(env: Record<string, string>, args: string[] = [], root = repository) {
+  const child = spawn(process.execPath, [join(root, 'packages/server/src/main.ts'), ...args], { env: { PATH: process.env['PATH'] ?? '', PORT: '0', ...env } })
   let out = '', err = ''
   child.stdout.on('data', (chunk: Buffer) => { out += chunk })
   child.stderr.on('data', (chunk: Buffer) => { err += chunk })
   const ended = new Promise<number | null>((resolve) => child.on('exit', resolve))
   const address = new Promise<string>((resolve) => child.stdout.on('data', () => { const url = /http:\S+/.exec(out)?.[0]; if (url) resolve(url) }))
-  return { child, ended, address, err: () => err }
+  return { child, ended, address, out: () => out, err: () => err }
 }
 
 test('main.ts serves until it is told to end, and says a problem in one sentence', { timeout: 30_000 }, async () => {
@@ -147,4 +150,39 @@ test('main.ts serves until it is told to end, and says a problem in one sentence
   const bad = npmStart({ CONFIG_PATH: settings, PORT: 'x' })
   assert.equal(await bad.ended, 1)
   assert.match(bad.err(), /^The environment variable PORT .*\n$/)
+})
+
+test('a promise that a plugin leaves behind does not end the server', { timeout: 60_000 }, async (t) => {
+  let answered = 0
+  const provider = createServer((_, reply) => { answered++; reply.writeHead(500).end() })
+  await new Promise<void>((done) => { provider.listen(0, '127.0.0.1', done) })
+  t.after(() => { provider.closeAllConnections(); provider.close() })
+  // main.ts finds the plugins beside itself, so a project of its own, inside the repository for the sake of the packages.
+  const root = temporaryFolder('main')
+  cpSync(join(repository, 'packages/server/src'), join(root, 'packages/server/src'), { recursive: true })
+  for (const folder of ['airports', 'visuals']) symlinkSync(join(repository, folder), join(root, folder))
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ airport: 'testfield' })) // with history, so that it polls without a viewer
+  mkdirSync(join(root, 'plugins/pages'), { recursive: true })
+  // An ordinary paged poll: when the first page fails, nobody waits for the others. The last line is a plain mistake.
+  writeFileSync(join(root, 'plugins/pages/index.ts'), `import { fetchJson } from '@msp-live/source-kit'
+export default { interfaceVersion: 1, id: 'pages', name: 'pages', provides: ['positions'], mode: 'poll', intervalMs: 1000, idleIntervalMs: 1000,
+  limits: { minRequestGapMs: 0, maxConcurrent: 3, timeoutMs: 20000 }, terms: { attribution: '', use: 'any', mayRecord: true, mayRedistribute: true },
+  poll: async (ctx) => {
+    const pages = [1, 2, 3].map((n) => fetchJson(ctx, 'http://127.0.0.1:${(provider.address() as AddressInfo).port}/' + n))
+    void Promise.reject(new Error('key=hunter2'))
+    for (const page of pages) await page
+  } }`)
+  const server = npmStart({}, [], root)
+  t.after(() => { server.child.kill('SIGKILL') })
+  const url = await Promise.race([server.address, server.ended.then((code) => assert.fail(`ended with ${code}: ${server.err()}`))])
+  while (!server.out().includes('failure 2')) { // it was asked again, 5 s later
+    assert.equal(server.child.exitCode, null, server.err())
+    await new Promise((done) => setTimeout(done, 50))
+  }
+  assert.ok(answered >= 2)
+  assert.equal((await fetch(`${url}/api/v1/sources`)).status, 200)
+  assert.match(server.out(), /nobody waited for.*Error/)
+  assert.ok(!(server.out() + server.err()).includes('hunter2'))
+  server.child.kill('SIGTERM')
+  assert.equal(await server.ended, 0)
 })

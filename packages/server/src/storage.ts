@@ -63,27 +63,29 @@ export function writeSafely(storage: Storage, name: string, data: Uint8Array): v
 export interface RequestCounts { today(sourceId: string): number; add(sourceId: string, save: boolean): void }
 
 const COUNTS_FILE = 'request-counts.json'
+// Not only today's: a computer clock that is a day wrong for a minute must find the count again when it is put right. The
+// days used last are kept, whatever their dates, because a wrong clock can say anything.
+const DAYS_KEPT = 8
+type Days = Map<string, Map<string, number>> // the one used last at the end
 
-function readCounts(data: Uint8Array | undefined): { day: string; counts: Map<string, number> } {
+function readCounts(data: Uint8Array | undefined): Days {
   try {
-    const { day, counts } = JSON.parse(new TextDecoder().decode(data)) as { day: unknown; counts: object }
-    return { day: String(day), counts: new Map(Object.entries(counts).filter(([, n]) => Number.isSafeInteger(n) && n > 0)) }
-  } catch { return { day: '', counts: new Map() } } // none yet, or not ours: nothing is known to have been asked
+    const days = Object.entries(JSON.parse(new TextDecoder().decode(data)) as Record<string, object>)
+    return new Map(days.map(([day, counts]) => [day, new Map(Object.entries(counts).filter(([, n]) => Number.isSafeInteger(n) && n > 0))]))
+  } catch { return new Map() }         // none yet, or not ours: nothing is known to have been asked
 }
 
 export function createRequestCounts(storage: Storage | undefined, clock: Clock): RequestCounts {
-  let { day, counts } = readCounts(storage?.read(COUNTS_FILE))
-  const current = (): Map<string, number> => {
-    const today = new Date(clock.now()).toISOString().slice(0, 10)
-    if (day !== today) { day = today; counts = new Map() }
-    return counts
-  }
+  const days = readCounts(storage?.read(COUNTS_FILE)), today = (): string => new Date(clock.now()).toISOString().slice(0, 10)
   return {
-    today: (sourceId) => current().get(sourceId) ?? 0,
+    today: (sourceId) => days.get(today())?.get(sourceId) ?? 0,
     add(sourceId, save) {
-      const now = current()
-      now.set(sourceId, (now.get(sourceId) ?? 0) + 1)
-      if (save && storage) writeSafely(storage, COUNTS_FILE, new TextEncoder().encode(JSON.stringify({ day, counts: Object.fromEntries(now) })))
+      const day = today(), counts = days.get(day) ?? new Map<string, number>()
+      counts.set(sourceId, (counts.get(sourceId) ?? 0) + 1)
+      days.delete(day)
+      days.set(day, counts)
+      for (const old of [...days.keys()].slice(0, -DAYS_KEPT)) days.delete(old)
+      if (save && storage) writeSafely(storage, COUNTS_FILE, new TextEncoder().encode(JSON.stringify(Object.fromEntries([...days].map(([key, of]) => [key, Object.fromEntries(of)])))))
     },
   }
 }

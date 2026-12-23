@@ -187,6 +187,17 @@ test('a source that is received directly only now and then does not win and lose
   assert.deepEqual(from, ['a', 'b'])
 })
 
+test('a better source wins though the way it receives the aircraft changes, when it is better either way', () => {
+  const m = setUp([{ id: 'pref' }, { id: 'other' }])
+  let won: number | undefined
+  for (let s = 0; s <= 30; s++) {
+    m.say(s * S, 'other', [row(s * S - 500, { method: 'mlat' })])
+    if (s > 0) m.say(s * S + 1, 'pref', [row(s * S, { method: s % 16 < 8 ? 'mlat' : 'adsb' })])
+    if (m.from() === 'pref') won ??= s
+  }
+  assert.equal(won, 11)
+})
+
 test('the limits come from the settings', () => {
   const m = setUp([{ id: 'a' }, { id: 'b' }], { settings: { switchAfterMs: 1 * S, jumpExcessM: 100, removeAfterMs: 5 * S } })
   m.say(0, 'a', [row(0)])
@@ -282,6 +293,28 @@ test('identity: a late report does not bring back what the same source said befo
   for (const s of [0, 10]) m.say(s * S, 'a', [row(s * S, { callsign: 'TST2' })])
   m.say(12 * S, 'a', [row(5 * S, { callsign: 'TST1' })])
   assert.equal(m.track()!.identity.callsign!.value, 'TST2')
+})
+
+test('identity: a new value from a source that runs behind is shown once its report is the newest', () => {
+  const m = setUp([{ id: 'a' }, { id: 'b' }])
+  for (let s = 2; s <= 20; s++) {
+    m.say(s * S, 'a', [row(s * S, s <= 11 ? { callsign: 'OLD1' } : {})])
+    m.say(s * S + 1, 'b', [row((s - 2) * S, { callsign: s - 2 < 9 ? 'OLD1' : 'NEW2' })])
+    assert.equal(m.track()!.identity.callsign!.value, s - 2 < 11 ? 'OLD1' : 'NEW2', `at ${s} s`)
+  }
+})
+
+test('two sources that disagree, each now and then a little behind the other, do not either', () => {
+  const m = setUp([{ id: 'a' }, { id: 'b' }])
+  let changes = 0, before: string | undefined
+  for (let s = 1; s <= 200; s++) {
+    m.say(s * S, 'a', [row(s * S - (s * 7) % 5 * 100, { typeCode: 'A321' })])
+    m.say(s * S + 1, 'b', [row(s * S - (s * 3) % 5 * 100, { typeCode: 'A21N' })])
+    const type = m.track()!.identity.typeCode!.value
+    if (type !== before) changes++
+    before = type
+  }
+  assert.ok(changes <= 3, `${changes} changes`) // the first value, and one for each source at most
 })
 
 test('two sources that disagree do not change a field back and forth', () => {
@@ -433,6 +466,47 @@ test('a partial source that lists an aircraft keeps it, and does not hold up ano
   assert.ok(m.track(OTHER))
 })
 
+test('when the full source fails, a partial one that heard the aircraft too does not take it away', () => {
+  // Whichever of the two answered last within a second.
+  for (const order of [['pub', 'near'], ['near', 'pub']]) {
+    const m = setUp([{ id: 'pub' }, { id: 'near', partial: true }])
+    for (let s = 0; s < 21; s += 2) for (const [i, id] of order.entries()) m.say(s * S + i * 500, id, [row(s * S)])
+    m.works(21 * S, { pub: false })
+    assert.equal(goneAt(m, 22 * S, 900 * S, (at) => { m.say(at, 'near', []); if (m.track()) assert.equal(m.track()!.held, true) }), 622 * S)
+  }
+  // The receiver lost it earlier and still lists the old place.
+  const landing = setUp([{ id: 'pub' }, { id: 'near', partial: true }])
+  const near = (at: Ms) => landing.say(at + 1, 'near', [row(Math.min(at, 20 * S))])
+  for (let s = 0; s < 42; s += 2) { landing.say(s * S, 'pub', [row(s * S)]); near(s * S) }
+  landing.works(42 * S, { pub: false })
+  assert.equal(goneAt(landing, 43 * S, 600 * S, near), undefined)
+  assert.equal(landing.track()!.held, true)
+})
+
+test('nor does an old report from a stream, and the 30 s begin when the full source is back', () => {
+  const m = setUp([{ id: 'a' }, { id: 'stream', mode: 'stream' }])
+  for (let s = 0; s <= 100; s += 2) m.say(s * S, 'a', [row(s * S)])
+  m.say(101 * S, 'stream', [row(50 * S)])
+  m.works(102 * S, { a: false })
+  assert.equal(goneAt(m, 103 * S, 400 * S), undefined)
+
+  const back = setUp([{ id: 'a' }, { id: 'near', partial: true }])
+  back.say(0, 'a', [row(0)]); back.say(0, 'near', [row(0)])
+  back.works(1 * S, { a: false }); back.say(1 * S, 'near', [])
+  assert.equal(goneAt(back, 2 * S, 29 * S), undefined)
+  back.works(30 * S, { a: true }); back.say(30 * S, 'a', [])
+  assert.equal(goneAt(back, 31 * S, 100 * S), 60 * S)
+})
+
+test('an aircraft that a partial source alone has reported for over a minute has become its own', () => {
+  const m = setUp([{ id: 'a' }, { id: 'near', partial: true }])
+  m.say(0, 'a', [row(0)])
+  m.works(1 * S, { a: false })
+  for (let s = 1; s <= 70; s++) m.say(s * S, 'near', [row(s * S)])
+  m.say(71 * S, 'near', [])
+  assert.equal(goneAt(m, 72 * S, 200 * S), 101 * S)
+})
+
 test('a source at rest again no longer counts', () => {
   const m = setUp([{ id: 'a' }, { id: 'spare' }])
   m.say(0, 'spare', [row(0)])
@@ -469,6 +543,16 @@ test('a stream that fails: its silence stops counting', () => {
   assert.equal(m.track()!.held, true)
   m.works(500 * S, { stream: true })
   assert.equal(goneAt(m, 501 * S, 600 * S), 540 * S)
+})
+
+test('a stream that was down does not hold up the others with what it said long ago', () => {
+  const m = setUp([{ id: 'a' }, { id: 'stream', mode: 'stream' }])
+  m.say(0, 'stream', [row(0)])
+  m.works(1 * S, { stream: false })
+  for (let s = 1; s <= 600; s++) m.say(s * S, 'a', [row(s * S)])
+  m.works(601 * S, { stream: true })
+  m.say(602 * S, 'a', [])
+  assert.equal(goneAt(m, 603 * S, 700 * S), 632 * S)
 })
 
 test('identity is forgotten with the aircraft', () => {
