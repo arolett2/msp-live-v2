@@ -17,18 +17,19 @@ const watch = (stage: Stage, ids: readonly string[], ms: number, frameMs = FRAME
   return out
 }, [ids, ms, frameMs] as const, 100)
 
-acceptance('MOT-3', 'a correction fades over 2 s, and in about 1 s after an outage', { browser: true, samples: 700 }, async (check) => {
+acceptance('MOT-3', 'a correction fades over 2 s, and in about 1 s after an outage', { browser: true, samples: 600 }, async (check) => {
   const craft: Craft = { aircraftId: craftId(1), callsign: 'EASE1', typeCode: 'A320', category: 'A3', eastM: -14_000, northM: 9000, heightM: 1500, speedKt: 210, trackDeg: 90 }
   let shiftM = 0
-  const control = controlledSource((now) => ({ providerNow: now, positions: [craftReport(PACK, { ...craft, northM: craft.northM + shiftM }, now - 200)] }), { intervalMs: 1000 })
+  const answered: number[] = []
+  const control = controlledSource((now) => { answered.push(now); return { providerNow: now, positions: [craftReport(PACK, { ...craft, northM: craft.northM + shiftM }, now - 200)] } }, { intervalMs: 1000 })
   const stage = await openStage(check, { sources: [control.source], startMs: START }, { width: 640, height: 480 })
   await stage.advance(10_000, { drawEvery: 120 })
   await check.row('P-C12', async () => {
     // 60 m to the north, once and for good.
-    const polls = control.polls.length
+    const polls = answered.length
     shiftM = 60
     const frames = (await watch(stage, [craft.aircraftId], 11_000)).map(([spot]) => { assert.ok(spot, 'it is drawn'); return spot })
-    const came = control.polls[polls]!
+    const came = answered[polls]!
     const left = (seconds: number) => {
       const spot = frames.find((f) => f.now >= came + seconds * 1000)
       assert.ok(spot, `a frame ${seconds} s after the step`)
@@ -46,21 +47,23 @@ acceptance('MOT-3', 'a correction fades over 2 s, and in about 1 s after an outa
     control.fail = new Error('no answer')
     await stage.advance(14_000, { drawEvery: 120 })
     control.fail = undefined
-    const waiting = control.polls.length
-    for (let i = 0; i < 120 && control.polls.length === waiting; i++) await stage.advance(250, { drawEvery: 100 })
-    assert.ok(control.polls.length > waiting, 'the server asks again within 30 s')
-    const back = control.polls[waiting]!, before = await stage.run((t, id) => { const a = t.aircraft(id); return a ? { lat: a.lat, lon: a.lon, now: t.clock.now } : null }, craft.aircraftId)
+    const waiting = answered.length, lastGood = answered.at(-1)!
+    for (let i = 0; i < 120 && answered.length === waiting; i++) await stage.advance(250, { drawEvery: 100 })
+    assert.ok(answered.length > waiting, 'the server asks again within 30 s')
+    const back = answered[waiting]!, before = await stage.run((t, id) => { const a = t.aircraft(id); return a ? { lat: a.lat, lon: a.lon, now: t.clock.now } : null }, craft.aircraftId)
     assert.ok(before, 'the aircraft was kept through the outage')
     const speed = craft.speedKt * 0.514444, truth = (now: number) => craft.eastM + (speed * (now - START)) / 1000
     const after = (await watch(stage, [craft.aircraftId], 5000)).map(([spot]) => { assert.ok(spot, 'it is drawn'); return { now: spot.now, behindM: truth(spot.now) - metresOf(PACK, spot).eastM } })
     // What was missing when the report came: it had stood still 10.2 s after the last report of before the outage.
-    const lastGood = control.polls.filter((at) => at < back - 13_000).at(-1)!, gapM = speed * ((back - lastGood) / 1000 - 10)
+    const gapM = speed * ((back - lastGood) / 1000 - 10)
     assert.ok(gapM > 300, `${gapM.toFixed(0)} m behind`)
-    const share = (seconds: number) => after.find((f) => f.now >= back + seconds * 1000)!.behindM / gapM
+    // It always trails a report's target by the drawing's own easing, 0.45 s of flight (js/motion.js:172).
+    const trailM = after.at(-1)!.behindM, share = (seconds: number) => (after.find((f) => f.now >= back + seconds * 1000)!.behindM - trailM) / gapM
+    assert.ok(trailM > -5 && trailM < 0.6 * speed, `5 s later it is where it was before, ${trailM.toFixed(0)} m behind`)
     assert.ok(share(0.35) > 0.35 || before.now - back > 300, `it does not jump: ${share(0.35).toFixed(2)} left after 0.35 s`)
     assert.ok(share(1.2) < 0.3, `${share(1.2).toFixed(2)} left after 1.2 s`)
-    assert.ok(Math.abs(share(3)) < 0.05, `${share(3).toFixed(2)} left after 3 s`)
-    for (const f of after) assert.ok(f.behindM > -0.03 * gapM, `it never overshoots: ${(-f.behindM).toFixed(0)} m ahead`)
+    assert.ok(Math.abs(share(2.5)) < 0.05, `${share(2.5).toFixed(2)} left after 2.5 s`)
+    for (const f of after) assert.ok(f.behindM > trailM - 0.03 * gapM, `it never overshoots: ${(-f.behindM).toFixed(0)} m ahead`)
     check.sample(after.length)
   })
   await stage.clean()

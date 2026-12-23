@@ -75,9 +75,9 @@ function judge(rows: Row[], name: string): { main: number; nose: number }[] {
 }
 
 for (const [typeCode, category, generic] of [['A320', 'A3', 'narrowbody'], ['B744', 'A5', 'widebody4']] as const) {
-  acceptance('MOT-1', `a ${typeCode} lands on its main wheels, then lowers its nose`, { browser: true, samples: 800 }, async (check) => {
+  acceptance('MOT-1', `the ${typeCode} lands on its main wheels, then lowers its nose`, { browser: true, samples: 900 }, async (check) => {
     const { approachKt } = speedsOf(generic), way = landing(approachKt, -3500, 30), speed = approachKt * 0.514444
-    const rows = await film(check, way, typeCode, category, 650, (3500 + 60) / speed, 14_000), heights = judge(rows, typeCode)
+    const rows = await film(check, way, typeCode, category, 650, (3500 + 60) / speed, 16_000), heights = judge(rows, typeCode)
     await check.row('P-C13', () => {
       const touch = rows.findIndex((row) => row.onSurface), at = rows[touch]!
       assert.ok(touch > 60 && touch < rows.length - 360, `the touchdown is in the middle: frame ${touch} of ${rows.length}`)

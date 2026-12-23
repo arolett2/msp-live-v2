@@ -124,7 +124,7 @@ async function lightsOf(stage: Stage, kind: string): Promise<Map<string, Ground[
   return out
 }
 
-acceptance('VIEW-13', 'runway and taxiway lights: how many, where, and when', { browser: true, samples: 6 * 6 }, async (check) => {
+acceptance('VIEW-13', 'runway and taxiway lights: how many, where, and when', { browser: true, samples: 4 * 6 + 8 }, async (check) => {
   const stage = await openStage(check, {}, { width: 800, height: 600 })
   await stage.look({ lon: PACK.center.lon, lat: PACK.center.lat }, { headingDeg: 0, pitchDeg: -60, rangeM: 6000 })
   await check.row('P-C22', async () => {

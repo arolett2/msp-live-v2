@@ -230,11 +230,13 @@ export function toLine(p: Flat, line: readonly Flat[], closed = false): number {
   }
   return best
 }
+/** Counted by turns, so that a strip which bends over itself has no hole there. */
 export function inside(p: Flat, ring: readonly Flat[]): boolean {
-  let is = false
+  let turns = 0
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) is = !is
+    const a = ring[j]!, b = ring[i]!, side = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)
+    if (a.y <= p.y && b.y > p.y && side > 0) turns++
+    else if (a.y > p.y && b.y <= p.y && side < 0) turns--
   }
-  return is
+  return turns !== 0
 }
