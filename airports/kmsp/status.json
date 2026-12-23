@@ -1,0 +1,41 @@
+{
+  "nearbyFields": [
+    { "id": "STP", "lat": 44.9345, "lon": -93.06, "elevationFt": 705, "scored": true },
+    { "id": "FCM", "lat": 44.8272, "lon": -93.4571, "elevationFt": 906, "scored": true },
+    { "id": "ANE", "lat": 45.145, "lon": -93.2114, "elevationFt": 912, "scored": true },
+    { "id": "MIC", "lat": 45.062, "lon": -93.3539, "elevationFt": 888, "scored": true },
+    { "id": "LVN", "lat": 44.6279, "lon": -93.2281, "elevationFt": 960, "scored": false },
+    { "id": "21D", "lat": 44.9975, "lon": -92.8557, "elevationFt": 940, "scored": false },
+    { "id": "SGS", "lat": 44.8571, "lon": -93.0329, "elevationFt": 821, "scored": false }
+  ],
+  "classifier": {
+    "rangeNm": 45,
+    "farNm": 20,
+    "behindNm": 12,
+    "fitLow": -1,
+    "fitHigh": 1.3,
+    "climbTable": [
+      [0, -300, 0, 800],
+      [3, 1500, 1900, 2700],
+      [5, 2100, 2850, 4200],
+      [8, 3100, 4250, 6300],
+      [10, 4000, 5550, 8000],
+      [12, 5000, 6550, 9700],
+      [15, 6300, 8350, 11400],
+      [20, 8500, 10300, 14000],
+      [25, 10000, 11950, 16500],
+      [30, 10700, 13900, 18700],
+      [40, 11250, 17150, 23250],
+      [45, 11250, 18450, 24700],
+      [90, 11250, 30150, 37750]
+    ],
+    "bands": {
+      "arrMin": { "baseFt": -700, "ftPerNm": 230 },
+      "arrMax": { "baseFt": 8000, "ftPerNm": 400 },
+      "lvlMax": { "baseFt": 2500, "ftPerNm": 450 },
+      "lvlAny": { "baseFt": 9000, "ftPerNm": 400 },
+      "depMin": { "baseFt": -1500, "ftPerNm": 420, "fromNm": 4, "capFt": 9000 },
+      "depMax": { "baseFt": 12000, "ftPerNm": 600 }
+    }
+  }
+}
