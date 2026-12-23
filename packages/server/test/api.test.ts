@@ -42,7 +42,13 @@ test('another scenario: streams from both ways in go on, ended ones stay ended, 
   const reply = await app.handle({ method: 'GET', target: '/api/v1/stream', headers: { host: 'localhost' } })
   const sent: string[] = []
   let closed = 0
-  reply.stream!({ send: (text) => { sent.push(text) }, behindBytes: () => 0, close: () => { closed++ } })
+  class Sink { // as an object whose methods use each other
+    send(text: string): void { this.keep(text) }
+    keep(text: string): void { sent.push(text) }
+    behindBytes(): number { return 0 }
+    close(): void { closed++ }
+  }
+  reply.stream!(new Sink())
   gone.close()
   const before = gone.messages.length
   for (const [i, scenario] of ['arrival', 'departure'].entries()) {

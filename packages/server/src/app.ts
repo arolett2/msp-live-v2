@@ -19,7 +19,6 @@ import { loadState, saveState } from './saved-state.ts'
 import { createScheduler } from './scheduler.ts'
 import type { Fetch } from './scheduler.ts'
 import { createSimulatedHistories } from './simulated-history.ts'
-import type { SimulatedHistories } from './simulated-history.ts'
 import type { SkippableClock } from './clock.ts'
 import { createRequestCounts } from './storage.ts'
 import type { Storage } from './storage.ts'
@@ -123,7 +122,7 @@ export function createApp(options: AppOptions): App {
   const streams = new Set<{ sink: StreamSink; end(): void }>()
   function openStream(sink: StreamSink): () => void {
     if (closing) throw new Error('openStream() after close()')
-    const stream = { sink: { send: sink.send, behindBytes: sink.behindBytes, close() { streams.delete(stream); sink.close() } }, end() {} }
+    const stream = { sink: { send: (text: string) => sink.send(text), behindBytes: () => sink.behindBytes(), close() { streams.delete(stream); sink.close() } }, end() {} }
     streams.add(stream)
     stream.end = hub.open(stream.sink)
     return () => { streams.delete(stream); stream.end() }
@@ -186,6 +185,7 @@ export function createApp(options: AppOptions): App {
 
   // In one step: nobody sees a mixture of the two. What was recorded stays.
   function changeScenario(sourceId: string, name: string): void {
+    recordMovements()
     for (const stream of streams) stream.end()
     hub.close()
     scenario = name
@@ -224,13 +224,12 @@ export function createApp(options: AppOptions): App {
   // ---------------------------------------------------------------- the API
 
   const { createScenario } = options
-  let histories: SimulatedHistories | undefined
   const handle = createApi({
     config, pack, clock, envelope, claims, routes,
     get epoch() { return epoch }, get live() { return live }, get map() { return map }, get hub() { return { ...hub, open: openStream } },
     visuals: () => visuals,
     ...(history ? { history } : {}),
-    ...(createScenario ? { simulated: { get: (name) => (histories ??= createSimulatedHistories({ pack, clock, createScenario })).get(name) } } : {}),
+    ...(createScenario ? { simulated: createSimulatedHistories({ pack, clock, createScenario }) } : {}),
     ...(options.pagesDir === undefined ? {} : { pagesDir: options.pagesDir }), ...(options.cesiumDir === undefined ? {} : { cesiumDir: options.cesiumDir }),
     ...(dev ? { dev } : {}),
   }, (error) => {
