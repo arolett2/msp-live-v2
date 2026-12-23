@@ -11,21 +11,3 @@ index be0c6e3..c2062ea 100644
      // A computer's clock can be set back a little; made-up time cannot.
      run.at += Math.min(Math.max(0, now - run.polledAt), CATCH_UP_MS)
      run.polledAt = now
-diff --git a/tests/mutants/PUB-3.patch b/tests/mutants/PUB-3.patch
-index 96b28ba..e69de29 100644
---- a/tests/mutants/PUB-3.patch
-+++ b/tests/mutants/PUB-3.patch
-@@ -1,13 +0,0 @@
--diff --git a/sources/simulator/index.ts b/sources/simulator/index.ts
--index 88d9472..64a417a 100644
----- a/sources/simulator/index.ts
--+++ b/sources/simulator/index.ts
--@@ -24,7 +24,7 @@ export default defineSource({
--   config: { scenario: { type: 'string', default: 'rush' }, seed: { type: 'number', default: 7 } },
--   poll: async (ctx) => {
--     const run = running.get(ctx.config) ?? start(ctx)
---    run.at = Math.max(run.at, ctx.now()) // a computer's clock can be set back a little; made-up time cannot
--+    run.at = Math.max(run.at, Date.now()) // a computer's clock can be set back a little; made-up time cannot
--     return run.scenario.batch(run.at)
--   },
-- })

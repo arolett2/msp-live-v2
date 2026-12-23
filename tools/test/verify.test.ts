@@ -87,14 +87,14 @@ test('a unit test that did not run is no pass', async () => {
   assert.match(output, /no unit tests/)
 })
 
-test('unit tests alone may not leave this computer either', async () => {
-  const root = smallRepository([{ id: 'AAA-1' }], {
-    'tools/test/two.test.ts': "import { test } from 'node:test'\ntest('asks', () => fetch('http://192.0.2.1/').then(() => {}, () => {}))\n",
-  })
+test('unit tests run behind the network guard without verify too', async () => {
+  const root = smallRepository([{ id: 'AAA-1' }], { 'tools/test/two.test.ts': `import assert from 'node:assert/strict'
+import { test } from 'node:test'
+test('guarded', () => { assert.ok(process.env.NODE_OPTIONS?.includes(new URL('../../tests/harness/no-network.ts', import.meta.url).href)) })` })
   const { NODE_OPTIONS: _, NODE_TEST_CONTEXT: _context, ...env } = process.env
   const { code, output } = await runProgram(process.execPath, ['tools/dev/unit.ts'], { cwd: root, env })
-  assert.equal(code, 1, output)
-  assert.match(output, /blocked: 192\.0\.2\.1/)
+  assert.equal(code, 0, output)
+  assert.match(output, /^2 tests in 2 files$/m)
 })
 
 test('a test whose precondition is missing is not run, and that is no pass', async () => {

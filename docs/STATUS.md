@@ -5,8 +5,22 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 | Date | Step | State | Proven by | Data |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | 0. Foundation | Done: model checks, both packs, two maps, simulator with truths, test harness, and a server that starts, answers 404 and closes | `npm run verify -- --through 0`: typecheck, 146 unit tests in 16 files, PUB-3 and PUB-6 pass; the 79 later IDs of `verify` are listed as "not due". `npm run verify:mutants -- --only PUB-3`, then PUB-6: both caught. macOS, Node 26.12.1 | Invented traffic only. The MSP pack holds the old app's geometry, from OpenStreetMap |
 | 2026-12-23 | Design | Interfaces fixed after two reviews; every body still says `notBuilt` | Typecheck only | None |
 
 ## Not checked
 
-Everything else. Nothing runs yet.
+After step 0:
+
+- **Runway widths at MSP** (61 m for 12R/30L, 46 m for the others) come from public airport directories found by a web search.
+  The FAA's own page refused the request. Runway ends, elevations and nearby fields are the old app's values, not
+  compared with an official source.
+- **The acceptance tests of steps 1 to 5** exist only in part and have not been run: the code they test is not built. Whether the
+  simulator's truths are reachable by the rules is first shown by ENG-2 and ENG-4 in step 3.
+- **C-40 to C-43** in SPEC section 3 are read from the old code and not built yet.
+- The simulator's plugin has been polled only by hand-made contexts, never through the scheduler or `npm start -- --simulate`.
+  A long pause was tried with a made-up clock, not on a computer that slept.
+- `createTestApp` has run only with stand-ins for storage, and without real sources.
+- `checkPack` cannot tell a wrong runway width, elevation or time zone from a right one.
+- The USGS tile address, its largest zoom and its credit link have not been tried: no map server was contacted.
+- Nothing has been run on Node 24, on Linux or in a browser. `verify:private`, `verify:perf` and `verify:install` have not been run.
