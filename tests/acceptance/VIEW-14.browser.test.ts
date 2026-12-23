@@ -37,7 +37,7 @@ const freePoint = async (page: Page, x: number, y: number): Promise<{ x: number;
   return found
 }
 
-acceptance('VIEW-14', 'zooming and pointing on a rush hardly ever reads back from the graphics card', { browser: true, samples: 60, timeoutMs: 280_000 }, async (check) => {
+acceptance('VIEW-14', 'zooming and pointing on a rush hardly ever reads back from the graphics card', { browser: true, samples: 53, timeoutMs: 280_000 }, async (check) => {
   const opened = await openViewer(check, { simulate: 'rush' }), { page } = opened
   await advance(page, 6_000, { frameMs: 100 })
   await settled(page)
@@ -56,6 +56,7 @@ acceptance('VIEW-14', 'zooming and pointing on a rush hardly ever reads back fro
   let turned = from
   for (let step = 0; step < 50; step++) {
     await page.mouse.wheel(0, step < 25 ? -100 : 100)
+    await page.mouse.move(middle.x + step % 2, middle.y) // a hand on a wheel is never quite still
     await advance(page, 34, { drawEvery: 1 })
     if (step === 24) turned = await height()
     check.sample()

@@ -1,5 +1,6 @@
 // VIEW-1: the page opened on a rush shows what the API says, and no more. The API is asked at the same held moment.
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import type { AircraftId, AircraftKind, FlightsReply, PositionReport, Role } from '@msp-live/model'
 import type { DrawnAircraft, TestSurface } from '@msp-live/viewer'
 import type { Page } from 'playwright'
@@ -69,13 +70,14 @@ acceptance('VIEW-1', 'on a rush the list, the icons and the counts are those of 
   assert.ok(Object.values(reply.counts).every((count) => count > 0), `aircraft of every role: ${JSON.stringify(reply.counts)}`)
   assert.equal(await page.locator('#f-veh').isChecked(), false, 'vehicles are off at first')
 
-  // Each is where its last report puts it: at most the way flown since then, and the rest of a correction, away.
+  // Each is where its last report puts it: away by the way flown since then, and the rest of a correction, at most.
   const { center } = movers()
   for (const { aircraftId, position: p } of reply.flights) {
     const there = await drawn(page, aircraftId)
     assert.ok(there, `${aircraftId} is known`)
     const north = (there.lat - p.lat) * 111_320, east = (there.lon - p.lon) * 111_320 * Math.cos((center.lat * Math.PI) / 180)
-    const most = 60 + (p.groundSpeedKt ?? 0) * 0.514444 * 4
+    const flownS = Math.min(11, (reply.serverNow - p.observedAt) / 1000) + 1 // it is carried on for 10 s, no longer
+    const most = 60 + (p.groundSpeedKt ?? 0) * 0.514444 * flownS
     assert.ok(Math.hypot(north, east) <= most, `${aircraftId} is drawn ${Math.round(Math.hypot(north, east))} m from its report, at most ${Math.round(most)}`)
     check.sample()
   }
@@ -121,16 +123,25 @@ acceptance('VIEW-1', 'on a rush the list, the icons and the counts are those of 
   await compare(false, 'with vehicles switched off again')
 
   await check.row('P-A10', async () => {
-    const before = await quietMoment(opened)
-    const counts = Object.fromEntries(Object.keys(COUNTS).map((role) => [role, String(before.counts[role as Role])]))
+    await quietMoment(opened)
+    // The rush goes on meanwhile, so the page may be a moment behind: it says what the server said before or says after.
+    const countsNow = async () => { const { counts } = await flightsOf(opened.server); return Object.fromEntries(Object.keys(COUNTS).map((role) => [role, String(counts[role as Role])])) }
+    let was = await countsNow()
+    const countsStay = async (what: string): Promise<void> => {
+      const shown = await shownCounts(page), is = await countsNow()
+      assert.ok([was, is].some((counts) => isDeepStrictEqual(shown, counts)), `the counts do not obey ${what}: ${JSON.stringify(shown)}, before ${JSON.stringify(was)}, now ${JSON.stringify(is)}`)
+      was = is
+    }
     for (const group of ['arr', 'gnd', 'air'] as const) await setGroup(page, group, false)
     await advance(page, 300)
     const departures = await listed(page)
-    assert.deepEqual([departures.length, departures.filter((row) => row.role !== 'departing')], [Number(counts['departing']), []], 'the list obeys the switches')
-    assert.deepEqual(await shownCounts(page), counts, 'the counts do not')
+    assert.deepEqual(departures.filter((row) => row.role !== 'departing'), [], 'the list obeys the switches')
+    assert.ok([was, await countsNow()].some((counts) => departures.length === Number(counts['departing'])), `all departures are listed: ${departures.length}`)
+    await countsStay('the switches')
     await act('search', page.locator('#search').fill('no such aircraft'))
     await advance(page, 300)
-    assert.deepEqual([await listed(page), await shownCounts(page)], [[], counts], 'the list obeys the search, the counts do not')
+    assert.deepEqual(await listed(page), [], 'the list obeys the search')
+    await countsStay('the search')
     await act('clear the search', page.locator('#search').fill(''))
     await advance(page, 300)
     // The type filter: the first exact type that is offered.
@@ -139,8 +150,8 @@ acceptance('VIEW-1', 'on a rush the list, the icons and the counts are those of 
     await advance(page, 100)
     await act('choose a type', page.locator('#tfList [role=option][data-kind=type]').first().click())
     await advance(page, 300)
-    assert.ok((await listed(page)).length < Number(counts['departing']), 'the list obeys the type filter')
-    assert.deepEqual(await shownCounts(page), counts, 'the counts do not')
+    assert.ok((await listed(page)).length < departures.length, 'the list obeys the type filter')
+    await countsStay('the type filter')
   })
   await noErrors(opened)
 })

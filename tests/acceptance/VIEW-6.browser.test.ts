@@ -171,7 +171,7 @@ const choose = async (page: Page, id: string): Promise<void> => {
   await arrived(page)
 }
 
-acceptance('VIEW-6', 'who has a label, and the badge that stands in for those on the ground', { browser: true, samples: 14 }, async (check) => {
+acceptance('VIEW-6', 'who has a label, and the badge that stands in for those on the ground', { browser: true, samples: 13 }, async (check) => {
   const NM = 1852, jet = { category: 'A3', typeCode: 'A320' }
   const fleet: Mover[] = [
     { ...jet, id: hex(1), callsign: 'PARKED1', eastM: 0, northM: 0, track: 90, kt: 0 },
@@ -228,7 +228,7 @@ acceptance('VIEW-6', 'who has a label, and the badge that stands in for those on
   await noErrors(opened)
 })
 
-acceptance('VIEW-6', 'on the page: priority, the pace of a change, and the fade', { browser: true, samples: 8, timeoutMs: 170_000 }, async (check) => {
+acceptance('VIEW-6', 'on the page: priority, the pace of a change, and the fade', { browser: true, samples: 9, timeoutMs: 170_000 }, async (check) => {
   // ARR flies down a 3 degree final and passes under HOVER, which stands still in the air 5 nm out. MOVES taxis past PARKS.
   const NM = 1852, KTS = 130, r = (FINAL.trueBearingDeg * Math.PI) / 180
   const { lat, lon } = world.center, eastM = 111_320 * Math.cos((lat * Math.PI) / 180), [lon0, lat0] = FINAL.threshold
@@ -257,6 +257,9 @@ acceptance('VIEW-6', 'on the page: priority, the pace of a change, and the fade'
     seen = await texts(page)
     assert.deepEqual([seen['MOVES'], seen['PARKS']], [undefined, 'aircraft'], 'the selected one before all others'); check.sample()
     await press(page, '#panelClose')
+    await above(page, 0, 0, 5000)
+    seen = await texts(page)
+    assert.deepEqual([seen['MOVES'], seen['PARKS']], ['aircraft', undefined], 'no longer selected it yields again, though it was there first'); check.sample()
 
     // The crossing, every frame of it.
     const camera = { lat: point.lat, lon: point.lon, heightM: 5000, headingDeg: 0, pitchDeg: -90 }

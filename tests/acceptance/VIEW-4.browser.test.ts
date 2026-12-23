@@ -47,12 +47,13 @@ const lastGood = (feeds: Feed[], at = Infinity): Ms => Math.max(...feeds.flatMap
 const FAILING = /^Live feeds not responding – (showing last known positions|no data yet) · retrying in (\d+)s$/
 const LOST = /^Lost contact with the server – showing last known positions · retrying in (\d+)s$/
 
-// The words are written every 250 ms, so they are right when they were right at some moment in the last 300 ms.
+// The words are written every 250 ms, so they are right when they were right at some moment in the last 300 ms. In held
+// time the server goes first, by steps of up to 250 ms, so that the page may have had an answer from a little ahead.
 function rightWords({ now, status, level }: Reading, feeds: Feed[]): void {
   const problems: string[] = []
-  for (let at = now; at >= now - 300; at -= 25) {
-    const age = (at - lastGood(feeds, at)) / 1000, near = (shown: string | undefined, by: number) => shown !== undefined && Math.abs(Number(shown) - age) <= by
-    const answered = feeds.filter(({ good }) => good.some((t) => t <= at && t >= at - 20_000)).map(({ name }) => name).join(' + ')
+  for (let at = now; at >= now - 300; at -= 25) for (const known of [at, Math.min(now, at + 250)]) {
+    const age = Math.max(0, at - lastGood(feeds, known)) / 1000, near = (shown: string | undefined, by: number) => shown !== undefined && Math.abs(Number(shown) - age) <= by
+    const answered = feeds.filter(({ good }) => good.some((t) => t <= known && t >= at - 20_000)).map(({ name }) => name).join(' + ')
     const live = /^Live · updated (\d+\.\d)s ago · (.+)$/.exec(status), late = /^Delayed · last update (\d+)s ago$/.exec(status), old = /^No update for (\d+) (s|min)$/.exec(status)
     if (age < 6 ? level === 'live' && near(live?.[1], 0.051) && live?.[2] === answered
       : age < 20 ? level === 'delayed' && near(late?.[1], 1)
@@ -317,7 +318,7 @@ acceptance('VIEW-4', 'the server itself stops, and comes back', { browser: true,
     const seconds: number[] = []
     for (const { now, banner, stale } of said) {
       const since = now - stopped
-      if (since < 9_500) assert.equal(banner, undefined, `${since} ms after the server stopped`)
+      if (now - good < 10_000) assert.equal(banner, undefined, `${now - good} ms after the last good answer`)
       if (since < 12_000) continue
       assert.equal(banner?.kind, 'server-lost', `${since} ms after the server stopped`)
       const words = LOST.exec(banner.text)

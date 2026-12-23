@@ -21,7 +21,7 @@ const COMES: Mover = { ...GOES, id: hex(9), callsign: 'COMES9', eastM: 12_000 }
 // More than 5 s hidden: jump. Both sides of that limit, and the two times the spec names.
 const HIDDEN = [{ ms: 3_000, jumps: false }, { ms: 4_500, jumps: false }, { ms: 6_000, jumps: true }, { ms: 60_000, jumps: true }]
 
-acceptance('VIEW-15', 'after a hidden tab aircraft glide, or after more than 5 s jump, to where they are', { browser: true, samples: HIDDEN.length * FLEET.length + 5, timeoutMs: 170_000 }, async (check) => {
+acceptance('VIEW-15', 'after a hidden tab aircraft glide, or after more than 5 s jump, to where they are', { browser: true, samples: HIDDEN.length * (FLEET.length + 1), timeoutMs: 170_000 }, async (check) => {
   let moves = 0, changed = false        // how often they were moved aside; whether one has left and one has come
   const aside = (m: Mover, times: number): Mover => (m.track === 0 ? { ...m, eastM: m.eastM + ASIDE_M * times } : m.track === 180 ? { ...m, eastM: m.eastM - ASIDE_M * times } : { ...m, northM: m.northM - ASIDE_M * times })
   const rows = (now: number): PositionReport[] => [...FLEET.map((m) => aside(m, moves)), changed ? COMES : GOES].map((m) => world.report(m, now - 500))

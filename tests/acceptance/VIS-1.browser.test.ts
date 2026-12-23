@@ -38,7 +38,7 @@ const visible = (page: Page): Promise<Record<LayerSlot, number>> => page.evaluat
   }
 }, PLANE.id)
 
-acceptance('VIS-1', 'each layer in turn gives way to a plain one, and comes back', { browser: true, samples: 30, timeoutMs: 280_000 }, async (check) => {
+acceptance('VIS-1', 'each layer in turn gives way to a plain one, and comes back', { browser: true, samples: 26, timeoutMs: 280_000 }, async (check) => {
   const feed = controlledSource((now) => batchOf(now, rows(now)))
   const opened = await openViewer(check, { sources: [feed.source], settings: { map: 'plain' } }, { width: 1100, height: 700 }), { page } = opened
   await page.evaluate((night) => (viewerTest as TestSurface).clock.setSky(night), START + 12 * 3_600_000) // midnight there, so that the airport is lit
@@ -134,7 +134,7 @@ acceptance('VIS-1', 'each layer in turn gives way to a plain one, and comes back
   await noErrors(opened)
 })
 
-acceptance('VIS-1', 'a visual of a made-up kind is a problem in the list, not a crash', { browser: true, samples: 5 }, async (check) => {
+acceptance('VIS-1', 'a visual of a made-up kind is a problem in the list, not a crash', { browser: true, samples: 4 }, async (check) => {
   const kind = 'clouds', item = JSON.stringify({ cloudsVersion: 1, kind, id: 'fluffy', name: 'Fluffy clouds', credit: 'Invented for a test', licence: 'MIT', use: 'open' })
   // One is there from the start, as a private one; one comes while the server runs.
   const pluginsDir = temporaryFolder('vis-1')
