@@ -42,9 +42,11 @@ test('the clock being held is in the content only; a new visuals version is a ch
   let version = 'v1', held = false
   const { live } = make({ visualsVersion: () => version, clockHeld: () => held })
   assert.equal(live.update(T0)?.state.visualsVersion, 'v1')
-  held = true
-  assert.equal(live.update(T0), undefined)
+  held = true                          // nothing is updated while time stands still, and a snapshot must say it all the same
   assert.equal(live.content().state.clockHeld, true)
+  assert.equal(live.update(T0), undefined)
+  held = false
+  assert.ok(!('clockHeld' in live.content().state))
   version = 'v2'
   assert.deepEqual(live.update(T0), { upsert: [], remove: [], state: { visualsVersion: 'v2' } })
 })

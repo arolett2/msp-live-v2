@@ -9,6 +9,8 @@ import { MINUTE, SECOND, START, ask, configured, gaps, runScheduler, urlOf, webS
 
 const TEN = 10 * MINUTE
 const answer: FakeReply = { body: { positions: [] }, afterMs: 150 }
+// Slower than the gap between requests, or the gap alone would keep a third request from joining the two allowed.
+const slowly: FakeReply = { ...answer, afterMs: 450 }
 
 // Three shapes of load: one request a poll; three pages, 500 ms apart, never when idle; six at once with two allowed.
 const PAGES = [1, 2, 3], TILES = [1, 2, 3, 4, 5, 6]
@@ -22,7 +24,7 @@ const load = (): PollSource[] => [
 const of = (id: string): RegExp => new RegExp(`//${id}\\.example/`)
 
 const open = (sources: Source[], reply: FakeReply = answer): Promise<TestApp> => createTestApp({
-  sources, fetch: (clock) => { const web = createFakeFetch(clock); web.on(/./, reply); return web },
+  sources, fetch: (clock) => { const web = createFakeFetch(clock); web.on(/./, reply); web.on(of('burst'), slowly); return web },
 })
 // Every request, as time since the start and address.
 const asked = (app: TestApp): string[] => app.web.requests().map((r) => `${r.at - START} ${r.url}`)
@@ -148,7 +150,7 @@ acceptance('SRC-2', 'slow answers never overlap, and failures and retries count 
   run.scheduler.stop()
 })
 
-acceptance('SRC-2', 'a daily limit is never passed, survives a restart, and starts again with the UTC day', { samples: 5 }, async (check) => {
+acceptance('SRC-2', 'a daily limit is never passed, survives a restart, and starts again with the UTC day', { samples: 6 }, async (check) => {
   const daily = (): PollSource => webSource('daily', { limits: { perDay: 20 }, idleIntervalMs: 10_000 })
   const startMs = Date.parse('2026-01-15T23:55:00Z'), midnight = Date.parse('2026-01-16T00:00:00Z')
   const rules = { web: (web: ReturnType<typeof createFakeFetch>) => { web.on(/./, answer) } }
@@ -170,6 +172,13 @@ acceptance('SRC-2', 'a daily limit is never passed, survives a restart, and star
   assert.equal(second.web.requests().filter((r) => r.at >= midnight).length, 20)
   assert.ok(second.web.requests().find((r) => r.at >= midnight)!.at <= midnight + 2000)
   second.scheduler.stop(); check.sample()
+
+  // Three pages a poll and seven requests a day: the limit falls inside the third poll.
+  const paged = webSource('paged', { limits: { perDay: 7 }, async poll(ctx) { for (const page of PAGES) await ask(ctx, `${urlOf('paged')}?page=${page}`); return { positions: [] } } })
+  const inside = await runScheduler([configured(paged)], rules)
+  await inside.clock.advance(TEN)
+  assert.deepEqual([inside.web.requests().length, inside.batches.length, inside.health('paged').state], [7, 2, 'resting'])
+  inside.scheduler.stop(); check.sample()
 })
 
 acceptance('SRC-2', 'the public feed as shipped', { samples: 270 }, async (check) => {
