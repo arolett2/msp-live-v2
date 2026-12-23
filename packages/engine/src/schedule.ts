@@ -51,7 +51,8 @@ export const matchSchedule = (index: ScheduleIndex, query: ScheduleQuery, now: M
   const liftedOff = query.liftedOffHere && !onGround
   let rows = flight.codes.flatMap((code) => index.get(code + flight.flightNumber) ?? []).filter((row) => believable(row, onGround, liftedOff, now))
   let matchedBy: ScheduleFact['matchedBy'] = 'only'
-  const seen: Direction | undefined = liftedOff ? 'departure' : query.landedHere ? 'arrival' : undefined
+  // Once it rolls for take-off, its landing belongs to the flight before.
+  const seen: Direction | undefined = liftedOff ? 'departure' : query.landedHere && query.role !== 'departing' ? 'arrival' : undefined
   if (seen) {
     rows = rows.filter((row) => row.direction === seen)
     matchedBy = 'track'

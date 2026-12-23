@@ -139,7 +139,6 @@ export const resolveFlight = (input: ResolveInput): Flight => {
     // On the ground, and on a take-off roll whatever the ground flag says, what it does outranks the listing.
     if (!onGround && engineRole !== 'ground' && status.phase.value !== 'takeoff-roll') {
       flight.role = matchedBy !== 'track' ? reported(role, claim)
-        : engineRole === role && status.role.basis === 'observed' ? status.role
         : { value: role, basis: 'observed', source: 'engine', asOf: status.role.asOf } // the landing or lift-off was seen here
     }
     if (!onGround && matchedBy === 'only' && (engineRole === 'arriving' || engineRole === 'departing') && engineRole !== role) {

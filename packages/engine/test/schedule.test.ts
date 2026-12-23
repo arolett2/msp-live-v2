@@ -40,3 +40,12 @@ test('listed both ways is said in the air only, and not once the flight path has
   assert.equal(both({ role: 'arriving' }), 'matched')
   assert.deepEqual(both({ onGround: true, role: 'ground' }), ['ambiguous', 3, false])
 })
+
+test('an aircraft that landed here earlier and now takes off again is not matched to its arrival', () => {
+  const rows = [row('in', { direction: 'arrival', scheduledAt: NOW - HOUR, state: 'landed', gate: 'A1' }), row('out')]
+  const landed = { landedHere: true, onGround: true, role: 'ground' } as const
+  const found = (more: Partial<ScheduleQuery>): string => { const match = ask(rows, { ...landed, ...more }); return match.state === 'matched' ? match.row.rowId : match.state }
+  assert.equal(found({}), 'in')
+  assert.equal(found({ role: 'departing' }), 'ambiguous')              // rolling, wheels down: C-06 withholds both
+  assert.equal(found({ role: 'departing', onGround: false }), 'out')   // rolling, the ground flag already clear
+})
