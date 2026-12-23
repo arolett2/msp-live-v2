@@ -1,26 +1,32 @@
 // Connects the parts. Everything real is passed in, so a test can run it on a virtual clock.
-import type { AirportPack, ApiError, Clock, Config, Flight, LiveState, SourceHealth } from '@msp-live/model'
+import type { AirportPack, Clock, Config, Envelope, Flight, LiveState, MapSetup, SourceHealth } from '@msp-live/model'
 import type { CreateScenario } from '@msp-live/source-kit'
-import type { Handle } from './api.ts'
+import { createApi } from './api.ts'
+import type { DevActions, Handle } from './api.ts'
 import { createClaims } from './claims.ts'
 import { createHistoryStore } from './history.ts'
 import type { HistoryStore } from './history.ts'
 import { listen } from './http.ts'
 import type { Listening } from './http.ts'
 import { createLive, positionsState } from './live.ts'
+import type { Live } from './live.ts'
 import { createPicture } from './picture.ts'
 import type { Picture, PictureOptions } from './picture.ts'
 import { isMadeUp } from './plugins.ts'
 import type { ConfiguredSource } from './plugins.ts'
-import type { RouteBook } from './route-book.ts'
+import { createRouteBook } from './route-book.ts'
 import { loadState, saveState } from './saved-state.ts'
 import { createScheduler } from './scheduler.ts'
 import type { Fetch } from './scheduler.ts'
+import { createSimulatedHistories } from './simulated-history.ts'
+import type { SimulatedHistories } from './simulated-history.ts'
 import type { SkippableClock } from './clock.ts'
 import { createRequestCounts } from './storage.ts'
 import type { Storage } from './storage.ts'
-import type { StreamSink } from './stream.ts'
-import type { VisualsDir } from './visuals.ts'
+import { createStreamHub } from './stream.ts'
+import type { StreamHub, StreamSink } from './stream.ts'
+import { chooseMap, findVisuals, visualsVersion } from './visuals.ts'
+import type { FoundMap, VisualsDir } from './visuals.ts'
 
 export interface AppOptions {
   config: Config
@@ -43,7 +49,7 @@ export interface App {
   openStream(sink: StreamSink): () => void // the same as GET /api/v1/stream
   listen(): Promise<Listening>         // on config.server; port 0 asks the system for one
   close(): Promise<void>               // stops polling, saves history and state, closes the port; may be called twice
-  // For the terminal and for tests in steps 1 to 3, before the API exists.
+  // For the terminal, and for tests that ask without the API.
   flights(): Flight[]
   state(): LiveState
   history: HistoryStore | undefined
@@ -60,19 +66,24 @@ export function createApp(options: AppOptions): App {
   const madeUp = isMadeUp(sources), storage = madeUp ? undefined : options.storage
   const history = config.history.enabled ? createHistoryStore({ pack, clock, maxMb: config.history.maxMb, log, ...(storage ? { storage } : {}) }) : undefined
 
-  // Step 4 puts createRouteBook here. Until then nobody can ask, so every answer is still to come.
-  const askable = sources.some(({ enabled, source }) => enabled && source.mode === 'lookup')
-  const routes: RouteBook = { want() {}, isWanted: () => false, claim: () => ({ state: askable ? 'pending' : 'source-off' }) }
+  let visuals = findVisuals(options.visuals), map = setupOf(chooseMap(visuals, config.map ?? pack.defaultMap))
+  if (map.use === 'unconfirmed') log(`The map "${map.id}" is in use, and its terms of use are not confirmed.`)
+
+  // A made-up aircraft has no route anybody could look up.
+  const routes = createRouteBook({
+    sources: madeUp ? [] : sources.filter(({ enabled, source }) => enabled && source.mode === 'lookup'), priority: config.priority.route ?? [], clock,
+    standings: () => scheduler.standings(), lookup: (sourceId, callsign) => scheduler.lookup(sourceId, callsign), onAnswer: () => update(),
+  })
 
   // Where the engine was, else what it can learn from the last half hour on record.
   const now = clock.now(), from: PictureOptions['from'] = history && ((storage && loadState(storage, pack, now)) ?? { frames: history.range(now - SEED_MS, now) })
-  const newPicture = (): Picture => createPicture({
+  const newPicture = (from?: PictureOptions['from']): Picture => createPicture({
     pack, priority: config.priority.positions ?? [], simulated: madeUp, wanted: (id) => routes.isWanted(id),
     ...(config.merge ? { merge: config.merge } : {}), ...(from ? { from } : {}),
   })
   // The second one only when something may not be recorded: no trace of that, nor of when it arrived, may reach the disk.
   const secret = new Set(sources.filter(({ enabled, source }) => enabled && source.provides.some((kind) => kind === 'positions') && !source.terms.mayRecord).map(({ source }) => source.id))
-  const picture = newPicture(), recording = secret.size > 0 ? newPicture() : picture
+  let picture = newPicture(from), recording = secret.size > 0 ? newPicture(from) : picture
 
   const claims = createClaims({ pack, sources, priority: config.priority, clock })
   const scheduler = createScheduler({
@@ -93,10 +104,35 @@ export function createApp(options: AppOptions): App {
     onStandings() { tellStandings(); update() },
   })
   const health = (): SourceHealth[] => scheduler.health().map((one) => ({ ...one, clockSuspect: picture.clockSuspect(one.id) }))
-  const live = createLive({ pack, mode: madeUp ? 'simulated' : 'live', picture, claims, routes, health })
+  const mode: Envelope['mode'] = madeUp ? 'simulated' : 'live'
+  let isHeld = false                   // by POST /dev/clock
+  const newLive = (): Live => createLive({ pack, mode, picture, claims, routes, health, ...(options.devMode ? { visualsVersion: () => visuals.version, clockHeld: () => isHeld } : {}) })
+  let live = newLive()
 
-  // Step 4 sends what update() gives to the streams.
-  function update(): void { live.update(clock.now()) }
+  // The source of the made-up traffic, when it can play one scenario or another.
+  const player = sources.find(({ enabled, source }) => enabled && source.simulated && source.provides.some((kind) => kind === 'positions') && source.config?.['scenario'])
+  let scenario = player && String(player.config['scenario'])
+  const envelope = (): Envelope => ({ apiVersion: 1, airport: pack.id, mode, ...(scenario === undefined ? {} : { scenario }), serverNow: clock.now() })
+
+  // ---------------------------------------------------------------- streams
+
+  let epoch = options.epoch, changes = 0
+  const newHub = (): StreamHub => createStreamHub({ clock, epoch, envelope, content: () => live.content(), onViewers: (open) => scheduler.setViewers(open) })
+  let hub = newHub()
+  // Kept here as well, because a change of scenario moves every open stream to a new hub.
+  const streams = new Set<{ sink: StreamSink; end(): void }>()
+  function openStream(sink: StreamSink): () => void {
+    if (closing) throw new Error('openStream() after close()')
+    const stream = { sink: { send: sink.send, behindBytes: sink.behindBytes, close() { streams.delete(stream); sink.close() } }, end() {} }
+    streams.add(stream)
+    stream.end = hub.open(stream.sink)
+    return () => { streams.delete(stream); stream.end() }
+  }
+
+  function update(): void {
+    const change = live.update(clock.now())
+    if (change) hub.publish(change)
+  }
   function tellStandings(): void {
     const standings = scheduler.standings()
     picture.setStandings(standings, clock.now())
@@ -134,24 +170,77 @@ export function createApp(options: AppOptions): App {
     if (recording !== picture) recording.tick(clock.now())
     recordMovements()
     tellClaims()
+    if (options.devMode) lookAtVisuals()
     update()
   })
   const stopSaving = every(SAVE_MS, save)
 
-  // Step 4 puts the stream hub here. Until then an open stream gets no messages; it only keeps the server active.
-  const streams = new Set<{ sink: StreamSink }>()
-  // Step 4 puts createApi here. Until then there is nothing to ask for.
-  const nothing: ApiError = { error: { code: 'not-found', message: 'There is nothing at this address.' } }
-  const handle: Handle = async () => ({ status: 404, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(nothing) })
+  // ---------------------------------------------------------------- development mode
+
+  function lookAtVisuals(): void {
+    if (visualsVersion(options.visuals) === visuals.version) return
+    visuals = findVisuals(options.visuals)
+    const changed = visuals.maps.find(({ id }) => id === map.id)
+    if (changed) map = setupOf(changed) // else it is being edited: the last good one stays
+  }
+
+  // In one step: nobody sees a mixture of the two. What was recorded stays.
+  function changeScenario(sourceId: string, name: string): void {
+    for (const stream of streams) stream.end()
+    hub.close()
+    scenario = name
+    epoch = `${options.epoch}-${++changes}`
+    picture = newPicture()
+    recording = secret.size > 0 ? newPicture() : picture
+    live = newLive()
+    hub = newHub()
+    scheduler.setConfig(sourceId, { scenario: name })
+    tellStandings()
+    update()
+    for (const stream of streams) stream.end = hub.open(stream.sink)
+  }
+
+  const { devClock } = options
+  let moving: Promise<unknown> = Promise.resolve()
+  // One after the other: a clock cannot be moved while it moves.
+  const moveClock: DevActions['clock'] = devClock && (({ advanceMs, hold }) => {
+    const moved = moving.then(async () => {
+      if (hold !== undefined) {
+        devClock.hold(hold)
+        isHeld = hold
+        update()
+      }
+      await devClock.advance(advanceMs)
+    })
+    moving = moved.catch(() => {})     // whoever asked is told; the next one goes on
+    return moved
+  })
+  const dev: DevActions | undefined = options.devMode ? {
+    outage: (request) => scheduler.setOutage(request),
+    ...(moveClock ? { clock: moveClock } : {}),
+    ...(player ? { scenario: (request) => changeScenario(player.source.id, request.scenario) } : {}),
+  } : undefined
+
+  // ---------------------------------------------------------------- the API
+
+  const { createScenario } = options
+  let histories: SimulatedHistories | undefined
+  const handle = createApi({
+    config, pack, clock, envelope, claims, routes,
+    get epoch() { return epoch }, get live() { return live }, get map() { return map }, get hub() { return { ...hub, open: openStream } },
+    visuals: () => visuals,
+    ...(history ? { history } : {}),
+    ...(createScenario ? { simulated: { get: (name) => (histories ??= createSimulatedHistories({ pack, clock, createScenario })).get(name) } } : {}),
+    ...(options.pagesDir === undefined ? {} : { pagesDir: options.pagesDir }), ...(options.cesiumDir === undefined ? {} : { cesiumDir: options.cesiumDir }),
+    ...(dev ? { dev } : {}),
+  }, (error) => {
+    // Its message can hold a path or an address, so only its kind and its place in our files are told.
+    const { code, name, stack = '' } = error as NodeJS.ErrnoException, place = /[\w-]+\.ts:\d+/.exec(stack)?.[0]
+    log(`a request failed inside the server (${code ?? name}${place ? ` at ${place}` : ''})`)
+  })
   return {
     handle,
-    openStream(sink) {
-      if (closing) throw new Error('openStream() after close()')
-      const stream = { sink }
-      streams.add(stream)
-      scheduler.setViewers(streams.size)
-      return () => { if (streams.delete(stream)) scheduler.setViewers(streams.size) }
-    },
+    openStream,
     async listen() {
       if (closing) throw new Error('listen() after close()')
       return listening ??= listen(handle, config.server)
@@ -161,9 +250,7 @@ export function createApp(options: AppOptions): App {
       stopTicking()
       stopSaving()
       save()
-      const ended = [...streams]
-      streams.clear() // first: a sink that ends its stream while it is closed finds it gone
-      for (const { sink } of ended) sink.close()
+      hub.close()
       // A port that never opened has been reported by listen() and needs no closing.
       const open = await listening?.catch(() => undefined)
       await open?.close()
@@ -177,3 +264,6 @@ export function createApp(options: AppOptions): App {
     history,
   }
 }
+
+// Where the map came from is not for the page.
+const setupOf = ({ origin: _, ...setup }: FoundMap): MapSetup => setup

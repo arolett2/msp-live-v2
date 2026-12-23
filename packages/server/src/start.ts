@@ -93,7 +93,7 @@ export async function start(options: StartOptions): Promise<Started> {
   const pagesDir = options.pagesDir ?? join(root, 'dist')
   await options.buildPages?.(pagesDir)
   const app = createApp({
-    config, devMode, epoch: options.epoch, pack, sources, clock: devClock ?? options.clock, fetch: options.fetch, pagesDir, log,
+    config, devMode, epoch: options.epoch, pack, sources, clock: devClock ?? options.clock, fetch: options.fetch, pagesDir, cesiumDir: join(root, 'node_modules/cesium/Build/Cesium'), log,
     ...(devClock ? { devClock } : {}),
     ...(createScenario ? { createScenario } : {}),
     ...(writes ? { storage: openHistory(resolve(root, config.history.dir)) } : {}),
