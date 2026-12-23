@@ -16,7 +16,10 @@ try {
     fetch: (url, init) => fetch(url, init),
     log: (line) => console.log(line),
   })
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void close().finally(() => process.exit(0)) })
+  // close() saves what is not saved yet. A second signal ends the process at once.
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
+    close().then(() => process.exit(0), (error: unknown) => { console.error(error); process.exit(1) })
+  })
 } catch (error) {
   console.error(error instanceof StartupError ? error.message : error)
   process.exit(1)
