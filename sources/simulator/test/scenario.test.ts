@@ -170,6 +170,9 @@ for (const pack of packs) {
     assert.ok(Math.abs(Math.max(...story.map((truth) => truth.groundSpeedKt)) - 90) < 0.01)
     const slow = story.find((truth) => truth.takeoff.value === 'none')!
     assert.ok(slow.groundSpeedKt < 30 && slow.groundSpeedKt > 27)
+    // The take-off rule reads slow and aligned on the first 40% of a runway as lined up.
+    const runway = pack.runwayEnds.find((e) => e.name === defaultRunway)!
+    assert.ok(runwayOffset(field, runway, slow).alongM > 0.46 * runway.lengthM)
     assert.deepEqual(scenario.movements(scenario.endsAt!), [])
   })
 
