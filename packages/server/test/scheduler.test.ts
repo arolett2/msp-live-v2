@@ -329,8 +329,8 @@ test('a clock that was set back does not make a long rest longer', async () => {
   scheduler.start(); scheduler.setViewers(1)
   await inner.advance(SECOND)
   shift = -3 * 3_600_000
-  await inner.advance(600 * SECOND)
-  assert.deepEqual(web.requests().map((r) => r.at - START), [0, 600_100])
+  await inner.advance(601 * SECOND)
+  assert.deepEqual(web.requests().map((r) => r.at - START), [0, 601_100], 'its ten minutes, and one gap')
   scheduler.stop()
 })
 
