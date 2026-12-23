@@ -5,14 +5,13 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { LATE_ROWS, NO_MUTANT, PAGE_ROWS, TESTS } from '../tests/registry.ts'
+import { LAST_STEP, LATE_ROWS, NO_MUTANT, PAGE_ROWS, TESTS } from '../tests/registry.ts'
 import type { Command } from '../tests/registry.ts'
 import { TEST_FOLDERS, readResults, runProgram, runTestFile, stopAll, testEnvironment, testFile } from './acceptance-run.ts'
 import type { FileRun } from './acceptance-run.ts'
 import { dueRows, format, isProven, judge, parityRows, registryProblems, specIds } from './verify-rules.ts'
 import type { Line } from './verify-rules.ts'
 
-const LAST_STEP = 9
 const COMMANDS: Command[] = ['verify', 'verify:private', 'verify:perf', 'verify:install']
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -56,17 +55,20 @@ const lines: Line[] = []
 const say = (line: Line): void => { lines.push(line); console.log(format(line)) }
 
 // A tool that is not an acceptance test. What it printed is shown when it fails.
-async function tool(id: string, args: string[], results: string): Promise<void> {
+// `said` picks what to show of it when it passes; without that it did not pass.
+async function tool(id: string, args: string[], results: string, said?: RegExp): Promise<void> {
   writeFileSync(results, '')
   const { code, output, ms } = await runProgram(process.execPath, args, { cwd: root, env: testEnvironment(root, { MSP_RESULTS: results }) })
   const { blocked } = readResults(results)
+  const note = said ? said.exec(output)?.[0] : 'all'
   if (code !== 0) console.log(output.trimEnd())
   if (code !== 0) say({ id, status: 'FAIL', note: `ended with ${code}`, ms })
   else if (blocked.length > 0) say({ id, status: 'FAIL', note: `tried to connect to ${blocked.join(', ')}`, ms })
-  else say({ id, status: 'PASS', note: 'all', ms })
+  else if (note === undefined) say({ id, status: 'FAIL', note: 'did not say what it ran', ms })
+  else say({ id, status: 'PASS', note, ms })
 }
 await tool('typecheck', ['node_modules/typescript/bin/tsc', '-p', '.'], join(logs, 'typecheck.jsonl'))
-if (!only) await tool('unit tests', ['tools/dev/unit.ts'], join(logs, 'unit.jsonl'))
+if (!only) await tool('unit tests', ['tools/dev/unit.ts'], join(logs, 'unit.jsonl'), /^[1-9]\d* tests? in \d+ files?$/m)
 
 // ---- 2. each due ID, its files in processes of their own
 const mine = TESTS.filter((test) => test.command === command && (!only || only.includes(test.id)))

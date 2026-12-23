@@ -5,6 +5,7 @@ import type { AirportPack, Ms, PositionReport, SourceContext } from '@msp-live/m
 import { loadPack } from '@msp-live/server'
 import { SCENARIOS } from '@msp-live/source-kit'
 import type { Scenario, ScenarioName, Truth } from '@msp-live/source-kit'
+import { createAirfield } from '../airfield.ts'
 import simulator, { createScenario } from '../index.ts'
 
 const START = Date.parse('2026-01-15T18:00:00Z')
@@ -335,4 +336,46 @@ test('the plugin starts its scenario at the first poll and keeps it for its conf
   now -= 3000 // the computer's clock was set back
   assert.equal((await simulator.poll(one)).positions!.length, 1)
   await assert.rejects(simulator.poll(context({ scenario: 'nonsense', seed: 7 })), /no scenario "nonsense"/)
+})
+
+test('after a long pause the plugin goes on five minutes later, at the right time', async () => {
+  const pack = packs[1]!
+  let now = START
+  const ctx: SourceContext = { config: { scenario: 'thin', seed: 7 }, pack, now: () => now, signal: new AbortController().signal, log: () => {}, fetch: () => Promise.reject(new Error('no request expected')) }
+  await simulator.poll(ctx)
+  now += 180_000                       // a three-minute outage is played in full
+  assert.deepEqual(await simulator.poll(ctx), make('thin', pack).batch(s(180)))
+  now += 8 * 3_600_000                 // the computer slept
+  const reference = make('thin', pack)
+  const shifted = (scenarioS: number) => {
+    const { positions, ...rest } = reference.batch(s(scenarioS)), by = now - s(scenarioS)
+    return { ...rest, providerNow: now, positions: positions!.map((r) => ({ ...r, observedAt: r.observedAt + by })) }
+  }
+  assert.deepEqual(await simulator.poll(ctx), shifted(480))
+  now += 2000
+  assert.deepEqual(await simulator.poll(ctx), shifted(482), 'and then at the usual speed')
+})
+
+test('rush: no departure starts on top of another', () => {
+  for (const pack of packs) {
+    const rush = make('rush', pack), field = createField(pack.center)
+    let pairs = 0
+    for (let t = START; t <= s(300); t += 1000) {
+      const waiting = rush.truths(t).filter((truth) => truth.takeoff.value === 'lineup')
+      waiting.forEach((a, i) => waiting.slice(i + 1).forEach((b) => { pairs++; assert.ok(field.nmBetween(a, b) * 1852 > 100, `${pack.id}: ${a.agent} and ${b.agent} at ${(t - START) / 1000} s`) }))
+    }
+    assert.ok(pairs > 0)
+  }
+})
+
+// Landed aircraft follow a taxiway to its end and stop there.
+test('no taxiway that is used comes near a runway', () => {
+  for (const pack of packs) {
+    const { field, taxiways } = createAirfield(pack)
+    assert.ok(taxiways.length > 5)
+    for (const { points } of taxiways) for (const p of points) for (const end of pack.runwayEnds) {
+      const { alongM, acrossM } = runwayOffset(field, end, field.toLatLon(p))
+      assert.ok(acrossM > 60 || alongM < -150 || alongM > end.lengthM + 150, `${pack.id}: ${acrossM.toFixed(0)} m beside ${end.name}`)
+    }
+  }
 })

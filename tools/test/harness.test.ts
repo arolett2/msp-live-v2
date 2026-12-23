@@ -63,6 +63,9 @@ test('a part in the wrong file, of an unknown ID or that needs no samples is ref
     [`part('x', () => {})`, /belongs in PUB-3\.test\.ts/, 'PUB-3.browser.test.ts'],
     [`acceptance('ABC-1', 'x', { samples: 1 }, () => {})`, /not in tests\/registry/],
     [`part('x', () => {}, { samples: 0 })`, /at least 1/],
+    // A part that never falls due would never run, and nothing would say so. SRC-1 falls due in step 1.
+    ...['99', '-1', '1.5', 'NaN', "'5'"].map((step) => [`part('x', () => {}, { step: ${step} })`, /step must be/] as const),
+    [`acceptance('SRC-1', 'x', { samples: 1, step: 0 }, () => {})`, /step must be a whole number from 1 to 9/, 'SRC-1.test.ts'],
   ] as const) assert.match((await runParts(code, name ? { name } : {})).crash ?? '', message)
 })
 

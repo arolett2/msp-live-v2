@@ -77,7 +77,7 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 | `api.ts` | One request to one reply, no sockets; static files too | server/http.mjs:22-55,95-142 |
 | `http.ts` | The port, size limits, compression | server/http.mjs:22-65 |
 | `app.ts` | `createApp`: joins the above | server.mjs |
-| `start.ts`, `main.ts` | `npm start`; only `main.ts` touches the real clock, network and environment | server.mjs |
+| `start.ts`, `main.ts` | `npm start`, whose options `readArgs` reads; only `main.ts` touches the real clock, network and environment | server.mjs |
 
 Tests may import any of these from `@msp-live/server`. Tools may too. Nothing else imports the server.
 
@@ -234,6 +234,8 @@ a month would become a flood.
   aircraft's newest report at or before `t`.
 - Random draws belong to a step and an aircraft, never to a call. So a test makes a **second** scenario with the same
   arguments and reads the truth from it. The server is never asked for it, and nothing in the API can give it.
+- The plugin plays at most 5 minutes after a pause and moves the times, so its traffic then no longer matches a second
+  scenario. Tests that compare use `scenarioSource`, which has no such limit.
 - The server finds the generator as the named export `createScenario` beside a source's default export.
 - Values never rest near a rule's limit (300 fpm, 3 kt, 30 kt, 80 kt, 45 nm): they pass through within 2 s or stay at
   least 15% away. So a truth never depends on rounding.
@@ -254,7 +256,7 @@ a month would become a flood.
 
 | Scenario | While | `also` |
 | --- | --- | --- |
-| `slow-flyer` | From wheels-up to 500 ft, under 70 kt | Role `ground`, `departing`; phase `uncertain` |
+| `slow-flyer` | From wheels-up until 5 s above 500 ft, under 70 kt: C-02 needs two reports | Role `ground`, `departing`; phase `uncertain` |
 | `late-ground-flag` | Wheels down and the reported flag still airborne, at most 15 s | Phase `climbing`, `descending`, `level` |
 
 ### Comparing with the truth
@@ -275,7 +277,7 @@ is only for times read straight from a batch. A test passes `checker.judged` to 
 
 `movementProblems(found, expected)`: exactly one movement for each true one recorded as `movement`, same direction, runway
 and callsign, `t` from 0.5 s before to 15 s after `wheelsAt`, and `notBefore` before `t`; one with `partial: true` for each
-`partial`; none for `nothing`; no others.
+`partial`, with that direction and callsign, no runway, and `t` within 60 s of `wheelsAt`; none for `nothing`; no others.
 
 ### Scenarios
 
@@ -334,15 +336,18 @@ acceptance('SRC-2', 'one upstream request however many tabs', { samples: 2 }, as
 ```
 
 - An ID may have several parts. It passes when every part that is due passes. A part with a later `step` is "not due". A
-  part in a browser file says `browser: true`.
+  part in a browser file says `browser: true`. A `step` earlier than the test's own, or after 9, is refused.
 - A part fails when fewer than `samples` samples were counted, or `samples` is below 1.
 - A row counts as proven only by a passing `check.row` inside the test that PARITY.md names. A **P** row also needs one in
   PAR-2P.
 - Use `assert`. Only an `AssertionError` counts as the test's own finding; the mutant run depends on the difference.
 - Builders' unit tests are plain `node:test` files in `packages/<name>/test/`. `verify` runs them first and reports one
-  line for them all.
+  line for them all, with their number. No unit tests, a file without one, or one that is skipped or `todo` is a failure.
 
 ### tools/verify.ts
+
+`tools/acceptance-run.ts` runs one test file and reads its results; `tools/verify-rules.ts` compares the lists and judges.
+`tools/mutants.ts` uses both.
 
 `node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID]`. The npm
 scripts pass the command.
@@ -356,7 +361,7 @@ scripts pass the command.
 
 | Line | When | Ends in success |
 | --- | --- | --- |
-| `PASS SRC-2  6 samples  1.4 s` | Every due part passed and the process ended well | yes |
+| `PASS SRC-2  6 samples  1.4 s` | Every due part passed and the process ended well. `, 1 part not due` is added when one is for later | yes |
 | `FAIL SRC-2  <first message>` | A part failed, the process crashed, was stopped, or ended without results | no |
 | `FAIL SRC-2  missing` | Due and there is no file, or no part for it | no |
 | `NOT RUN PERF-1  needs OLD_APP` | A precondition is missing: `OLD_APP`, Chromium, a visible window. Without Chromium, an ID whose Node parts passed is still not run if it has browser parts due | no |
@@ -378,7 +383,7 @@ IDs that belong to another command are not listed, except that `verify` names th
 
 | Helper | For |
 | --- | --- |
-| `createTestApp` | `createApp` with a virtual clock, fake fetch, memory storage and `testfield`. `get`, `post` and `viewer()` need no socket. `restart()` closes first; `crash()` does not |
+| `createTestApp` | `createApp` with a virtual clock, fake fetch, memory storage and `testfield`. `get`, `post` and `viewer()` need no socket. `restart()` closes first; `crash()` does not: `life.ts` cuts that run off from its clock, web and storage |
 | `scenarioSource`, `controlledSource`, `pushedSource`, and one for each other kind | Sources without requests. `scenarioSource` is not marked simulated by default, so its traffic is recorded and resolved like real traffic |
 | `createTruthChecker`, `movementProblems` | Comparing with the truth |
 | `temporaryFolder` | A folder inside the repository, so that a copied plugin finds `@msp-live/source-kit` |

@@ -57,6 +57,24 @@ test('refuses headers over 8 KB and a body over 4 KB, and takes what is just und
   assert.equal(calls, 2)
 })
 
+test('a client that is still sending when Node refuses its request gets the reply, not a broken connection', async () => {
+  const { port } = await serve(async () => ({ status: 200, headers: {}, body: 'ok' }))
+  for (const [start, status] of [[`GET / HTTP/1.1\r\nhost: localhost\r\nx-long: ${'x'.repeat(50_000)}`, 431], ['nonsense\r\n\r\n', 400]] as const) {
+    const said = await new Promise<string>((resolve, reject) => {
+      let text = ''
+      const socket = connect({ port, host: '127.0.0.1', allowHalfOpen: true })
+      socket.on('error', reject).on('close', () => resolve(text)).pause()
+      socket.write(start)
+      setTimeout(() => {               // the server has long refused it
+        socket.write('x'.repeat(200_000))
+        setTimeout(() => { socket.on('data', (chunk) => { text += chunk }).resume().end() }, 100)
+      }, 100)
+    })
+    assert.match(said, new RegExp(`^HTTP/1\\.1 ${status} `))
+    assert.match(said, /"error":\{"code":"/)
+  }
+})
+
 test('compresses text and models, not small or packed files, and obeys what the client accepts', async () => {
   const text = 'a line of text\n'.repeat(1000)
   const types: Record<string, string> = { '/page': 'text/html; charset=utf-8', '/model': 'model/gltf-binary', '/picture': 'image/jpeg', '/small': 'text/css', '/data': 'application/json' }

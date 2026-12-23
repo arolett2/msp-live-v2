@@ -1,0 +1,13 @@
+diff --git a/sources/simulator/index.ts b/sources/simulator/index.ts
+index be0c6e3..c2062ea 100644
+--- a/sources/simulator/index.ts
++++ b/sources/simulator/index.ts
+@@ -29,7 +29,7 @@ export default defineSource({
+   config: { scenario: { type: 'string', default: 'rush' }, seed: { type: 'number', default: 7 } },
+   poll: async (ctx) => {
+     const run = running.get(ctx.config) ?? start(ctx)
+-    const now = ctx.now()
++    const now = Date.now()
+     // A computer's clock can be set back a little; made-up time cannot.
+     run.at += Math.min(Math.max(0, now - run.polledAt), CATCH_UP_MS)
+     run.polledAt = now
