@@ -142,10 +142,10 @@ const usedMb = async (): Promise<number> => {
   return (heapUsed + external) / 2 ** 20
 }
 
-// 24 aircraft at any time, each there for 3 minutes and never again: 11,520 in a day. Each sends 1 KB of text no other
-// has. Keeping what is gone, in any table, therefore costs far more than the limit allows.
-const HERE = 24, STAYS_MS = 3 * MIN, TEXT_BYTES = 1024
-const FILLER = Array.from({ length: 4096 }, (_, i) => ((i * 7919 + 13) % 36).toString(36)).join('')
+// 24 aircraft at any time, each there for 3 minutes and never again: 11,520 in a day. Each sends 4 KB of text no other
+// has, 45 MB in a day, so keeping what is gone, in any table, shows.
+const HERE = 24, STAYS_MS = 3 * MIN, TEXT_BYTES = 4096
+const FILLER = Array.from({ length: 8192 }, (_, i) => ((i * 7919 + 13) % 36).toString(36)).join('')
 const visitor = (nth: number, now: number, hereMs: number): PositionReport => {
   const bearing = (nth * 137) % 360, id = nth.toString(16).padStart(6, '0')
   return {

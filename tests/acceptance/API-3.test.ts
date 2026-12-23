@@ -80,7 +80,7 @@ acceptance('API-3', 'a rush: each fact says where it comes from, how it is known
   const { source: lookups } = routeSource(routes)
   const app = await open(check, { sources: [scenarioSource(traffic, { id: 'traffic' }), listing(() => ({ schedule: rows }), { intervalMs: 30 * SEC, idleIntervalMs: 30 * SEC }).source,
     weatherSource(() => ({ observedAt: START - 5 * MIN, qnhHpa: 1003.4 })).source, lookups] })
-  app.viewer()
+  const viewer = app.viewer()
   const known = { since: START - MIN, sources: ['traffic', LISTING, 'routes'] }
   const established = new Map<string, string>(), byGate = new Map(rows.map((row) => [row.rowId, row]))
   let gates = 0, routed = 0
@@ -119,6 +119,21 @@ acceptance('API-3', 'a rush: each fact says where it comes from, how it is known
       assert.ok(body.track.length >= 1 && body.track.every((p) => p.t <= now))
     }
   }
+  // The same for what the engine concludes, message by message: between two looks a phase may go and come back.
+  const concluded = new Map<string, Fact<unknown>>()
+  let again = 0
+  for (const message of viewer.messages) {
+    for (const flight of message.type === 'snapshot' ? message.flights : message.type === 'delta' ? message.upsert : []) {
+      for (const name of ['role', 'phase', 'runway'] as const) {
+        const about = flight[name], key = `${flight.aircraftId} ${name}`, before = concluded.get(key)
+        if (('state' in about && about.state === 'unknown') || !('source' in about) || about.source !== 'engine') { concluded.delete(key); continue }
+        const { value, basis, source, asOf } = about
+        if (before && JSON.stringify([before.value, before.basis]) === JSON.stringify([value, basis])) { assert.equal(asOf, before.asOf, `${key} was established once`); again++ }
+        concluded.set(key, { value, basis, source, asOf })
+      }
+    }
+  }
+  assert.ok(again >= 1000, `${again} facts seen again`)
   assert.ok(gates >= 300 && routed >= 30, `${gates} gates and ${routed} routes seen`)
   const { flights } = (await app.get<FlightsReply>('/api/v1/flights')).body
   const low = flights.filter((f) => f.position.altBaroFt !== undefined && f.position.ground === 'air' && f.position.altBaroFt < 18_000)

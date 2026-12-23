@@ -33,6 +33,7 @@ function pagesWithTraps(): { root: string; pages: string } {
   symlinkSync(join(root, 'secret.txt'), join(pages, 'link.txt'))
   symlinkSync('../secret.txt', join(pages, 'relative-link.txt'))
   symlinkSync(join(root, 'outside'), join(pages, 'linked'))
+  symlinkSync(join(root, 'pages-secret'), join(pages, 'sibling')) // its name begins as that of the folder does
   symlinkSync(join(pages, 'linked', 'secret.txt'), join(pages, 'link-to-link.txt'))
   symlinkSync(join(pages, 'index.html'), join(pages, 'home.html')) // stays inside: allowed
   return { root, pages }
@@ -58,7 +59,7 @@ acceptance('API-4', 'no trick with the address leads out of the public folder', 
     ...climbs.flatMap((up) => [`/${up}/secret.txt`, `/js/${up}/${up}/secret.txt`, `/${up}%2fsecret.txt`, `/${up}/pages-secret/secret.txt`]),
     '/..\\secret.txt', '/..%5csecret.txt', '/./../secret.txt', '//../secret.txt', '/js/..//../secret.txt', '/../pages-secret/secret.txt', `/../../${name}/secret.txt`, '../secret.txt', 'secret.txt',
     join(root, 'secret.txt'), `/${join(root, 'secret.txt')}`, `/${encodeURIComponent(join(root, 'secret.txt'))}`, `file://${join(root, 'secret.txt')}`, '/etc/hosts', '//etc/hosts',
-    '/link.txt', '/relative-link.txt', '/link-to-link.txt', '/linked/secret.txt', '/linked/index.html', '/linked', '/linked/', '/js/../link.txt', '/link%2etxt',
+    '/link.txt', '/relative-link.txt', '/link-to-link.txt', '/linked/secret.txt', '/linked/index.html', '/linked', '/linked/', '/sibling/secret.txt', '/js/../link.txt', '/link%2etxt',
     '/index.html%00.txt', '/%00', '/js/main.js%00', '/secret.txt%00.html', '/js', '/js/', '/js/main.js/', '/index.html/../../secret.txt',
     '/cesium/../secret.txt', '/cesium/%2e%2e/secret.txt', '/cesium/..%2f..%2fsecret.txt',
     `${baseUrl}link.glb`, `${baseUrl}../../secret.txt`, `${baseUrl}..%2f..%2fsecret.txt`, `${baseUrl}%2e%2e/%2e%2e/secret.txt`, `${baseUrl}../../../../secret.txt`, `${baseUrl}`, `${baseUrl}%2e`,
