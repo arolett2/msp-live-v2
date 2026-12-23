@@ -39,9 +39,12 @@ export async function serveIn(pagesDir: string, options: ServerOptions): Promise
   else cpSync(options.pluginsDir, join(root, 'plugins'), { recursive: true })
   writeFileSync(join(root, 'config.json'), JSON.stringify({ ...settings, server: { ...settings.server, port: 0 }, history: { ...settings.history, dir: historyDir } }))
 
-  const real = systemClock(), startMs = options.startMs ?? (heldClock ? Date.parse('2026-01-15T18:00:00Z') : real.now()), shiftMs = startMs - real.now()
-  const clock = createSkippableClock({ now: () => real.now() + shiftMs, setTimer: real.setTimer })
+  const real = systemClock(), startMs = options.startMs ?? (heldClock ? Date.parse('2026-01-15T18:00:00Z') : real.now())
+  // Time begins only below: a held server would otherwise stand still a millisecond or two later, each time another.
+  let beganAt: Ms | undefined
+  const clock = createSkippableClock({ now: () => beganAt === undefined ? startMs : startMs + real.now() - beganAt, setTimer: real.setTimer })
   if (heldClock) clock.hold(true)
+  beganAt = real.now()
   if (typeof history === 'object') {
     const { airport = DEFAULT_CONFIG.airport, history: { maxMb = DEFAULT_CONFIG.history.maxMb } = {} } = settings
     const store = createHistoryStore({ pack: loadPack(join(root, 'airports', airport)), clock, storage: openStorage(historyDir), maxMb, log: (line) => assert.fail(line) })
