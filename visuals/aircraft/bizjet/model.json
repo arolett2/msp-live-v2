@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "bizjet",
+  "name": "Business jet",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:bizjet",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 20,
+    "span": 19.5
+  },
+  "wheels": [
+    {
+      "at": [
+        -1.65,
+        0,
+        -0.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        1.65,
+        0,
+        -0.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        7.4
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      9.178,
+      1.278,
+      -2.378
+    ],
+    "rightWing": [
+      -9.178,
+      1.278,
+      -2.378
+    ],
+    "tail": [
+      0,
+      2.333,
+      -9.9
+    ],
+    "beacon": [
+      0,
+      3,
+      1.4
+    ],
+    "landing": [
+      0,
+      0.84,
+      8
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

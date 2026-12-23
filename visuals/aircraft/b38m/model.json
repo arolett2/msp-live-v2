@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b38m",
+  "name": "Boeing 737 MAX 8",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B38M",
+      "fit": "exact"
+    },
+    {
+      "type": "B37M",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 39.5,
+    "span": 35.9
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.86,
+        0,
+        0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.86,
+        0,
+        0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        15.75
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.632,
+      3.535,
+      -2.815
+    ],
+    "rightWing": [
+      -17.632,
+      3.535,
+      -2.815
+    ],
+    "tail": [
+      0,
+      4.229,
+      -19.65
+    ],
+    "beacon": [
+      0,
+      5.31,
+      2.15
+    ],
+    "landing": [
+      0,
+      1.09,
+      16.35
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

@@ -1,0 +1,89 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "e75l",
+  "name": "Embraer 175 (long wing)",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "E75L",
+      "fit": "exact"
+    },
+    {
+      "type": "E190",
+      "fit": "scaled"
+    },
+    {
+      "type": "E195",
+      "fit": "scaled"
+    },
+    {
+      "type": "E290",
+      "fit": "scaled"
+    },
+    {
+      "type": "E295",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 31.68,
+    "span": 28.7
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.6,
+        0,
+        -2.16
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.6,
+        0,
+        -2.16
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.34
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      14.011,
+      2.814,
+      -3.617
+    ],
+    "rightWing": [
+      -14.011,
+      2.814,
+      -3.617
+    ],
+    "tail": [
+      0,
+      3.907,
+      -15.74
+    ],
+    "beacon": [
+      0,
+      4.65,
+      -0.16
+    ],
+    "landing": [
+      0,
+      1.02,
+      12.94
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

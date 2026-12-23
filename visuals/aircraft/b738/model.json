@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b738",
+  "name": "Boeing 737-800",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B738",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 39.5,
+    "span": 35.8
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.86,
+        0,
+        0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.86,
+        0,
+        0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        15.75
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.554,
+      3.527,
+      -2.774
+    ],
+    "rightWing": [
+      -17.554,
+      3.527,
+      -2.774
+    ],
+    "tail": [
+      0,
+      4.671,
+      -19.65
+    ],
+    "beacon": [
+      0,
+      5.31,
+      2.15
+    ],
+    "landing": [
+      0,
+      1.09,
+      16.35
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

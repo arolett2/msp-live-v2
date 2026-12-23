@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "turboprop",
+  "name": "Turboprop",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:turboprop",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 27,
+    "span": 27
+  },
+  "wheels": [
+    {
+      "at": [
+        -4.32,
+        0,
+        0.3
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        4.32,
+        0,
+        0.3
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        11.2
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      13.5,
+      3.302,
+      2
+    ],
+    "rightWing": [
+      -13.5,
+      3.302,
+      2
+    ],
+    "tail": [
+      0,
+      2.565,
+      -13.5
+    ],
+    "beacon": [
+      0,
+      3.302,
+      0
+    ],
+    "landing": [
+      0,
+      1,
+      11.6
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

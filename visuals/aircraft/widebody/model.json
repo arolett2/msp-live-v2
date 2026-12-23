@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "widebody",
+  "name": "Two-engined wide airliner",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:widebody",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 64,
+    "span": 61
+  },
+  "wheels": [
+    {
+      "at": [
+        -5.35,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        5.35,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        23.5
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      30.138,
+      5.954,
+      -11.604
+    ],
+    "rightWing": [
+      -30.138,
+      5.954,
+      -11.604
+    ],
+    "tail": [
+      0,
+      6.793,
+      -31.9
+    ],
+    "beacon": [
+      0,
+      8.35,
+      -0.5
+    ],
+    "landing": [
+      0,
+      1.4,
+      24.1
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b737",
+  "name": "Boeing 737-700",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B737",
+      "fit": "exact"
+    },
+    {
+      "type": "B734",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 33.6,
+    "span": 35.8
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.86,
+        0,
+        0.2
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.86,
+        0,
+        0.2
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.8
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.554,
+      3.527,
+      -2.724
+    ],
+    "rightWing": [
+      -17.554,
+      3.527,
+      -2.724
+    ],
+    "tail": [
+      0,
+      4.671,
+      -16.7
+    ],
+    "beacon": [
+      0,
+      5.31,
+      2.2
+    ],
+    "landing": [
+      0,
+      1.09,
+      13.4
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}
