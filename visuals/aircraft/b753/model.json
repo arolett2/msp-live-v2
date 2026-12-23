@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b753",
+  "name": "Boeing 757-300",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B753",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 54.4,
+    "span": 38
+  },
+  "wheels": [
+    {
+      "at": [
+        -3.66,
+        0,
+        -1.8
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        3.66,
+        0,
+        -1.8
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        21.9
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      18.652,
+      4.172,
+      -3.941
+    ],
+    "rightWing": [
+      -18.652,
+      4.172,
+      -3.941
+    ],
+    "tail": [
+      0,
+      5.402,
+      -27.1
+    ],
+    "beacon": [
+      0,
+      6.25,
+      0.2
+    ],
+    "landing": [
+      0,
+      1.2,
+      22.5
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

@@ -63,7 +63,7 @@ async function startApp(options: TestAppOptions, run: number, clock: VirtualCloc
   const life = createLife({ clock, fetch: web.fetch, storage, log: (line) => { log.push(line) } })
   const app = createApp({
     config, devMode: options.devMode ?? devMode, epoch: `e${run}`, pack, createScenario,
-    sources: found.length === 0 ? [] : configureSources(found, config, env), // step 1 drops the condition: settings need checking without sources too
+    sources: configureSources(found, config, env),
     clock: life.clock, fetch: life.fetch, storage: life.storage, log: life.log,
     // Time here moves only when it is told to, so there is nothing to hold.
     devClock: { ...life.clock, advance: clock.advance, hold: () => {} },

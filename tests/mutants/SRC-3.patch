@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/scheduler.ts b/packages/server/src/scheduler.ts
+index eef9376..2a2fc25 100644
+--- a/packages/server/src/scheduler.ts
++++ b/packages/server/src/scheduler.ts
+@@ -281,7 +281,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
+ 
+   // `retryInMs` is for a made-up outage, which says itself how long to wait.
+   function failed(r: Runner, failure: RequestFailed, retryInMs?: number): void {
+-    const now = clock.now(), { word, message, retryAfterMs = 0 } = failure
++    const now = clock.now(), { word, message } = failure, retryAfterMs = Math.min(failure.retryAfterMs ?? 0, SCHEDULE.longestRetryMs)
+     r.outcome = 'failed'
+     r.lastError = word
+     r.blockedUntil = Math.max(r.blockedUntil, now + retryAfterMs)

@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/requests.ts b/packages/server/src/requests.ts
+index 01e28b6..816f0ed 100644
+--- a/packages/server/src/requests.ts
++++ b/packages/server/src/requests.ts
+@@ -70,7 +70,7 @@ export function createRequests(options: {
+     }, ms)
+   }
+   function pump(): void {
+-    while (queue.length > 0 && open < limits.maxConcurrent) {
++    while (queue.length > 0 && open <= limits.maxConcurrent) {
+       const left = gapLeft()
+       if (left > 0) { pumpIn(left); return }
+       queue.shift()!.start()

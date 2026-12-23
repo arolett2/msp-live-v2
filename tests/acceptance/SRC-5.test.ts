@@ -115,7 +115,7 @@ acceptance('SRC-5', 'two requests of one poll may both fail, though the plugin w
   check.sample()
 })
 
-acceptance('SRC-5', 'a stream that throws, ends, hangs or floods is ended and started again', { samples: 9 }, async (check) => {
+acceptance('SRC-5', 'a stream that throws, ends, hangs or floods is ended and started again', { samples: 10 }, async (check) => {
   interface StreamCase { name: string; stream: StreamSource['stream']; says?: Word; batches: number }
   const batch = (rows: number, now: Ms): Batch => ({ positions: Array.from({ length: rows }, (_, i) => position(i + 10, now)) })
   let sent = 0
@@ -129,6 +129,7 @@ acceptance('SRC-5', 'a stream that throws, ends, hangs or floods is ended and st
     // Never lets go of the processor until it is told to stop. The limit is so that a wrong core fails and does not hang.
     { name: 'floods until told to stop', stream: async (ctx, emit) => { sent = 0; while (!ctx.signal.aborted && sent < 5000) { sent++; emit(batch(1, ctx.now())) } }, says: 'bad-payload', batches: 20 },
     { name: 'gives 20,001 rows', stream: async (ctx, emit) => { emit(batch(20_001, ctx.now())); await never }, says: 'bad-payload', batches: 0 },
+    { name: 'goes on after it was told to stop', stream: async (ctx, emit) => { emit(batch(20_001, ctx.now())); emit(batch(1, ctx.now())); await never }, says: 'bad-payload', batches: 0 },
     { name: 'gives a batch that is none', stream: async (_, emit) => { emit({ positions: 'many' } as unknown as Batch); await never }, says: 'bad-payload', batches: 0 },
   ]
   for (const { name, stream, says, batches } of cases) {

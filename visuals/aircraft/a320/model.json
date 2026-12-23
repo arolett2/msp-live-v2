@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "a320",
+  "name": "Airbus A320",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "A320",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 37.57,
+    "span": 35.8
+  },
+  "wheels": [
+    {
+      "at": [
+        -3.795,
+        0,
+        0.185
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        3.795,
+        0,
+        0.185
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.825
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.558,
+      3.967,
+      -2.226
+    ],
+    "rightWing": [
+      -17.558,
+      3.967,
+      -2.226
+    ],
+    "tail": [
+      0,
+      5.163,
+      -18.685
+    ],
+    "beacon": [
+      0,
+      6.07,
+      2.185
+    ],
+    "landing": [
+      0,
+      1.16,
+      13.425
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

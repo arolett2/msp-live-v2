@@ -84,7 +84,9 @@ acceptance('SRC-4', 'a plugin of each mode works as soon as its folder is there,
 
   const found = await findSources([sources, plugins])
   assert.deepEqual(found.map((f) => `${f.source.id} ${f.source.mode}`).sort(), ['sample-lookup lookup', 'sample-poll poll', 'sample-stream stream']); check.sample()
-  const run = await runScheduler(configure(found, settings, env), { web: (web) => { web.on(ADDRESS, { body: 'x' }) } })
+  const ready = configure(found, settings, env)
+  assert.deepEqual(ready.map((s) => [s.source.id, s.secrets]).sort(), [['sample-lookup', []], ['sample-poll', ['s3cret']], ['sample-stream', []]], 'its secret is known, to be kept out of the log')
+  const run = await runScheduler(ready, { web: (web) => { web.on(ADDRESS, { body: 'x' }) } })
   await run.clock.advance(6000)
   const arrived = new Map<Kind, string>()
   for (const { source, batch } of run.batches) for (const kind of kindsIn(batch)) arrived.set(kind, source)
@@ -101,9 +103,10 @@ acceptance('SRC-4', 'a plugin of each mode works as soon as its folder is there,
 
   // Taken away one at a time: the others stay.
   rmSync(join(plugins, 'sample-stream'), { recursive: true })
-  const fewer = await runScheduler(configure(await findSources([sources, plugins]), settings, env), { web: (web) => { web.on(ADDRESS, { body: 'x' }) } })
+  const fewer = await runScheduler(configure(await findSources([sources, plugins]), { sources: { 'sample-poll': { address: ADDRESS } } }, env), { web: (web) => { web.on(ADDRESS, { body: 'x' }) } })
   await fewer.clock.advance(6000)
   assert.deepEqual([...new Set(fewer.batches.flatMap((b) => kindsIn(b.batch)))].sort(), ['links', 'positions', 'schedule']); check.sample()
+  assert.equal(fewer.batches.find((b) => b.source === 'sample-poll')!.batch.links![0]!.label, 'plain', 'a setting left out has its default')
   assert.deepEqual(fewer.scheduler.health().map((h) => h.id).sort(), ['sample-lookup', 'sample-poll'])
   fewer.scheduler.stop()
   rmSync(plugins, { recursive: true })

@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "light",
+  "name": "Light aircraft",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:light",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 8.3,
+    "span": 11
+  },
+  "wheels": [
+    {
+      "at": [
+        1.15,
+        0,
+        0.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        -1.15,
+        0,
+        0.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        3.55
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      5.5,
+      2.008,
+      0.3
+    ],
+    "rightWing": [
+      -5.5,
+      2.008,
+      0.3
+    ],
+    "tail": [
+      0,
+      1.65,
+      -4.15
+    ],
+    "beacon": [
+      0,
+      2.798,
+      -3.55
+    ],
+    "landing": [
+      0,
+      1.858,
+      0.9
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

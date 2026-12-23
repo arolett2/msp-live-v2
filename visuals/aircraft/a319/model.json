@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "a319",
+  "name": "Airbus A319",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "A319",
+      "fit": "exact"
+    },
+    {
+      "type": "A318",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 33.84,
+    "span": 35.8
+  },
+  "wheels": [
+    {
+      "at": [
+        -3.795,
+        0,
+        -0.08
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        3.795,
+        0,
+        -0.08
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        10.96
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.558,
+      3.967,
+      -2.491
+    ],
+    "rightWing": [
+      -17.558,
+      3.967,
+      -2.491
+    ],
+    "tail": [
+      0,
+      5.163,
+      -16.82
+    ],
+    "beacon": [
+      0,
+      6.07,
+      1.92
+    ],
+    "landing": [
+      0,
+      1.16,
+      11.56
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}
