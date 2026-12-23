@@ -33,8 +33,8 @@ const OLDEST_MS = 60_000               // an older report counts as absent
 const STREAM_SILENCE_MS = 60_000       // a stream that has not mentioned an aircraft for this long has lost it
 const NEW_START_MS = 60_000            // after this long without news, a source has to prove itself again
 const REACH = 1.25                     // of the pack's feedNm
-// Feeds give the age of a position in tenths of a second, so one report sent again seems to move by up to 0.1 s: 7,600 of
-// the 27,000 repeats in the 11 December recording. Aircraft send a new position every half second at most.
+// Feeds give the age of a position in tenths of a second, so one report sent again seems to move by up to 0.1 s: 14,500
+// of the 54,000 repeats in the 11 December recording. A new position comes half a second later at the earliest.
 const SAME_REPORT_MS = 500
 
 // What one source has said about one aircraft.
