@@ -80,6 +80,11 @@ export const placeIn = (pack: Pick<AirportPack, 'center' | 'runwayEnds' | 'eleva
       const e = end(name)
       return move(move({ lat: e.threshold[1], lon: e.threshold[0] }, e.trueBearingDeg, along), e.trueBearingDeg + 90, across)
     },
+    // Where a point lies seen from a runway end: metres past the threshold and right of the centreline.
+    from: (name: string, at: Point): { along: number; across: number } => {
+      const e = end(name), x = (at.lon - e.threshold[0]) * M_PER_DEG * cos, y = (at.lat - e.threshold[1]) * M_PER_DEG, a = rad(e.trueBearingDeg)
+      return { along: x * Math.sin(a) + y * Math.cos(a), across: x * Math.cos(a) - y * Math.sin(a) }
+    },
     altFt: (heightFt: number): number => Math.round(pack.elevationMslFt + heightFt),
   }
 }

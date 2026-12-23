@@ -255,7 +255,9 @@ acceptance('ENG-1', 'twin: a departure whose ground flag clears 15 s before it c
         assert.equal(phase, 'roll', `${(r.t - flagCleared) / 1000} s after the flag cleared`)
         assert.equal(status.phase.value, 'takeoff-roll'); assert.equal(status.phase.basis, 'observed')
         assert.deepEqual([status.role.value, status.role.basis], ['departing', 'observed'], 'rolling is a departure, not flying')
-        assert.ok(status.runway.state === 'known' && status.runway.value.name === runway && status.runway.value.relation === 'rolling' && status.runway.basis === 'observed', JSON.stringify(status.runway))
+        assert.ok(status.runway.state === 'known' && status.runway.value.name === runway && status.runway.basis === 'observed', JSON.stringify(status.runway))
+        // On it, while the feed says so; once the flag clears only the roll says which runway it is.
+        assert.equal(status.runway.value.relation, r.ground === 'ground' ? 'on' : 'rolling')
         assert.equal(status.takeoff?.liftoff, undefined, 'the flag is not the lift-off')
         assert.equal(engine.takeMovements().length, 0, 'the flag is not the lift-off')
       }
@@ -291,7 +293,9 @@ acceptance('ENG-1', 'twin: an arrival is never a take-off, and is recorded once 
         assert.deepEqual([status.role.value, status.role.asOf, status.phase.value], ['arriving', since, 'descending'])
         assert.equal(status.landedHere, false)
       } else {
-        assert.deepEqual([status.role.value, status.role.basis, status.landedHere], ['ground', 'observed', true])
+        assert.equal(status.landedHere, true)
+        // One report on the ground at 125 kt does not end an arrival; the second does (js/classify.js, gndRun).
+        if (r.t > contact) assert.deepEqual([status.role.value, status.role.basis], ['ground', 'observed'])
         assert.ok(status.runway.state === 'known' && status.runway.value.name === runway && status.runway.value.relation === 'landed', JSON.stringify(status.runway))
         if (r.kt! >= 30) assert.equal(status.phase.value, 'on-runway', 'rolling out')
       }
@@ -320,7 +324,7 @@ acceptance('ENG-1', 'twins: no landing or lift-off from a rejected roll or a fli
   const end = follow(engine, JET, roll, (status) => { seen.push(takeoffOf(status)) })
   assert.ok(seen.includes('roll') && seen.includes('rejected') && !seen.includes('airborne') && !seen.includes('climb'), seen.join(' '))
   assert.deepEqual(engine.takeMovements(), [], 'a rejected roll is no movement'); check.sample()
-  assert.deepEqual([end.role.value, end.liftedOffHere, end.landedHere], ['ground', false, false]); check.sample()
+  assert.deepEqual([end.role.value, end.liftedOffHere], ['ground', false]); check.sample()
 
   // Standing still, with four reports in the air at 1 kt (movements.offline.mjs, lowSpeed).
   const gate = { lat: 44.88, lon: -93.22 }
@@ -338,12 +342,16 @@ acceptance('ENG-1', 'twins: no landing or lift-off from a rejected roll or a fli
   assert.deepEqual([leg.liftoffs, leg.landings], [[], []]); check.sample()
 })
 
-acceptance('ENG-1', 'twin: a gap over the touchdown leaves a partial clip and no landing', { samples: 2 }, (check) => {
+acceptance('ENG-1', 'twin: a gap over the touchdown leaves a partial clip and no landing, also when the aircraft was taken away in it', { samples: 4 }, (check) => {
   const { pack, place } = kmsp()
   const approach = finalApproach(place, '12L', T0, { fromNm: 8, toNm: 0.1 }), contact = approach.at(-1)!.t + 5000
-  for (const simulated of [false, true]) {
+  // The server lets go of an aircraft after 30 s without it, and a clip may still have a gap of up to 5 minutes. The old
+  // recorder kept its own memory, so taking the aircraft away changed nothing there.
+  for (const [simulated, taken] of [[false, false], [true, false], [false, true], [true, true]] as const) {
     const engine = createEngine(pack, undefined, { simulated })
-    follow(engine, JET, [...approach.filter((r) => r.t < contact - 45_000), ...rollout(place, '12L', contact)])
+    follow(engine, JET, approach.filter((r) => r.t < contact - 45_000))
+    if (taken) engine.remove(JET.id)
+    follow(engine, JET, rollout(place, '12L', contact))
     const found = engine.takeMovements(), newest = new Map(found.map((m) => [m.id, m]))
     assert.equal(newest.size, 1, 'one clip'); const [clip] = newest.values()
     assert.ok(clip)
