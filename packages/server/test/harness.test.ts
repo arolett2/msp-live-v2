@@ -1,10 +1,14 @@
 // The parts of the test harness that belong to the server: createTestApp and the sample sources.
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { createVirtualClock } from '@msp-live/server'
 import type { Fetch, Storage } from '@msp-live/server'
-import type { Batch, PollSource, SourceContext } from '@msp-live/model'
+import type { Batch, DevClockReply, FlightsReply, HistoryIndex, PollSource, SourceContext } from '@msp-live/model'
 import type { Scenario } from '@msp-live/source-kit'
+import { serveIn } from '../../../tests/harness/browser.ts'
+import { temporaryFolder } from '../../../tests/harness/folders.ts'
 import type { FakeFetch } from '../../../tests/harness/fake-fetch.ts'
 import { createLife } from '../../../tests/harness/life.ts'
 import { controlledSource, pushedSource, report, routeSource, scenarioSource, scheduleSource, weatherSource } from '../../../tests/harness/sources.ts'
@@ -29,7 +33,7 @@ function context(change: Partial<SourceContext> = {}): SourceContext {
 test('createTestApp starts at the default time, answers through get and post, and closes', async () => {
   const running = await app()
   assert.equal(running.clock.now(), Date.parse('2026-01-15T18:00:00Z'))
-  const reply = await running.get<{ error: { code: string } }>('/api/v1/flights')
+  const reply = await running.get<{ error: { code: string } }>('/api/v1/nothing')
   assert.deepEqual([reply.status, reply.body.error.code], [404, 'not-found'])
   assert.equal((await running.post('/api/v1/dev/clock', { advanceMs: 1 })).status, 404)
   await running.advance(5000)
@@ -153,4 +157,26 @@ test('report fills in level flight near the made-up airport, and given values wi
   assert.ok(Math.abs(plain.lat - pack.center.lat) < 0.2 && plain.lon === pack.center.lon)
   assert.deepEqual([plain.ground, plain.baroRateFpm, plain.altBaroFt], ['air', 0, pack.elevationMslFt + 5000])
   assert.equal(report({ aircraftId: 'icao:a00001', observedAt: T, lat: 1, ground: 'ground' }).lat, 1)
+})
+
+test('startServer: a project folder of its own, a clock that is held from the first poll, and history from before', async () => {
+  const pages = temporaryFolder('pages'), startMs = T
+  writeFileSync(join(pages, 'index.html'), 'the page')
+  const seen: number[] = [], { source } = controlledSource((now) => { seen.push(now); return { positions: [report({ aircraftId: 'icao:a00001', observedAt: now })] } }, { intervalMs: 1000 })
+  const history = { frames: [{ t: T - 60_000, simulated: false, runwaysInUse: [], aircraft: [] }], movements: [] }
+  const server = await serveIn(pages, { sources: [source], startMs, heldClock: true, history, settings: { airport: 'testfield' } })
+  try {
+    assert.equal(await (await fetch(server.url)).text(), 'the page')
+    const get = async <R>(path: string): Promise<R> => await (await fetch(`${server.url}/api/v1/${path}`)).json() as R
+    const flights = await get<FlightsReply>('flights')
+    assert.deepEqual([flights.serverNow, flights.clockHeld, flights.mode, flights.flights.length], [T, true, 'live', 1])
+    assert.equal((await get<HistoryIndex>('history/index')).frames, 2, 'the one from before and the first poll')
+    const move = async (body: object): Promise<DevClockReply> => await (await fetch(`${server.url}/api/v1/dev/clock`, { method: 'POST', headers: { origin: server.url }, body: JSON.stringify(body) })).json() as DevClockReply
+    const { serverNow, seq } = await move({ advanceMs: 2500 })
+    assert.equal(serverNow, T + 2500)
+    assert.equal((await get<FlightsReply>('flights')).seq, seq, 'nothing moves by itself')
+    await move({ advanceMs: 0, hold: false })
+    assert.equal((await get<FlightsReply>('flights')).clockHeld, undefined)
+    assert.ok(seen[0] === T)
+  } finally { await server.close() }
 })
