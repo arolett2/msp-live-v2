@@ -9,6 +9,8 @@ export type Fetch = (url: string, init: { headers: Record<string, string>; signa
 
 export const SCHEDULE = {
   idleAfterMs: 60_000, firstRetryMs: 5_000, longestRetryMs: 5 * 60_000, maxReplyBytes: 20 * 1024 * 1024,
+  // A stream over either of these is ended as 'bad-payload'.
+  streamBatchesPerSecond: 20, streamBatchRows: 20_000,
 } as const
 
 // What merge and the claims need to know about a source. `active`: the core is asking it now (not off, and not a
@@ -36,7 +38,7 @@ export interface SchedulerOptions {
   log(line: string): void
 }
 export interface Scheduler {
-  start(): void                        // polls every active source at once
+  start(): void                        // polls every active source once, then goes idle unless a viewer opens
   stop(): void                         // aborts what is running; no callback comes after it
   setViewers(open: number): void       // a first viewer after an idle spell polls whatever is due by intervalMs
   lookup(sourceId: string, callsign: string): Promise<LookupOutcome> // waits its turn within the source's limits; no cache

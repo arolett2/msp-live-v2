@@ -11,6 +11,7 @@ export type EndReason =
   | 'left'                             // a key, click, wheel, or the same button again
   | 'finished'                         // it reached its own end
   | 'lost' | 'rejected' | 'abandoned' | 'holding' // the takeoff and arrival endings
+  | 'nothing-shown'                    // the replay it opened never had the aircraft to film
   | 'replaced'                         // another camera started
 
 export interface CameraSubject { aircraftId: AircraftId; name: string; runway: string }

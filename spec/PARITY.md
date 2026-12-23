@@ -24,6 +24,7 @@ here that conflicts with a change listed there follows the change.
 | P-A08 | Note in the status line when the schedule is unavailable | js/ui/status.js:53 | RES-4 | P |
 | P-A09 | Local airport clock, and replay time during a replay | js/ui/status.js:80-82 | VIEW-1 | |
 | P-A10 | Four counts: arriving, departing, on ground, passing; unaffected by filters | js/ui/status.js:56-60 | VIEW-1 | |
+| P-A11 | While positions are failing the whole map is greyed: saturation 0.5, brightness 0.85, over 0.6 s. Never in a replay | public/style.css:239; js/ui/status.js:62-79 | VIEW-4 | |
 
 ## B. Status of a flight
 
@@ -57,13 +58,13 @@ here that conflicts with a change listed there follows the change.
 | P-C01 | Flat field at height 0; geometric height less 229 m, barometric less 256 m | js/config.js:5-8; js/traffic.js:71-84 | MOT-1 | |
 | P-C02 | Native resolution, smoothing by FXAA, image detail reduced from far away, no depth-buffer picking | js/scene.js:22-40 | VIEW-14 | |
 | P-C03 | Fixed afternoon light, shadows close up, haze, colour grading | js/scene.js:42-117 | VIEW-16 | |
-| P-C04 | Icon for each kind, turned to the projected heading | js/icons.js:9-33; js/motion.js:68-82 | VIEW-2 | |
+| P-C04 | Icon for each kind, turned to the projected heading; the selected one 1.2 times as large | js/icons.js:9-33; js/motion.js:68-82 | VIEW-2 | |
 | P-C05 | Icon to model: fades 40 to 26 px, model from 22 px and never under 26 px, to 12 km | js/lod.js:8-36 | VIEW-5 | |
 | P-C06 | 23 dedicated models and 10 generic shapes, scaled to real length and span | js/types.js:22-321; js/models.js:22-57 | MDL-3 | |
 | P-C07 | Tail in the status colour, outline, thick yellow outline when selected | js/models.js:34-52,116-140 | VIEW-5 | |
 | P-C08 | A late type correction swaps the model with no empty frame | js/models.js:59-108 | MDL-5 | |
 | P-C09 | Gear up in cruise; rotors turn | js/pose.js:95-112; js/models.js:131-140 | MDL-3 | |
-| P-C10 | Pulsing ring under live surface aircraft, 2 s | js/models.js:142-156 | VIEW-5 | |
+| P-C10 | Pulsing ring under surface aircraft drawn as a model, 2 s, radius 0.55 of the larger of length and span | js/models.js:142-156 | VIEW-5 | |
 | P-C11 | Prediction from speed, track and recent acceleration; limits 10, 6 and 4 s plus up to 8 s lag | js/traffic.js:48-56; js/motion.js:175-205 | MOT-2 | |
 | P-C12 | Corrections fade over 2 s; after an outage they ease in about 1 s | js/motion.js:155-162,175-250 | MOT-3 | |
 | P-C13 | Touchdown on the main wheels, nose lowered after, rotation on take-off, flare below 9 m | js/pose.js:18-112; js/motion.js:205-300 | MOT-1 | |
@@ -73,10 +74,10 @@ here that conflicts with a change listed there follows the change.
 | P-C17 | Glow on runways in use, 8 nm long, hidden below 450 m camera height and in Arrival Cam | js/runways.js:87-114 | VIEW-16 | |
 | P-C18 | Labels: priority order, checked every 120 ms, two agreeing checks before one returns, 150 ms fade | js/declutter.js:1-20,95-180 | VIEW-6 | |
 | P-C19 | No label for vehicles, nameless aircraft, or parked ones beyond 5.5 km | js/declutter.js:32-46 | VIEW-6 | |
-| P-C20 | "N on ground" badge in place of surface labels above 25 km | js/declutter.js:10-20,73-82 | VIEW-6 | |
-| P-C21 | Night: automatic from the real sun (0 at sunset to 1 at -6°), or forced day or night | js/sun.js:1-22; js/night.js:172-205 | VIEW-13 | |
+| P-C20 | "N on ground" badge in place of surface labels with the camera above 25 km; counts surface aircraft, no vehicles, nearer to the camera than 3 times its height | js/declutter.js:10-20,73-82 | VIEW-6 | |
+| P-C21 | Night: automatic from the real sun (0 at sunset to 1 at -6°), or forced day or night. At full night: imagery brightness 0.26, saturation 0.35, contrast 1.2, gamma 1.15; label text and background darker; runway glow down from 0.75 to 0.3; moonlight from half night | js/sun.js:1-22; js/night.js:172-205 | VIEW-13 | |
 | P-C22 | Runway edge, centre, threshold, approach and running lights; taxiway lights | js/night.js:75-160 | VIEW-13 | |
-| P-C23 | Aircraft lights: red, green, white, beacon, strobes when flying, landing light below 3,000 ft | js/night.js:1-15,125-170 | VIEW-13 | |
+| P-C23 | Aircraft lights: red, green, white; beacon once a second for 110 ms; strobes in the air only, two flashes every 1.3 s; landing light in the air below 3,000 ft when arriving, departing or sinking faster than 2 m/s, and on the ground above 40 kt, its beam strongest from ahead and gone from the side; an aircraft drawn as an icon has a slow beacon only | js/night.js:1-15,125-170 | VIEW-13 | |
 | P-C24 | Status colours: arriving green, departing pink, ground amber, passing blue, vehicle violet, selected yellow | js/config.js:16-20 | VIEW-1 | |
 
 ## D. Moving around
@@ -94,12 +95,14 @@ here that conflicts with a change listed there follows the change.
 | P-D08 | The picture's centre sits in the free area, not under panels; picking still lines up | js/ui/layout.js:55-139 | VIEW-11 | |
 | P-D09 | Links `#view=`, `#sel=` (callsign, registration or id; waits 60 s) and `&follow=1`; address updates itself | js/ui/deeplink.js:1-53 | VIEW-9 | |
 | P-D10 | Last view remembered, never Close-up; night mode remembered; both survive blocked storage | js/ui/deeplink.js:9-11,51; js/night.js:22-25,197 | VIEW-9 | |
+| P-D12 | Choosing in the list selects and flies there; a click on the map only selects. Selecting another aircraft, or none, ends Follow, except by `[` and `]`, which keep it and otherwise fly there. An aircraft that is removed is no longer selected | js/ui/panel.js:26-38; js/ui/list.js:100-136; js/main.js:51-100,164-175 | VIEW-10 | |
+| P-D13 | With no address and nothing remembered: north up, 42° down, 7,500 m high, 0.075° south of the centre, no view button lit. Wheel zoom stops at 12 m and 2,500 km; the buttons change the distance by 0.55 and stop at 60 m and 2,000 km | js/camera.js:107-110; js/scene.js:39-40; js/ui/compass.js:12-37 | VIEW-10 | |
 
 ## E. Panels, list and filters
 
 | ID | Behaviour and numbers | Old code | Test | |
 | --- | --- | --- | --- | --- |
-| P-E01 | Click selects; click on empty map clears; hover tip; pointer picking limited to one per 150 ms | js/main.js:51-100; js/ui/panel.js:96-106 | VIEW-14 | |
+| P-E01 | Click selects; click on empty map clears; pointer picking limited to one per 150 ms, once the camera has been still 80 ms and the pointer 40 ms. Hover tip: symbol, name, type, "go-around"; then group with speed, and height in the air; 16 px from the pointer, kept inside the window, gone when the camera moves | js/main.js:51-100; js/ui/panel.js:96-106 | VIEW-14 | |
 | P-E02 | Panel: status first, route, then type, tail, operator, length, wingspan, altitude, speed, heading, rate, squawk, distance, age and how it was received | js/ui/panel.js:14-95 | VIEW-8 | |
 | P-E03 | Panel shrinks to a chip on wide views and can be expanded | js/ui/panel.js:19-45 | VIEW-11 | |
 | P-E04 | List: groups in order, nearest first, symbol, type and altitude; focus and scroll survive refresh | js/ui/list.js:41-110 | VIEW-8 | |
@@ -109,16 +112,17 @@ here that conflicts with a change listed there follows the change.
 | P-E08 | Type filter: 14 families, exact types, Unknown; any of the chosen; searchable with counts; exact code first | js/typefilter.js:1-65; js/ui/typepicker.js:20-89 | VIEW-8 | |
 | P-E09 | One filter for map, labels, trails, list, replay and automatic camera choices; vehicles ignore the type filter | js/filters.js:1-29 | VIEW-8 | |
 | P-E10 | The selected aircraft always shows, marked "filtered out"; "N of M shown" with Clear | js/ui/list.js:69-98; js/ui/panel.js:60-64; js/ui/typepicker.js:20-45 | VIEW-8 | |
-| P-E11 | Empty list messages, each with one button that fixes it | js/ui/empty.js:11-35; js/ui/list.js:74-83 | VIEW-8 | |
+| P-E11 | Empty list messages, each with one button that fixes it. "Show all" turns on the four aircraft groups and leaves vehicles as they were | js/ui/empty.js:11-35; js/ui/list.js:74-83 | VIEW-8 | |
 | P-E12 | Layer switches: callsigns, trails, stems, taxiways and gates | public/index.html:72-79; js/main.js:115-119 | VIEW-8 | |
 | P-E13 | With no arrivals or departures, at any hour: offer the busiest recent hour at 30x if it had 5 or more movements in 3 h. Otherwise, only 22:00 to 06:30: a quiet-hours chip offering a simulated rush at 10x | js/ui/status.js:24-60; js/ui/empty.js:51-60; js/replay.js:254-291 | VIEW-8 | |
 | P-E14 | Hide HUD hides controls and map labels, keeps filters, replay and mode badges | js/main.js:126-147 | VIEW-10 | |
-| P-E15 | Below 1,100 px wide the rail becomes icons with pop-ups; below 760 px high the list collapses | js/ui/layout.js:8-22; js/ui/toolbar.js:43-106 | VIEW-11 | |
+| P-E15 | Below 1,100 px wide the rail becomes icons with pop-ups; below 760 px high the list collapses. A press outside a pop-up closes it and leaves the focus there; opened from its button with the focus on it, it takes the focus, and closing gives it back | js/ui/layout.js:8-22; js/ui/toolbar.js:43-106 | VIEW-11 | |
 | P-E16 | First-run card once; Help with all shortcuts | js/ui/help.js:1-74 | VIEW-9 | |
 | P-E17 | Credits line and pop-up; "Not for navigation" | js/ui/toolbar.js:28-39; public/index.html:118-123 | PUB-5 | |
 | P-E18 | Badge for simulated traffic that cannot be dismissed | js/ui/status.js:14-25,43-50 | API-5 | |
 | P-E19 | Audio links open in a small window beside the map; "All channels" | js/main.js:206-225; public/atc.json:1-5 | GND-3 | P |
 | P-E20 | Skip link; one Tab stop for each button group; selection announced | public/index.html:11; js/ui/roving.js:1-35; js/main.js:120-124 | VIEW-12 | |
+| P-E21 | Hiding the HUD closes help and pop-up, moves the focus to "Show HUD", and hides labels, trails, stems, outlines, rings under aircraft, and airport lines and signs. While hidden, `Esc` `?` `/` `H` `C` `D` `R` first bring it back; `Esc` then stops there, the others go on. `U` ignores key repeat | js/main.js:126-160; js/motion.js:189,313-314 | VIEW-10 | |
 
 ## F. Keys
 
@@ -149,7 +153,7 @@ VIEW-10.
 | ID | Behaviour and numbers | Old code | Test | |
 | --- | --- | --- | --- | --- |
 | P-G01 | Speeds 1, 10, 30 and 60x; play, pause; stops at the end; play again starts 30 min back | js/replay.js:21-25,198-245 | RPL-1 | |
-| P-G02 | Opens at the last 30 min, or the busiest hour when nothing is moving | js/replay.js:190-200,254-270 | RPL-1 | |
+| P-G02 | Opens at the last 30 min, or the busiest hour when nothing is moving; at 30x, a clip or a camera's replay at 1x, the simulated rush at 10x | js/replay.js:190-200,254-270 | RPL-1 | |
 | P-G03 | Timeline with arrivals and departures per 10 min; drag to seek; local time | js/replay.js:293-377 | RPL-1 | |
 | P-G04 | Data fetched in 30 min pieces ahead of time; a seek rebuilds the last 2 min | js/history-frames.js:7-63 | RPL-1 | |
 | P-G05 | Trails 15 min long that fade | js/replay.js:21,83-125 | RPL-1 | |
@@ -159,10 +163,10 @@ VIEW-10.
 | P-G09 | All words must match, over callsigns, tail, id, type, family, runway, date and local time; ticket numbers marked "possible" | js/flightbook.js:16-39 | HIS-5 | |
 | P-G10 | Clip plays at 1x followed close; starts 90 s before a landing, 33 s before a take-off; bounds 5 and 2 min | js/flightbook.js:12-15; js/ui/flightbook.js:100-128 | RPL-1 | |
 | P-G11 | Clip bar: back to flights, camera, Copy link (with a fallback), messages | js/ui/flightbook.js:129-160 | RPL-1 | |
-| P-G12 | `#flight=` link works on load, on change and after a restart; clear text when expired | js/ui/flightbook.js:15,42-71,222-225 | HIS-5 | |
+| P-G12 | `#flight=` link works on load, on change and after a restart; clear text when expired. The address is written when a clip plays and cleared on leaving it | js/ui/flightbook.js:15,42-71,222-225 | HIS-5 | |
 | P-G13 | Partial clips: gap length shown, "movement unconfirmed", no camera, never counted | server/history.mjs:79-145,330-360; js/ui/flightbook.js:16-21 | HIS-4 | |
 | P-G14 | Not enough footage for a camera: say so and continue | js/ui/flightbook.js:135-155 | CAM-8 | |
-| P-G15 | Messages: import up to 2 MB and 2,000 rows; time zone required; ATC or ACARS; kept in the tab only | js/flightbook.js:43-66; js/ui/flightbook.js:200-218 | COM-1 | |
+| P-G15 | Messages: import up to 2 MB and 2,000 rows; time zone required; ATC or ACARS; exact repeats dropped; source cut at 70 characters, text at 500, id and callsign at 12; kept in the tab only | js/flightbook.js:43-66; js/ui/flightbook.js:200-218 | COM-1 | |
 | P-G16 | Messages matched by id or callsign and time; ambiguous ones withheld; newest 20 up to the replay clock; example marked fictional | js/flightbook.js:67-80; js/ui/flightbook.js:173-200 | COM-1 | |
 | P-G17 | Server records while nobody watches, every 10 s after 60 s | server.mjs:28-40 | HIS-6 | |
 | P-G18 | Simulated arrival (330 s), departure (150 s) and rush (1 h) as replays, always badged | server/http.mjs:66-80 | API-5 | |
@@ -177,19 +181,20 @@ VIEW-10.
 | P-H04 | Subject coasts up to 45 s when lined up or rolling out, onto the centreline, braking at 2.2 m/s² | js/motion.js:97-153 | CAM-2 | |
 | P-H05 | Lost after 20 s when it cannot coast | js/demo/chase.js:113-120,155-166 | CAM-8 | |
 | P-H06 | End card 4 s; "landed" only if reported | js/demo/chase.js:146-155 | CAM-2 | |
-| P-H07 | No arrival: replay the last (under 3 h), simulated, or watch for the next | js/demo/chase.js:224-283 | CAM-8 | |
+| P-H07 | No arrival: replay the last (under 3 h; from 300 s before it), simulated, or watch for the next, in that order. Gives up when 15 s have passed and the replay is past the landing | js/demo/chase.js:224-283 | CAM-8 | |
 | P-H08 | Takeoff Cam ranks early roll, lineup, later roll, just airborne, low climb; says why an asked-for aircraft cannot be filmed | js/demo/takeoff.js:36-66 | CAM-3 | |
 | P-H09 | Shots: lineup, roll, rotation from 95 kt, climb; ends at 330 m, 22 s or 3.5 nm | js/demo/takeoff.js:126-155 | CAM-3 | |
 | P-H10 | Never coasts; ends for lost (20 s), rejected, abandoned, or holding over 4 min | js/demo/takeoff.js:122-142 | CAM-4 | |
 | P-H11 | Lift-off given as between two reports; drawn rotation marked an estimate | js/demo/takeoff.js:104-120,160-172 | CAM-3 | |
-| P-H12 | No departure: watch, last recorded, simulated | js/demo/takeoff.js:235-305 | CAM-8 | |
-| P-H13 | Close shots hide other icons and map lines; nearby models stay | js/traffic.js:20-26; js/declutter.js:33-42 | CAM-1 | |
+| P-H12 | No departure: watch, last recorded (from 70 s before it), simulated, in that order. Gives up when 15 s have passed and the replay is 20 s past the take-off: "That replay did not show a take-off" | js/demo/takeoff.js:235-305 | CAM-8 | |
+| P-H13 | Close shots hide other icons, rings and centrelines; Arrival Cam also the runway glow; nearby models stay | js/traffic.js:20-26; js/declutter.js:33-42 | CAM-1 | |
 | P-H14 | Tour: seven beats in about two minutes, letterbox, evening light, real counts in captions | js/demo/tour.js:47-130,255-310 | CAM-6 | |
 | P-H15 | Tour hero: live arrival, climbing departure, recorded arrival, taxiing aircraft, terminal | js/demo/tour.js:117-172; js/demo/director.js:30-60 | CAM-6 | |
 | P-H16 | Tour surface shot avoids overlapping parked models | js/demo/director.js:14-24,50-72 | CAM-6 | |
 | P-H17 | Tour time-lapse of the last hour when 20 min or more is recorded, else an orbit | js/demo/director.js:73-80; js/demo/tour.js:209-250 | CAM-6 | |
 | P-H18 | Any key, click or wheel ends the Tour, except `U` and shortcuts with Ctrl, Alt or Cmd; when it plays to its end it finishes on Airport | js/demo/tour.js:259-308 | CAM-7 | |
 | P-H19 | Cuts dip to dark for 250 ms; exit hint and mode badge shown | js/demo/shots.js:70-160; js/demo/captions.js:1-60 | CAM-1 | |
+| P-H20 | While a camera runs: no trails or stems; the subject has no outline, does not dim while it coasts, and loses its label once it covers over 90 px; other labels only on airborne arrivals and departures, and in close shots only if drawn as a model | js/declutter.js:32-40; js/motion.js:276,312-331 | CAM-1 | |
 
 ## I. Ground map
 
@@ -205,6 +210,8 @@ VIEW-10.
 | P-I08 | "Follow in 3D" link | js/ground.js:105-116 | GND-1 | |
 | P-I09 | Current airport broadcasts, under 90 min old, across midnight; sentences on metering, pushback or taxi pulled out | js/ground-data.mjs:66-76; js/ground.js:143-153 | GND-3 | P |
 | P-I10 | Radio links with their caution notes | public/ground.html:12-21,46-53 | GND-3 | P |
+| P-I11 | State words, first that applies: Last known position (old), Speed unknown, Stopped, Moving slowly under 3 kt, Taxiing under 30 kt, Moving on the ground. By speed, unknown comes last; old ones after all others | js/ground.js:105-116; js/ground-data.mjs:28-31 | GND-1 | |
+| P-I12 | The 3D page links to the ground map, with or without audio links, and the ground map links back | public/index.html:82-92; public/ground.html:7-10 | GND-1 | |
 
 ## J. Server and tools
 

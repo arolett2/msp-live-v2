@@ -26,7 +26,7 @@ export const LIMITS = { targetBytes: 2 * 1024, headerBytes: 8 * 1024, bodyBytes:
 export interface DevActions {          // given only in development mode; without it those addresses answer 404
   scenario?(request: DevScenarioRequest): void // absent when the server is not simulating
   outage(request: DevOutageRequest): void
-  clock?(request: DevClockRequest): Promise<void>
+  clock?(request: DevClockRequest): Promise<void> // absent when the clock cannot be moved. The reply is a DevClockReply
 }
 export interface ApiOptions {
   config: Config

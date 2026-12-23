@@ -1,5 +1,5 @@
 // The ground map's rules. Pure. It shows nothing rather than something old or invented.
-import type { AircraftId, AirportPack, Flight, FlightsReply, Ms } from '@msp-live/model'
+import type { AircraftId, AirportPack, Flight, LivePicture, Ms } from '@msp-live/model'
 import { notBuilt } from '@msp-live/model'
 
 export interface GroundAircraft {
@@ -12,7 +12,11 @@ export type GroundFeed =
   | { ok: false; reason: 'simulated' | 'delayed' | 'future' | 'failing' | 'server-lost' }
 
 /** Reported on the ground, inside the airport, no vehicles, at most 60 s old. */
-export function groundFeed(reply: FlightsReply, pack: AirportPack, now: Ms, lastMessageAt: Ms): GroundFeed { return notBuilt('groundFeed') }
+export function groundFeed(picture: LivePicture, pack: AirportPack, now: Ms, lastMessageAt: Ms): GroundFeed { return notBuilt('groundFeed') }
+
+/** 'Last known position' when stale; 'Speed unknown'; 'Stopped' at 0; 'Moving slowly' under 3 kt; 'Taxiing' under 30 kt;
+ * else 'Moving on the ground'. */
+export function groundStateWords(aircraft: GroundAircraft): string { return notBuilt('groundStateWords') }
 
 export type GroundTrails = Map<AircraftId, { callsign?: string; points: { t: Ms; xM: number; yM: number }[] }>
 /** At most 100 points; starts again after a 20 s gap or a new callsign. */

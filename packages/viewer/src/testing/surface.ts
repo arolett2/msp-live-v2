@@ -20,8 +20,9 @@ export interface Point { x: number; y: number }
 
 export interface AdvanceOptions {
   frameMs?: number                     // default 1000/60; the step between frames on the held clock
-  /** Also move the server's clock, through POST /dev/clock, and wait for its messages. Default true when the server is
-   * simulated. The page and the server then move together in steps of `serverStepMs` (default 250). */
+  /** Also move the server's clock, through POST /dev/clock, in steps of `serverStepMs` (default 250, at most the shortest
+   * poll interval), and wait after each step until the stream has reached the reply's `epoch` and `seq`. Default: true
+   * when the server's clock can be moved. No wait while the stream is closed or the tab is hidden. */
   server?: boolean
   serverStepMs?: number
   /** Draw only every Nth frame, and always the last. The others do everything except the drawing itself, so positions,
@@ -32,8 +33,9 @@ export interface TestClock {
   readonly now: Ms                     // the shown clock: the replay's while one is open
   readonly serverNow: Ms
   readonly held: boolean
-  /** Stop time and the browser's own frame loop, and the server's clock too when it is simulated. Frames then happen
-   * only in `advance`. */
+  /** Stop time and the browser's own frame loop, and the server's clock too when it can be moved: a 404 from /dev/clock
+   * says it cannot. The page's time becomes the reply's `serverNow`. Frames then happen only in `advance`. A page whose
+   * first snapshot has `clockHeld` starts like this. */
   hold(): Promise<void>
   release(): Promise<void>
   /** Only while held. Resolves after the last frame, with page timers up to then run. */
@@ -83,9 +85,9 @@ export interface DrawnAircraft {
   trueSizePx: number                   // what the real aircraft would cover
   icon?: DrawnIcon                     // absent when not drawn at all (opacity 0 counts as not drawn)
   model?: DrawnModel
-  modelLoading?: string                // folder of a model on its way
+  modelLoading?: string                // folder of a model on its way; `model` is then the old one, or absent
   label?: DrawnLabel
-  trail?: { points: number; colour: string; faded: boolean }
+  trail?: { points: number; oldestMs: number; colour: string; faded: boolean } // oldestMs: age of its first point
   streak: boolean                      // the short surface trail
   stem: boolean
   ring?: { widthM: number; opacity: number }
@@ -102,7 +104,7 @@ export interface CameraReport extends CameraPose {
   origin?: { aircraftId: AircraftId; offM: number }
   pictureCentre: Point                 // the middle of the free area, where the view is aimed
   following?: AircraftId
-  moving: boolean                      // a flight between views is running
+  moving: boolean                      // an eased move between views is running
 }
 export interface FilmReport {
   camera: 'arrival' | 'takeoff' | 'tour'

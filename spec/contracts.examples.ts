@@ -1,6 +1,6 @@
 // Real cases from the old app, written in the new types. If one cannot be expressed, the types are wrong.
 import { defineSource } from './contracts.ts'
-import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, DevClockRequest, HistoryIndex } from './contracts.ts'
+import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, ConfigField, DevClockReply, DevClockRequest, FlightsReply, HistoryIndex, VisualLayer, VisualsReply } from './contracts.ts'
 
 const T = Date.parse('2026-12-12T16:13:13.503Z')
 const obs = <V>(value: V, source = 'adsb-fi', asOf = T) => ({ value, basis: 'observed' as const, source, asOf })
@@ -134,6 +134,24 @@ export const simulatedEngine = (create: CreateEngine, pack: AirportPack) => crea
 // A browser test holds the server's clock, then moves it in step with the page.
 export const holdClock: DevClockRequest = { advanceMs: 0, hold: true }
 export const quarterSecond: DevClockRequest = { advanceMs: 250 }
+// The page waits for message 41 before it draws, or it would sometimes draw a report one frame late.
+export const quarterSecondDone: DevClockReply = { apiVersion: 1, airport: 'kmsp', mode: 'live', serverNow: T + 250, epoch: 'e1', seq: 41 }
+// A page opened on a held server must not run on by itself: it learns that from its first message.
+export const heldSnapshot: Pick<FlightsReply, 'serverNow' | 'visualsVersion' | 'clockHeld'> = { serverNow: T, visualsVersion: '1', clockHeld: true }
+
+// adsb.lol is a standby source for everyone who has no settings file, without its id in core.
+export const standbyByDefault: Record<string, ConfigField> = { standby: { type: 'boolean', default: true } }
+
+// In a replay paused at 06:42 a beacon still blinks and a label still finishes its fade, but no trail grows.
+export const blinkInPausedReplay: VisualLayer<unknown, unknown>['create'] = () => ({
+  update({ elapsedMs, realNow }) { const beaconOn = realNow % 1000 < 110, trailGrows = elapsedMs > 0; void [beaconOn, trailGrows] },
+  dispose() {},
+})
+
+// The same folder before and after its .glb was saved again.
+export const modelAddresses: Pick<VisualsReply['aircraft'][number], 'baseUrl'>[] = [
+  { baseUrl: '/visuals/private/aircraft/delta-a321/5f1c09aa/' }, { baseUrl: '/visuals/private/aircraft/delta-a321/c3d2771e/' },
+]
 
 // A quiet ten minutes on the timeline: nobody landed, but 14 aircraft were about.
 export const quietBucket: HistoryIndex['buckets'][number] = { t: T, arrivals: 0, departures: 1, aircraft: 14 }

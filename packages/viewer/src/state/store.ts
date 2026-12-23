@@ -11,6 +11,7 @@ import type { DrawnPose } from '@msp-live/motion'
 import type { Simulation } from '../api.ts'
 import { notBuilt } from '@msp-live/model'
 import type { Filters } from './filters.ts'
+import type { TrailPoint } from './trails.ts'
 
 export interface Traffic {
   readonly kind: 'live' | 'replay'
@@ -110,6 +111,7 @@ export interface SceneStore {
   readonly state: StoreState
   readonly shown: Traffic | undefined
   readonly drawn: ReadonlyMap<AircraftId, DrawnPose>
+  readonly trails: ReadonlyMap<AircraftId, readonly TrailPoint[]>
   isShown(id: AircraftId): boolean     // filters and selection
   readonly footprints: Map<AircraftId, Footprint> // the aircraft layer writes, the labels layer reads
   readonly coveredByPanels: readonly { x: number; y: number; width: number; height: number }[] // CSS px

@@ -1,7 +1,7 @@
 # Building rules
 
 For anyone, person or agent, working on this repository. [`SPEC.md`](../SPEC.md) says what to build.
-[`docs/ARCHITECTURE.md`](ARCHITECTURE.md) says where things go. This file says how to work.
+[`docs/ARCHITECTURE.md`](ARCHITECTURE.md) says where things go. [`docs/TASKS.md`](TASKS.md) says who builds what. This file says how to work.
 
 ## Never
 

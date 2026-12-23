@@ -26,6 +26,8 @@ export interface PictureOptions {
   simulated: boolean
   // The engine's state of an aircraft that was removed is kept 60 s when this says yes at the time of removal.
   wanted(id: AircraftId, now: Ms): boolean
-  from?: SavedState | { frames: RecordedFrame[] } // saved state, or recorded frames to run the engine through
+  // Saved state, or recorded frames to run the engine through. The movements the frames produce are thrown away: the
+  // history they came from has them. takeMovements() is empty at first, but for clips that were still open when saved.
+  from?: SavedState | { frames: RecordedFrame[] }
 }
 export const createPicture = (options: PictureOptions): Picture => notBuilt('createPicture')

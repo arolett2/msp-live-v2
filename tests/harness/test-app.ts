@@ -9,12 +9,13 @@ export interface TestAppOptions {
   sources?: Source[]                   // each on, unless `settings` says otherwise; standby through `settings` too
   pack?: 'kmsp' | 'testfield' | AirportPack // default 'testfield'
   settings?: DeepPartial<Config>
-  env?: Record<string, string>
+  env?: Record<string, string>         // settings and this go through loadConfig, so a variable wins as it does for a user
   startMs?: Ms                         // default 2026-01-15T18:00:00Z
   fetch?: (clock: VirtualClock) => FakeFetch // default: a fake with no rules
-  storage?: Storage                    // default: a new memory storage
+  storage?: Storage                    // default: a new memory storage; stays empty when a source is made-up
   visuals?: VisualsDir[]               // default: the repository's public folder
-  pages?: boolean                      // serve the built viewer; default false
+  devMode?: boolean                    // default false. True: /dev/clock works, and answers after its settle()
+  pagesDir?: string                    // a folder served as the built pages; builtPages() for the real ones. Default: none
 }
 export interface TestReply<T> { status: number; headers: ApiResponse['headers']; body: T }
 
@@ -25,7 +26,7 @@ export interface TestApp extends App {
   log: string[]
   advance(ms: number): Promise<void>   // clock.advance
   get<T>(target: string, headers?: Record<string, string>): Promise<TestReply<T>> // through handle(), with Host: localhost
-  post<T>(target: string, body: unknown, headers?: Record<string, string>): Promise<TestReply<T>>
+  post<T>(target: string, body: unknown, headers?: Record<string, string | undefined>): Promise<TestReply<T>> // with Origin: http://localhost; undefined leaves a header out
   viewer(): TestViewer                 // opens a stream, which makes the server active
   restart(change?: Partial<TestAppOptions>): Promise<TestApp> // close(), then a new app: same clock, web and storage
   crash(change?: Partial<TestAppOptions>): Promise<TestApp>   // the same without close(): nothing more is saved
@@ -37,6 +38,7 @@ export interface TestViewer {
   behind(bytes: number): void          // pretends the client has not read this much
   close(): void
 }
-// Started, and settled once: sources that answer at once have delivered.
+// Started, and settled once: sources that answer at once have delivered. Epochs are 'e1', then 'e2' after a restart. The
+// simulator's createScenario is always given, for ?simulation=.
 export const createTestApp = (options?: TestAppOptions): Promise<TestApp> => notBuilt('createTestApp')
 export const testPack = (id: 'kmsp' | 'testfield'): AirportPack => notBuilt('testPack')

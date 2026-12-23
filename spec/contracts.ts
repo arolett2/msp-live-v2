@@ -90,6 +90,7 @@ export interface Terms {
   mayRedistribute: boolean
 }
 
+// A boolean field named `partial` or `standby` sets what the source is unless the settings say otherwise (its `default`).
 export type ConfigField =
   | { type: 'string' | 'url' | 'number' | 'boolean'; required?: boolean; default?: string | number | boolean }
   | { type: 'secret'; env: string; required?: boolean }
@@ -256,6 +257,7 @@ export interface LiveState {
   positions: { ok: boolean; lastOkAt?: Ms; retryAt?: Ms } // all position sources taken together
   sources: SourceHealth[]
   visualsVersion?: string              // in every snapshot in development mode, else never; changes when a file in visuals/ does
+  clockHeld?: true                     // in a snapshot only: the server's clock stands still (POST /dev/clock), so the page's must
 }
 
 export interface FlightsReply extends Envelope, LiveState { epoch: string; seq: number; flights: Flight[] }
@@ -322,11 +324,14 @@ export type HistoryRow = [
 
 export interface SourcesReply extends Envelope { sources: SourceHealth[] }
 
-// Bodies of the development-mode POSTs. The reply is an Envelope.
+// Bodies of the development-mode POSTs. The reply is an Envelope; that of /dev/clock is a DevClockReply.
 export interface DevScenarioRequest { scenario: string }
 export interface DevOutageRequest { source?: string /* absent: all */; failing: boolean; retryInMs?: number }
-// Simulated runs only. `hold: true` stops the server's clock except for `advanceMs`; false lets it run on; absent: as it was.
+// Only on a server whose clock can be moved, whatever its traffic; else 404. `hold: true` stops the server's clock except
+// for `advanceMs`; false lets it run on; absent: as it was.
 export interface DevClockRequest { advanceMs: number; hold?: boolean }
+// Sent after the time has passed: `seq` is the last message sent to the streams by then, so a client knows what to wait for.
+export interface DevClockReply extends Envelope { epoch: string; seq: number }
 
 export interface ApiError { error: { code: 'bad-request' | 'forbidden' | 'not-found' | 'too-large' | 'method' | 'internal'; message: string } }
 
@@ -404,7 +409,9 @@ export interface VisualLayer<Scene, Store> {
   slot: LayerSlot
   id: string
   create(scene: Scene, store: Store, pack: AirportPack): {
-    update(frame: { now: Ms; elapsedMs: number; night: number }): void
+    // `now` and `elapsedMs` follow the shown clock, which stands still in a paused replay and runs at 60x in a fast one:
+    // for trails and ages. The `real` pair always runs at normal speed: for fades, pulses, blinking and turning parts.
+    update(frame: { now: Ms; elapsedMs: number; realNow: Ms; realElapsedMs: number; night: number }): void
     dispose(): void                    // leaves nothing behind in the scene
   }
 }
@@ -448,6 +455,7 @@ export interface CatalogType {
   lengthM: number; spanM: number
 }
 export interface VisualsReply extends Envelope {
+  // `baseUrl` holds a hash of the folder's files, so a changed model has a new address and no cache can hide it.
   aircraft: (AircraftModel & { baseUrl: string; origin: 'public' | 'private'; triangles: number })[] // best match first
   maps: (MapSetup & { origin: 'public' | 'private'; inUse: boolean })[]
   problems: { kind: string; id: string; severity: 'error' | 'warning'; message: string }[] // 'error': skipped; never fatal

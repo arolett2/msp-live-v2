@@ -18,7 +18,7 @@ export const findSources = (dirs: string[]): Promise<FoundSource[]> => notBuilt(
 export interface ConfiguredSource {
   source: Source
   enabled: boolean                     // default true; false for `use: 'unconfirmed'`, a simulated source, or a missing required setting
-  standby: boolean
+  standby: boolean                     // default: the source's `standby` config field default, else false
   partial: boolean                     // default: the source's `partial` config field default, else false
   config: ConfigValues                 // one object for the life of the app; a plugin may key its memory on it
   secrets: string[]                    // values to remove from logs

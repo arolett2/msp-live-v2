@@ -5,6 +5,8 @@ Where things go, and the agreements the code cannot show. [`SPEC.md`](../SPEC.md
 
 # Server side
 
+**Frozen on 2026-12-23**, after two reviews. [`TASKS.md`](TASKS.md) divides the work.
+
 The types in each package's `src/` are final; the bodies say `notBuilt(...)` until their builder replaces them. If a
 type and this file differ, the type wins. A builder may add functions to a module. Changing an exported type needs the
 lead, because tests are written against it.
@@ -46,7 +48,7 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 | `runways.ts` | Runway ahead, runway under, runways in use | js/runways.js:43-104 |
 | `movements.ts` | Confirmed movements and partial clips | js/legs.js:46-77; server/history.mjs:67-147 |
 | `legs.ts` | Recorded reports cut into flights | js/legs.js:79-217 |
-| `airlines.ts` | Callsign to airline codes | js/board.js:7-20 |
+| `airlines.ts` | Callsign to airline codes; `airlineOf`, the airline's name, also for the viewer | js/board.js:7-20; the table in js/demo/chase.js |
 | `schedule.ts` | Matching a callsign to the listing | js/board.js:21-74; js/schedule.js:39-65 |
 | `route.ts` | When the route database is overruled | js/routelabel.js |
 | `resolve.ts` | `resolveFlight`: one `Flight` from status and claims; counts | js/flight.js:58-129; js/flightview.js:18-49 |
@@ -92,18 +94,21 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
                                    │ 1 claims.batch          schedule, weather, bulletins, links
                                    │ 2 picture.batch         merge ─accepted reports─> engine
                                    │   recording.batch       only if the source may be recorded
-                                   │ 3 history.addMovements(recording.takeMovements())
-                                   │ 4 history.offer(() => recording.frame(receivedAt))
+                                   │ 3 history.addMovements(recording.takeMovements())   the same condition
+                                   │ 4 history.offer(() => recording.frame(receivedAt))  the same condition
                                    │ 5 live.update(now)      resolveFlight for every track ─> diffLive
                                    └ 6 hub.publish(change)   delta to every stream
 ```
 
 - Steps 1 to 6 run without waiting, so one batch gives at most one message. Steps 2 to 4 are for batches with positions.
+- Steps 3 and 4 also need a source that may be recorded. Otherwise the arrival times of an unrecordable source would
+  decide when frames are taken. For the same reason `recording.setStandings` gets the standings of recordable sources only.
 - `picture` and `recording` are the same object, called once, unless an enabled positions source has `mayRecord: false`.
 - A timer runs every second: both pictures' `tick`, then steps 3, 5 and 6. A new route answer or a change of source
   standing runs 5 and 6. So every flight is worked out again each second; `diffLive` keeps the messages small.
 - A second timer runs every 60 s: `history.flush()`, then `saveState(recording.save(now))`. `close()` does both once more.
-- At start, `loadState`, else the last 30 minutes of recorded frames, goes to **both** pictures as `from`.
+- At start, `loadState`, else the last 30 minutes of recorded frames, goes to **both** pictures as `from`. Movements made
+  while running through those frames are thrown away: the history the frames came from already has them.
 - The recording picture has its own merge, not only its own engine. Otherwise an unrecordable source could win an
   aircraft and so change which recordable reports were accepted.
 
@@ -139,16 +144,30 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 - **Streams** run whatever the number of viewers. When the promise ends, for any reason, that is a failure and it starts
   again after the usual wait. The first good batch resets the wait.
 - **Standby.** A standby source is asked while, for some kind it provides, no enabled normal source is working or still
-  starting. With no normal source at all it is therefore always asked.
-- **Idle.** Without viewers, positions are polled only if history is on and `recordWhenIdle` is true.
+  starting. With no normal source at all it is therefore always asked. `standby` in the settings wins, then the
+  default of the plugin's own `standby` field: that is how adsb-lol is a standby without core knowing its id.
+- **Idle.** Without viewers, positions are polled only if history is on and `recordWhenIdle` is true. The server starts
+  idle, after one poll of each active source. While idle, the next attempt is at the later of the back-off and the idle
+  interval. A source without `idleIntervalMs` is not asked again until a viewer opens, after a failure either.
+- **Floods.** A stream that emits over 20 batches within one second, or a batch of over 20,000 rows, ends as
+  `bad-payload` and starts again after the usual wait.
 
 ### Stream and API
 
-- `seq` counts messages sent to everyone. A snapshot carries the current number without raising it.
+- `seq` counts messages sent to everyone. A snapshot carries the current number without raising it. The epoch is passed
+  in: `main.ts` makes a random one, tests use `e1`, `e2`.
+- A reply to `?simulation=` has `mode: 'simulated'` and that scenario's name, whatever the server's own mode. A range asked
+  for while history is off is 200 with empty lists and, where there is one, `enabled: false`.
+- A development POST needs an `Origin` equal to the page's own address. A missing one is refused like a foreign one.
+- `/dev/scenario` clears the merge, the engine, runways in use and tracks, takes a new epoch and sends every stream a
+  snapshot, all in one step. The scenario's clock goes on from the server's; recorded history stays.
+- `/dev/clock` exists when development mode is on **and** the server was given a clock that can be moved, whatever its
+  traffic. It answers after the time has passed and everything due has been sent, with the epoch and the last `seq`.
 - `api.ts` gets the address exactly as sent, so path tricks can be tested without a socket. `http.ts` adds only what needs
   one: header and body limits, compression, and ending slow clients.
 - Files: `/` is `index.html`; other pages and scripts come from `dist/`; `/cesium/*` from the Cesium package, kept a day;
-  `/visuals/<public|private>/<kind>/<id>/<file>` from an item's own folder. The real path is checked after links.
+  `/visuals/<public|private>/aircraft/<id>/<hash>/<file>` from an item's own folder, kept for ever, because the hash
+  changes with any file in it. The real path is checked after links.
 - In development mode every snapshot has `visualsVersion`, and the server looks at the visuals folders every second. A change
   gives a delta with the new one. In normal mode the field never appears: the page's test surface depends on that.
 - `pageHeaders` sends the page policy written in the viewer document, section 15, with the chosen map's tile hosts.
@@ -157,7 +176,18 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 
 One flat folder, `history.dir`: `traffic-YYYY-MM-DDTHH.ndjson.gz` for each UTC hour (first line: format version and pack
 id), `engine-state.json`, `request-counts.json`, and `.tmp` files while writing. A file for another pack or version is left
-alone and reported. With history off, only `request-counts.json` is written. With `--simulate`, nothing is.
+alone and reported. With history off, only `request-counts.json` is written. While any enabled positions source is
+simulated, by `--simulate` or by the settings, `createApp` does not touch `storage`: history is in memory, under the same
+24 hours and at most 40 MB compressed.
+
+Frames are never less than 4 s apart, and never more than one per 5 s passed plus one, as in the old `record()`.
+
+Two private files, both ignored by git:
+
+- `plugins/private-patterns.txt`: one regular expression a line, for PUB-1. Without it PUB-1 runs its built-in patterns and
+  says so. When a `plugins/` folder exists, a missing file is a failure.
+- `licences.json` beside any data, fixture or image that no pack or visual describes: `{ path, origin, licence, url? }[]`,
+  for PUB-2. This one is public and tracked, except inside `plugins/`.
 
 ## 3. The virtual clock
 
@@ -188,8 +218,12 @@ are already on their way. Therefore:
 - A test that uses a real socket awaits the reply before it advances again.
 
 `createSkippableClock(real)` follows the real clock and adds `advance`, with the same steps, and `hold`. A simulated run in
-development mode uses it, for `POST /dev/clock`. `{ advanceMs, hold }` first holds or releases, then advances, then answers.
-While held, server time moves only when the page asks. `startServer({ heldClock: true })` holds it before the first poll.
+development mode uses it, for `POST /dev/clock`. So does every server a test starts, with live-shaped traffic too.
+`{ advanceMs, hold }` first holds or releases, then advances, then answers. While held, server time moves only when the page
+asks. `startServer({ heldClock: true })` holds it before the first poll, and each snapshot then has `clockHeld`.
+
+`systemClock` sets a timer longer than 2^31 − 1 ms again in pieces: Node would otherwise fire it at once, and a Retry-After of
+a month would become a flood.
 
 ## 4. The simulator
 
@@ -210,24 +244,34 @@ While held, server time moves only when the page asks. `startServer({ heldClock:
 
 | Field | True value |
 | --- | --- |
-| Role | `vehicle` for category C1 and C2. `departing` from the first acceleration of a take-off roll to 45 nm. `ground` with wheels down otherwise. `arriving` for any flight that will land here, its go-around included, once within 45 nm. `passing` for everyone else in the air |
+| Role | `vehicle` for category C1 and C2. `departing` from the first acceleration of a take-off roll to 45 nm; when it is rejected, `ground` from the start of braking. `ground` with wheels down otherwise. `arriving` for any flight that will land here, its go-around included, once within 45 nm. `passing` for everyone else in the air |
 | Phase | `takeoff-roll` from the first acceleration until the wheels leave or braking starts. In the air by vertical rate, 300 fpm either way. `on-runway` when aligned within 25° on the pavement, line-up and rollout included. `taxiing` from 3 kt, else `stopped` |
 | Take-off | As the contract names them. `airborne` lasts to 6 nm. `rejected` lasts until below 30 kt |
 | Runway | The runway once lined up within 12 nm, on it, or landed on it, until the aircraft is gone. The runway of a roll until the wheels leave. `any` for vehicles, for arrivals not yet lined up and for departures in the air. `none` otherwise |
 | Go-around | From 800 ft above its lowest point on the approach until it lands |
 
+`also` lists other right answers for a moment when no rule could know better, and is absent at any other time:
+
+| Scenario | While | `also` |
+| --- | --- | --- |
+| `slow-flyer` | From wheels-up to 500 ft, under 70 kt | Role `ground`, `departing`; phase `uncertain` |
+| `late-ground-flag` | Wheels down and the reported flag still airborne, at most 15 s | Phase `climbing`, `descending`, `level` |
+
 ### Comparing with the truth
 
-`flightProblems(flight, truth)` in the harness is the only comparison. Tests do not write their own.
+`createTruthChecker(scenario).check(flight)` in the harness is the only comparison. Tests do not write their own. It keeps
+what the rules need from one report to the next, so one checker sees every flight of a run, in order.
 
 1. Nothing is judged in an aircraft's first 15 s of reports, or its first 15 s after a gap of over 20 s.
-2. A field is right when it equals `value`. For 15 s after `since`, `was` is right too; for phase, `uncertain` as well; for
-   runway, unknown as well.
+2. A field is right when it equals `value` or is in `also`. For 15 s after `since`, `was` is right too; for phase,
+   `uncertain` as well; for runway, unknown as well.
 3. Runway: `any` is not judged; `none` needs `unknown`; a name needs that name with any relation but `likely`.
-4. Take-off: an absent `takeoff` counts as `none`. `climb` is right for `airborne` when the roll was not reported.
+4. Take-off: an absent `takeoff` counts as `none`. `climb` is right for `airborne` when the roll was not reported, or was
+   followed by a gap of over 20 s.
 5. Role `airborne` accepts arriving, departing and passing.
 
-The time used is the report's true time, `scenario.trueTime(observedAt)`.
+The time used is `flight.position.observedAt` as it is: the server has already corrected the provider's clock. `trueTime`
+is only for times read straight from a batch. A test passes `checker.judged` to `check.sample()`.
 
 `movementProblems(found, expected)`: exactly one movement for each true one recorded as `movement`, same direction, runway
 and callsign, `t` from 0.5 s before to 15 s after `wheelsAt`, and `notBefore` before `t`; one with `partial: true` for each
@@ -254,10 +298,10 @@ and callsign, `t` from 0.5 s before to 15 s after `wheelsAt`, and `notBefore` be
 | `late-ground-flag` | An arrival whose flag stays airborne 8 s after touchdown | Landed at the wheels |
 | `callsign-change` | An arrival that sends no callsign, then one, then a correction | One aircraft, one landing, last callsign |
 | `round-trip` | Leaves, is out of range 150 min, returns with the same callsign | Two movements |
-| `slow-flyer` | A light aircraft takes off and climbs at 65 kt | Role `airborne` from 500 ft; one lift-off, which is `nothing`: under 70 kt no rule can confirm it |
+| `slow-flyer` | A light aircraft takes off and climbs at 65 kt | Role `airborne`, plain from 500 ft; one lift-off, which is `nothing`: under 70 kt no rule can confirm it |
 | `gap-arrival` | An arrival with no reports from 15 s before touchdown to 15 s after | Landed; a `partial` |
 | `gap-departure` | A departure with no reports from 10 s before lift-off to 20 s after | Lifted off; a `partial` |
-| `two-sources` | `arrival`, `departure` and 6 others. `air` hears only above 300 ft, is partial, and its clock is 4 s fast. `ground` hears all up to 1,500 ft, 2 s late, and leaves out the type in every third row | One aircraft each throughout |
+| `two-sources` | `arrival`, `departure` and 6 others. `air` hears only above 300 ft, is partial, and its clock is 4 s fast. `ground` hears all up to 1,500 ft and its clock is right, but its answer at time t holds the reports of t − 2 s; it leaves out the type in every third row | One aircraft each throughout |
 
 ## 5. The test harness
 
@@ -265,14 +309,18 @@ Acceptance tests import from `tests/harness/index.ts`, and browser tests also fr
 
 ### Registry
 
-- `tests/registry.ts` lists every test ID with its step, its command and whether it needs a browser.
-- Parity rows are read from the tables in `spec/PARITY.md`: ID, test, and **P**. A row falls due with its test, or at the
-  later step in `ROW_STEPS` when the row is something the page shows.
-- `verify` fails at once if the registry's IDs and the IDs in the spec's test tables differ.
+- `tests/registry.ts` lists every test ID with its step, its command and whether its main parts need a browser.
+- Parity rows are read from the tables in `spec/PARITY.md`: ID, test, and **P**. A row falls due with its test, with two
+  exceptions listed there. `PAGE_ROWS`: something the page shows, though the test is a server test. `LATE_ROWS`: a control
+  that is built after the rest of its browser test.
+- `verify` fails at once if the registry's IDs and the IDs in the spec's test tables differ, if a listed row does not
+  exist, or if a row is proved in a part without a browser although it is in `PAGE_ROWS`.
 
 ### Writing a test
 
-One file per ID: `tests/acceptance/<ID>.test.ts`. PAR-2P, which names private plugins, is in `plugins/tests/`.
+One file per ID: `tests/acceptance/<ID>.test.ts`, or `<ID>.browser.test.ts` when it needs Chromium. An ID can have both: ENG-2
+runs in Node, and its row about the badge in the browser. So no Node file ever needs Chromium. PAR-2P, which names private
+plugins, is in `plugins/tests/`.
 
 ```ts
 import assert from 'node:assert/strict'
@@ -285,7 +333,8 @@ acceptance('SRC-2', 'one upstream request however many tabs', { samples: 2 }, as
 })
 ```
 
-- An ID may have several parts. It passes when every part that is due passes. A part with a later `step` is "not due".
+- An ID may have several parts. It passes when every part that is due passes. A part with a later `step` is "not due". A
+  part in a browser file says `browser: true`.
 - A part fails when fewer than `samples` samples were counted, or `samples` is below 1.
 - A row counts as proven only by a passing `check.row` inside the test that PARITY.md names. A **P** row also needs one in
   PAR-2P.
@@ -299,8 +348,8 @@ acceptance('SRC-2', 'one upstream request however many tabs', { samples: 2 }, as
 scripts pass the command.
 
 1. Check the registry. Run `tsc`.
-2. For each due ID, run its file in its own process: `node --import tests/harness/no-network.ts --test <file>`. Browser
-   files run one per four processors, the others one per processor. A file is stopped after 10 minutes.
+2. For each due ID, run its file in its own process: `node --import tests/harness/no-network.ts --test <file>`. First the
+   Node files, one per processor; then the browser files, one per four processors. A file is stopped after 10 minutes.
 3. Each part appends a `PartResult` as one JSON line to the file named in `MSP_RESULTS`.
 4. Print one line per ID, then the parity rows that are due and not proven, then the totals. Write
    `test-results/<command>.json`.
@@ -310,7 +359,7 @@ scripts pass the command.
 | `PASS SRC-2  6 samples  1.4 s` | Every due part passed and the process ended well | yes |
 | `FAIL SRC-2  <first message>` | A part failed, the process crashed, was stopped, or ended without results | no |
 | `FAIL SRC-2  missing` | Due and there is no file, or no part for it | no |
-| `NOT RUN PERF-1  needs OLD_APP` | A precondition is missing: `OLD_APP`, Chromium, a visible window | no |
+| `NOT RUN PERF-1  needs OLD_APP` | A precondition is missing: `OLD_APP`, Chromium, a visible window. Without Chromium, an ID whose Node parts passed is still not run if it has browser parts due | no |
 | `not due VIEW-1  step 5` | Its step is after `--through` | yes |
 
 `--only` is for builders. It says so in the last line and never reports success for a step.
@@ -331,9 +380,9 @@ IDs that belong to another command are not listed, except that `verify` names th
 | --- | --- |
 | `createTestApp` | `createApp` with a virtual clock, fake fetch, memory storage and `testfield`. `get`, `post` and `viewer()` need no socket. `restart()` closes first; `crash()` does not |
 | `scenarioSource`, `controlledSource`, `pushedSource`, and one for each other kind | Sources without requests. `scenarioSource` is not marked simulated by default, so its traffic is recorded and resolved like real traffic |
-| `flightProblems`, `movementProblems` | Comparing with the truth |
+| `createTruthChecker`, `movementProblems` | Comparing with the truth |
 | `temporaryFolder` | A folder inside the repository, so that a copied plugin finds `@msp-live/source-kit` |
-| `startServer`, `openPage` | Browser tests: `start()` in the test process, port 0, a page with its errors and requests recorded. What the page lets a test see is `window.viewerTest`, in the viewer document |
+| `startServer`, `openPage` | Browser tests: `start()` in the test process, port 0, its own temporary project folder, with a simulated run or with `sources` of the test's own, from any start time and with any history; a page with its errors and requests recorded. What the page lets a test see is `window.viewerTest`, in the viewer document |
 | `startOldApp` | Private tests: a temporary copy, fake feed, own port, own history folder |
 
 To make a disk fail (HIS-3), wrap `createMemoryStorage()` and throw at the chosen operation, then `crash()` with the same
@@ -348,6 +397,23 @@ const tabs = Array.from({ length: 20 }, () => app.viewer())
 await app.advance(10 * 60_000)
 check.sample(app.web.requests().length)
 ```
+
+### What some tests must do
+
+Each line settles something the review found open. The author of the test follows it.
+
+| Test | Must |
+| --- | --- |
+| SRC-1 | Also run `checkSource` on plugins that are wrong on purpose: one drops good rows with the bad, one gives half of a paged reply, one ignores its signal, one shares state between two config objects. Each must be reported |
+| SRC-3 | Include a Retry-After of 30 days on `systemClock`: not fired after 50 real ms, and cancellable |
+| SRC-6 | In a simulated run: no lookup source, no request, and the selected aircraft still counts as wanted |
+| SRC-7 | Also run the two public plugins, adsb-fi and adsb-lol, with no settings at all, on invented replies |
+| HIS-2 | Compare with a run that never had the source, both without a standby source: a standby that starts and stops is itself a visible difference |
+| HIS-5 | Compare movement ids and the counts in each bucket before and after a restart from history alone |
+| API-4 | Serve a small `pagesDir` of its own, with a link that leads out of it |
+| API-5 | `storage.list()` is empty after a simulated run. `/dev/scenario` gives a new epoch and a snapshot, with nothing left of the old traffic |
+| API-6 | Run the long stream with `openStorage` in a temporary folder and a sink that keeps nothing, so that the test's own memory is not measured. The page sizes are a part of step 5, with `builtPages()` |
+| CAM-5, CAM-8 | Use `controlledSource` tracks for what no scenario has: a hold of over four minutes on the runway; a gap on base leg; a gap over 45 s on final; a return after 40 s |
 
 ### Mutants
 
@@ -372,7 +438,8 @@ test's author. A patch that no longer applies is `INVALID`, so a change to the c
 | `npm start -- --simulate rush [--seed 7]` | The same, serving only made-up traffic |
 | `npm run typecheck` | `tsc -p .` over everything, tests and tools included |
 | `npm run verify`, `:private`, `:perf`, `:install`, `:mutants` | Section 5 |
-| `npm run demo:flights`, `history:fill`, `model:add`, `model:check` | `tools/`; P-J04, P-J05, SPEC section 10 |
+| `npm run demo:flights`, `model:add`, `model:check` | `tools/`; P-J04, SPEC section 10. The model tools take `--root <folder>`, default this repository |
+| `npm run history:fill -- [--hours 4] [--dir <folder>] [--force]` | P-J05. Every frame is marked simulated: a quiet hour, then a rush, at least 2 hours, ending now. If one of the hours already has a file it changes nothing, names it and ends with 1, unless `--force`. The work is a function that takes a `Storage` and a `Clock` |
 
 Only `start` and `typecheck` are in `package.json` now. Each other script is added with the file it runs.
 
@@ -390,7 +457,8 @@ source stops the start (API-5). An unknown scenario prints the list.
 no build step and the rest of the server does not know the viewer. esbuild bundles all pages. Cesium is bundled from its
 own modules: measured at 1.0 to 1.25 MB compressed and 0.4 s to build, against 1.6 MB for its ready-made file. Its
 workers and pictures are served from the package under `/cesium/`, which is `CESIUM_BASE_URL`. Step 5 adds the line to
-`main.ts`; until then there are no pages. Node runs the server's TypeScript directly, so nothing else is built.
+`main.ts`; until then there are no pages. `buildViewer` is run by `start()` before it listens. Node runs the server's
+TypeScript directly, so nothing else is built.
 
 **Type checking.** One `tsconfig.json` covers the repository: strict, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`,
 `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit`. Browser and Node types are both visible everywhere; the package
@@ -398,14 +466,5 @@ rules in PUB-3, not the compiler, keep `model`, `engine` and `motion` free of bo
 
 ## 7. Dividing the work
 
-These can be built at the same time, since each depends on the others only through types that are fixed:
-
-| Step | Pieces |
-| --- | --- |
-| 0 | `model` geometry, altitude and validate; both packs with `loadPack`; `clock.ts`; harness with `verify.ts`; simulator (after geometry and packs) |
-| 1 | `scheduler.ts` with counts and `storage.ts`; `plugins.ts` with `config.ts`; public sources with `reading.ts`; `conformance.ts` |
-| 2 | `provider-clock.ts` with `merge.ts` |
-| 3 | `classify.ts`; `takeoff.ts` with `runways.ts`; `movements.ts` with `legs.ts`; `airlines.ts`, `schedule.ts` and `route.ts`; `resolve.ts` with `wording.ts`; `history.ts` with `saved-state.ts`; then `engine.ts`, `picture.ts`, `claims.ts` and `live.ts` |
-| 4 | `stream.ts` with `live-picture.ts`; `api.ts` with `http.ts`; `route-book.ts`; model `history.ts` with `simulated-history.ts`; `visuals.ts` with `glb.ts` |
-
-`app.ts` starts in step 1 with the scheduler alone and gains a part in each step. One builder owns it at a time.
+See [`TASKS.md`](TASKS.md). `app.ts` starts in step 1 with the scheduler alone and gains a part in each step; one builder owns
+it at a time.

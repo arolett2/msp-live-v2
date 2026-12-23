@@ -10,7 +10,7 @@ export const RATES = [1, 10, 30, 60] as const
 
 export interface OpenReplay {
   at?: Ms                              // default: startOf(index)
-  rate?: number                        // default 1
+  rate?: number                        // default 30, or 1 with `flight`
   playing?: boolean                    // default true
   simulation?: Simulation
   flight?: Movement                    // limits it to that flight's clip

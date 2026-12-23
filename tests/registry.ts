@@ -7,7 +7,7 @@ export interface TestEntry {
   id: string
   step: number
   command: Command
-  browser: boolean                     // needs Chromium
+  browser: boolean                     // its main parts need Chromium: <id>.browser.test.ts. Page rows can add that file to any test
 }
 
 const group = (step: number, command: Command, browser: boolean, ...ids: string[]): TestEntry[] =>
@@ -33,11 +33,18 @@ export const TESTS: TestEntry[] = [
   ...group(9, 'verify:install', true, 'PUB-4'),
 ]
 
-// A parity row falls due with its test. These come later, because the test is a server test and the row is something
-// the page shows.
-export const ROW_STEPS: Record<string, number> = {
-  'P-A07': 5, 'P-A08': 5, 'P-E18': 5, 'P-B19': 7,
-  'P-I07': 6, 'P-G08': 6, 'P-G12': 6, 'P-G13': 6,
+// A parity row falls due with its test, and is proved in its test's main file. The exceptions are these two lists.
+
+// What the page shows, though the test is a server test. Proved in <test>.browser.test.ts, at this step.
+export const PAGE_ROWS: Record<string, number> = {
+  'P-A07': 5, 'P-A08': 5, 'P-B03': 5, 'P-B06': 5, 'P-B07': 5, 'P-B09': 5, 'P-B12': 5, 'P-B13': 5, 'P-B14': 5, 'P-B15': 5,
+  'P-B16': 5, 'P-B17': 5, 'P-B18': 5, 'P-C06': 5, 'P-C09': 5, 'P-C11': 5, 'P-C12': 5, 'P-C13': 5, 'P-E18': 5,
+  'P-G08': 6, 'P-G09': 6, 'P-G12': 6, 'P-G13': 6, 'P-G18': 6, 'P-I07': 6,
+}
+
+// Rows of a browser test whose control is built in a later step than the test.
+export const LATE_ROWS: Record<string, number> = {
+  'P-E13': 6, 'P-F05': 6, 'P-F09': 6, 'P-F15': 6, 'P-F16': 6, 'P-F06': 7,
 }
 
 // Tests with no deliberate fault in tests/mutants/: private ones, and these.

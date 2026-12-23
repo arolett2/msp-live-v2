@@ -18,6 +18,9 @@ export type ArrivalStep = { do: 'stay' } | { do: 'cut'; to: ArrivalShot } | { do
 export function firstArrivalShot(distanceM: number, onSurface: boolean): ArrivalShot { return notBuilt('firstArrivalShot') }
 export function nextArrivalStep(progress: ArrivalProgress): ArrivalStep { return notBuilt('nextArrivalStep') }
 
+/** Where the replay of a recorded landing opens: 300 s before it, not before `since` + 5 s. Always at 1x. */
+export function arrivalReplayStart(last: Movement): Ms { return notBuilt('arrivalReplayStart') }
+
 export interface Offer { id: OfferId; label: string; note: string }
 export type OfferId = 'last-recorded' | 'simulated' | 'watch' | 'simulated-rush'
 /** No arrival to film: the last one (under 3 h old), a simulated one, or wait. */

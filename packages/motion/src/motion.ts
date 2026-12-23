@@ -33,7 +33,7 @@ export interface DrawnPose {
 export interface MotionFrame {
   now: Ms                              // the shown clock: live time, or the replay's
   jump: boolean                        // after a long hidden tab, a seek, or a switch between live and replay: no gliding
-  easeFast: boolean                    // the first data after an outage: ease in about 1 s, not over the 2 s fade
+  easeFast: boolean                    // the first data after an outage, found by the viewer's recovery watch: ease in about 1 s, not over the 2 s fade
   feedFailing: boolean
   filmed?: { aircraftId: AircraftId; mayCoast: boolean; runway?: string } // mayCoast is false for a departure
 }

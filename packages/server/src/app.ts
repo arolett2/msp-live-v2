@@ -15,13 +15,14 @@ import type { VisualsDir } from './visuals.ts'
 export interface AppOptions {
   config: Config
   devMode: boolean
+  epoch: string                        // new for each start; main.ts passes a random one, tests 'e1', 'e2'
   pack: AirportPack
   sources: ConfiguredSource[]          // from configureSources
   createScenario?: CreateScenario      // for ?simulation=
   clock: Clock
-  devClock?: SkippableClock            // the same clock, when POST /dev/clock may move it
+  devClock?: SkippableClock            // the same clock, when POST /dev/clock may move it; used in development mode only
   fetch: Fetch
-  storage?: Storage                    // absent: nothing is read or written
+  storage?: Storage                    // absent: nothing is read or written. Never used while made-up positions are on
   visuals: VisualsDir[]
   pagesDir?: string
   cesiumDir?: string

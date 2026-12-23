@@ -35,13 +35,16 @@ export interface Scenario {
   truths(t: Ms): Truth[]               // every aircraft in the world at t, reported or not; t may go back 120 s
   truthFor(aircraftId: AircraftId, t: Ms): Truth | undefined
   movements(t: Ms): TrueMovement[]     // every landing and lift-off up to t, oldest first
-  trueTime(providerTime: Ms, receiver?: string): Ms // undoes that receiver's clock fault
+  trueTime(providerTime: Ms, receiver?: string): Ms // undoes that receiver's clock fault, for a time taken from a batch
 }
 
 // A value, since when it has been true, and what was true before. An engine needs a few reports to see a change, so a
 // test accepts `was` for the first 15 s after `since`, and nothing else. See "Comparing with the truth" in
 // docs/ARCHITECTURE.md.
-export interface TruthFact<T> { value: T; since: Ms; was?: T }
+export interface TruthFact<T> {
+  value: T; since: Ms; was?: T
+  also?: T[]                           // right too at this moment, because no rule could know better; see "What the truth means"
+}
 
 export interface Truth {
   t: Ms
@@ -56,7 +59,7 @@ export interface Truth {
   groundSpeedKt: number
   verticalRateFpm: number
   role: TruthFact<Role | 'airborne'>   // 'airborne': any role except ground and vehicle is right
-  phase: TruthFact<Phase>              // never 'uncertain'
+  phase: TruthFact<Phase>              // the value is never 'uncertain'; `also` can be
   takeoff: TruthFact<TakeoffState['phase']>
   runway: TruthFact<string | 'none' | 'any'> // 'none': naming one is wrong; 'any': not judged
   goAround: TruthFact<boolean>

@@ -15,7 +15,7 @@ export interface RouteBook {
 // onAnswer runs once for each new answer, so the flight can be resolved again. Sources are asked in priority order; the
 // next is asked when one says unknown. Nothing is asked for a callsign isLookupCallsign refuses.
 export const createRouteBook = (options: {
-  sources: ConfiguredSource[]          // lookup sources only
+  sources: ConfiguredSource[]          // lookup sources only; none in a simulated run. want() and isWanted() work without any
   priority: string[]
   clock: Clock
   standings(): SourceStanding[]

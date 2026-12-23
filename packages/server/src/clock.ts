@@ -2,6 +2,7 @@
 import { notBuilt } from '@msp-live/model'
 import type { Clock, Ms } from '@msp-live/model'
 
+// Node fires a timer of more than 2^31 - 1 ms (24.8 days) at once, so a longer one is set again in pieces.
 export const systemClock = (): Clock => notBuilt('systemClock')
 
 // Moves only when told to. The exact order of events is in docs/ARCHITECTURE.md, "The virtual clock".

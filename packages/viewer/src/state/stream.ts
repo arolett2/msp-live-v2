@@ -16,5 +16,5 @@ export interface StreamClient {
   takeJump(): boolean
 }
 export function createStreamClient(options: {
-  store: Store; clock: Clock; page: Page; open: OpenStream; observe(serverNow: Ms): void
+  store: Store; clock: Clock; page: Page; open: OpenStream; observe(serverNow: Ms, held: boolean): void // held: a snapshot with `clockHeld`
 }): StreamClient { return notBuilt('createStreamClient') }

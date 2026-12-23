@@ -350,7 +350,7 @@ All types are in `contracts.ts`. Times are epoch milliseconds. Every reply carri
 | `GET /api/v1/history/flights` | `HistoryFlights` | Newest first |
 | `GET /api/v1/visuals` | `VisualsReply` | Every usable aircraft model and map, and any problems found |
 | `GET /api/v1/sources` | `SourcesReply` | Health, limits, credits |
-| `POST /api/v1/dev/scenario`, `/dev/outage`, `/dev/clock` | `Envelope` | Bodies are `DevScenarioRequest`, `DevOutageRequest` and `DevClockRequest`. Development mode only; otherwise 404 |
+| `POST /api/v1/dev/scenario`, `/dev/outage`, `/dev/clock` | `Envelope`; `/dev/clock`: `DevClockReply` | Bodies are `DevScenarioRequest`, `DevOutageRequest` and `DevClockRequest`. Development mode only; otherwise 404 |
 
 The three history endpoints accept `simulation=rush|arrival|departure`. The server then makes that history in memory,
 keeps it 30 minutes, and never writes it to disk or touches live traffic.
@@ -384,7 +384,7 @@ Within v1, fields may be added but not changed or removed.
 
 ## 9. History
 
-- At most one frame every 5 s, taken from successful updates. It never causes an extra request.
+- One frame every 5 s on average and never two within 4 s, as in the old app, taken from successful updates. It never causes an extra request.
 - Kept: aircraft within `historyNm` (40), at or below `historyMaxAltFt` (18,000) or on the ground, whose report is
   under 30 s old.
 - Each frame holds position, height, heading, how it was received, identity **as of that moment** and the status the

@@ -26,4 +26,5 @@ export const createLive = (options: {
   routes: RouteBook
   health(): SourceHealth[]
   visualsVersion?(): string            // given in development mode
+  clockHeld?(): boolean                // the same; only snapshots carry it, so diffLive ignores it
 }): Live => notBuilt('createLive')

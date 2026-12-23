@@ -8,12 +8,14 @@ export interface BrowserTime {
   setTimer(fn: () => void, delayMs: number): () => void
 }
 
-/** The server's time, kept between messages. `now()` never runs backwards. */
+/** The server's time, kept between messages. `now()` never runs backwards, except when hold(at) sets it. */
 export interface ServerClock extends Clock {
   /** Call with each reply's `serverNow` as it arrives. */
   observe(serverNow: Ms): void
   readonly held: boolean
-  hold(): void                         // tests only: time stands still
+  /** Tests only: time stands still, at `at` when given: the `serverNow` of the message or reply that said the server's
+   * clock is held. The page may have run a little ahead of it. */
+  hold(at?: Ms): void
   release(): void
   /** While held: move time on and run the timers that fall due, in order. */
   advance(ms: number): void

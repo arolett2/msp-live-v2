@@ -8,7 +8,7 @@ import type { CameraPose, EndReason } from './pose.ts'
 /** Everything a camera may disturb. Two of these are compared field by field in CAM-7. */
 export interface ViewerSnapshot {
   camera: CameraPose
-  ui: UiState                          // selection, Follow, filters, layers, lighting, search, sort, panel, pop-up, view
+  ui: Omit<UiState, 'hovered'>         // selection, Follow, filters, layers, lighting, search, sort, panel, pop-up, view
   replay?: ReplayPlace                 // absent: live
   address: string                      // the '#...' part
   focus?: string                       // id of the focused control
@@ -16,7 +16,8 @@ export interface ViewerSnapshot {
 
 export interface SessionParts {
   capture(): ViewerSnapshot
-  /** Replay first, then selection and Follow once the aircraft are back, then the camera. */
+  /** Replay first, then selection and Follow once the aircraft are back, then the camera. The pop-up opens again,
+   * except 'offer'. */
   restore(snapshot: ViewerSnapshot, options: { toFirstView: boolean; durationMs: number }): Promise<void>
   /** Controls away, letterbox, exit hint. */
   setFilm(film: FilmState | undefined, look?: { letterbox: boolean }): void
@@ -32,7 +33,8 @@ export interface SessionHandle {
 export interface CameraSession {
   readonly active: FilmState | undefined
   /** Ends a running camera first ('replaced'), keeping that camera's snapshot: the viewer gets back what they had
-   * before the first of them. */
+   * before the first of them. Call it before opening a replay for the camera: the snapshot must hold what was there
+   * before, and the session closes that replay. */
   begin(film: FilmState, options: { letterbox: boolean }): Promise<SessionHandle>
   /** Asked by the key, click and wheel handlers. True: it ended a camera, and the event must do nothing else. */
   handleInput(input: SessionInput): boolean

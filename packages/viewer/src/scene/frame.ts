@@ -10,7 +10,7 @@ export interface FrameInfo {
   now: Ms                              // the shown clock
   serverNow: Ms                        // the live clock, also during a replay
   elapsedMs: number                    // since the last frame on the shown clock, 0 to 2,000
-  realElapsedMs: number                // the same on the live clock: for cameras, fades and shots
+  realElapsedMs: number                // the same on the live clock: for cameras, shots, fades, blinking and turning parts
 }
 export type FrameSteps = Record<Exclude<FrameStep, 'clock'>, (frame: FrameInfo) => void>
 

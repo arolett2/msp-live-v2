@@ -4,13 +4,14 @@ import type { AircraftModel, MapSetup, VisualsReply } from '@msp-live/model'
 
 export interface VisualsDir { dir: string; origin: 'public' | 'private' } // holds <kind>/<id>/ folders
 
+// baseUrl: '/visuals/<public|private>/aircraft/<id>/<hash>/', with a hash of the names, sizes and contents in the folder.
 export type FoundModel = AircraftModel & { baseUrl: string; origin: 'public' | 'private'; triangles: number }
 export type FoundMap = MapSetup & { origin: 'public' | 'private' }
 export interface Visuals {
   models: FoundModel[]                 // best match first: private, then priority, then folder name
   maps: FoundMap[]
   problems: VisualsReply['problems']
-  file(path: string): string | undefined // '/visuals/public/aircraft/a321/model.glb' to a real file inside that item's folder
+  file(path: string): string | undefined // '<baseUrl>model.glb' to a real file inside that item's folder; another hash is not found
   version: string                      // changes when any file's size or time does
 }
 // Reads the disk now; missing directories are empty. Never throws for a bad item.

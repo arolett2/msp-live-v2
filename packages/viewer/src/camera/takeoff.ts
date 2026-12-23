@@ -23,4 +23,6 @@ export type TakeoffStep =
   | { do: 'end'; reason: 'lost' | 'rejected' | 'abandoned' | 'holding' }
 export function firstTakeoffShot(flight: Flight): TakeoffShot | undefined { return notBuilt('firstTakeoffShot') }
 export function nextTakeoffStep(progress: TakeoffProgress): TakeoffStep { return notBuilt('nextTakeoffStep') }
+/** Where the replay of a recorded take-off opens: 70 s before it, not before `since` + 5 s. Always at 1x. */
+export function takeoffReplayStart(last: Movement): Ms { return notBuilt('takeoffReplayStart') }
 export function takeoffOffers(last: Movement | undefined, now: Ms, pack: AirportPack): Offer[] { return notBuilt('takeoffOffers') }
