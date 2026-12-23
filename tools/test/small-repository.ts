@@ -25,6 +25,7 @@ export function smallRepository(
   write('SPEC.md', `## 12. Acceptance tests\n${all.map(({ id }) => `| ${id} | what | when |\n`).join('')}\n## 13. More\n| OLD-1 | not a test |\n`)
   write('spec/PARITY.md', rows || '| P-A01 | what | where | AAA-1 | |\n')
   write('tests/registry.ts', `export type Command = 'verify' | 'verify:private' | 'verify:perf' | 'verify:install'
+export const LAST_STEP = 9
 export interface TestEntry { id: string; step: number; command: Command; browser: boolean }
 export const TESTS: TestEntry[] = ${JSON.stringify(all)}
 export const PAGE_ROWS: Record<string, number> = ${JSON.stringify(pageRows)}

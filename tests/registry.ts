@@ -3,6 +3,7 @@
 // spec/PARITY.md, which is already a table.
 
 export type Command = 'verify' | 'verify:private' | 'verify:perf' | 'verify:install'
+export const LAST_STEP = 9
 export interface TestEntry {
   id: string
   step: number

@@ -2,7 +2,7 @@ import { AssertionError } from 'node:assert'
 import { appendFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { after, test } from 'node:test'
-import { TESTS } from '../registry.ts'
+import { LAST_STEP, TESTS } from '../registry.ts'
 
 export interface AcceptanceOptions {
   samples: number                      // the least number of things that must have been checked; at least 1
@@ -33,7 +33,6 @@ export interface PlannedPart { planned: string; browser: boolean; due: boolean }
 // no-network.ts adds the third kind.
 export type ResultLine = PartResult | PlannedPart | { blocked: string }
 
-export const LAST_STEP = 9
 const CLEANUP_MS = 10_000
 const write = (line: ResultLine): void => {
   const { MSP_RESULTS } = process.env

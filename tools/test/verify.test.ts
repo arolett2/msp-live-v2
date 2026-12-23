@@ -46,6 +46,7 @@ test('verify gives each ID its line and fails for everything that is not a pass'
   assert.doesNotMatch(output, /^\S+( \S+)? CCC-1/m, 'it belongs to another command')
   assert.match(output, /verify:perf \(CCC-1\)/)
   assert.match(output, /4 passed, 7 failed, 0 not run, 1 not due/)
+  assert.match(output.trimEnd(), /verify --through 0: FAILED$/, 'the verdict is the last line')
   assert.equal(JSON.parse(readFileSync(join(root, 'test-results/verify.json'), 'utf8')).passed, false)
 
   const one = await runTool(root, 'tools/verify.ts', '--only', 'AAA-1', '--through', '0')
