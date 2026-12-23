@@ -16,12 +16,12 @@ export interface PanelParts {
   shown: { now(): Ms }                 // the shown clock, for ages
   estimate(id: AircraftId): DrawnPose['estimate']
   follow(on: boolean): void
-  flyTo(id: AircraftId): void
+  goTo(id: AircraftId): void           // "Fly to": also ends Follow
 }
 
 const REFRESH_MS = 250
 
-export function startPanel({ store, clock, shown, estimate, follow, flyTo }: PanelParts): void {
+export function startPanel({ store, clock, shown, estimate, follow, goTo }: PanelParts): void {
   const panel = byId('panel'), name = byId('pCallsign'), badge = byId('pBadge'), about = byId('pSub'), route = byId('pRoute'), list = byId('pFields')
   const followButton = byId<HTMLButtonElement>('btnFollow'), flyButton = byId<HTMLButtonElement>('btnFly'), expandButton = byId<HTMLButtonElement>('btnExpand')
   const announce = byId('announce')
@@ -29,7 +29,7 @@ export function startPanel({ store, clock, shown, estimate, follow, flyTo }: Pan
   route.replaceChildren(routeText, routeDetail)
 
   followButton.onclick = () => follow(!store.state.ui.following)
-  flyButton.onclick = () => { if (store.state.ui.selected) flyTo(store.state.ui.selected) }
+  flyButton.onclick = () => { if (store.state.ui.selected) goTo(store.state.ui.selected) }
   expandButton.onclick = () => store.setUi({ panelSmall: false })
   byId('panelClose').onclick = () => selectAircraft(store, undefined)
 

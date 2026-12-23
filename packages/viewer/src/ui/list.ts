@@ -14,7 +14,7 @@ export interface ListParts {
   store: Store
   clock: Clock                         // for the timer: it goes on in a paused replay
   shown: { now(): Ms }                 // the shown clock, for ages
-  flyTo(id: AircraftId): void
+  goTo(id: AircraftId): void           // "Fly to": also ends Follow
   /** What the quiet chip offers. The list offers the same when nothing is in range. */
   quietOffer?(): { label: string; run(): void } | undefined
 }
@@ -24,7 +24,7 @@ const PAGE = 8                         // rows that Page Up and Page Down move b
 
 interface DrawnRow { button: HTMLButtonElement; name: HTMLElement; mark: HTMLElement; type: HTMLElement; height: HTMLElement }
 
-export function startList({ store, clock, shown, flyTo, quietOffer }: ListParts): void {
+export function startList({ store, clock, shown, goTo, quietOffer }: ListParts): void {
   const box = byId('acList'), search = byId<HTMLInputElement>('search'), message = byId('listMsg'), sizeOptions = byId('sizeOptions'), groundOnly = byId<HTMLInputElement>('groundOnly')
   const sortButtons = [...document.querySelectorAll<HTMLButtonElement>('.list-sort button[data-sort]')]
   const rows = new Map<AircraftId, DrawnRow>()
@@ -159,7 +159,7 @@ export function startList({ store, clock, shown, flyTo, quietOffer }: ListParts)
     const id = (event.target as Element).closest<HTMLElement>('.row')?.dataset['id'] as AircraftId | undefined
     if (!id) return
     selectAircraft(store, id)
-    flyTo(id)
+    goTo(id)
   })
   search.addEventListener('input', () => store.setUi({ search: search.value }))
   search.addEventListener('keydown', (event) => {
