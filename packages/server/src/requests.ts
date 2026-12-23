@@ -30,12 +30,13 @@ export interface Asker {
 }
 
 export interface Requests {
+  // Only for a run that is not over. It does not settle when the run was ended by it, or while it waited.
   send(asker: Asker, url: string, headers: Record<string, string> | undefined): Promise<Response>
   refuseQueued(failure: RequestFailed): void
   stop(): void
 }
 
-// Retry-After as seconds or a date, in ms from `now`. Undefined when it cannot be read.
+// Retry-After as seconds or a date, in ms from `now`, on the clock that wrote the date. Undefined when it cannot be read.
 export function retryAfterMs(header: string | null, now: Ms): number | undefined {
   const text = header?.trim() ?? '', LAST_DATE = 8.64e15
   if (/^\d+(\.\d+)?$/.test(text)) return Math.min(Math.ceil(Number(text) * 1000), LAST_DATE - now)
@@ -55,6 +56,7 @@ export function createRequests(options: {
   clock: Clock
   fetch: Fetch
   counts: RequestCounts
+  mustWait(): RequestFailed | undefined // why nothing may be asked now. Looked at just before each request goes out
 }): Requests {
   const { sourceId, limits, maxReplyBytes, clock, counts } = options
   let queue: Entry[] = [], open = 0, lastAt: Ms | undefined
@@ -135,31 +137,36 @@ export function createRequests(options: {
   }
 
   function refusal(reply: Response): RequestFailed {
+    const header = reply.headers.get('retry-after'), now = clock.now(), sentAt = Date.parse(reply.headers.get('date') ?? '')
+    // A provider whose clock is slow names a date that looks nearer to us than it means. Its own Date tells.
+    const wait = Math.max(retryAfterMs(header, now) ?? 0, Number.isNaN(sentAt) ? 0 : retryAfterMs(header, sentAt) ?? 0)
     // 0, or a date that has passed, names no time to wait.
-    const wait = retryAfterMs(reply.headers.get('retry-after'), clock.now()) || undefined
-    return new RequestFailed(reply.status === 429 ? 'rate-limited' : 'http-error', `answered ${reply.status}`, wait)
+    return new RequestFailed(reply.status === 429 ? 'rate-limited' : 'http-error', `answered ${reply.status}`, wait || undefined)
   }
 
   return {
     send: (asker, url, given = {}) => new Promise((resolve, reject) => {
-      asker.signal.throwIfAborted()
-      new URL(url)                     // throws for what is no address, before it is counted
       const headers = new Headers({ 'user-agent': USER_AGENT })
-      for (const [name, value] of Object.entries(given)) headers.set(name, value)
-
-      const leave = (): void => { queue = queue.filter((other) => other !== entry); reject(asker.signal.reason) }
+      try {
+        new URL(url)                   // throws for what is no address, before it is counted
+        for (const [name, value] of Object.entries(given)) headers.set(name, value)
+      } catch (error) {
+        // Not a plain rejection: a plugin that just tries again would get the next one at once, for ever, and nothing
+        // else in the process would have a turn.
+        asker.refused(new RequestFailed('plugin-error', `a request that cannot be made (${(error as Error).message})`))
+        return
+      }
+      const leave = (): void => { queue = queue.filter((other) => other !== entry) }
       const entry: Entry = {
         start() {
+          const failure = options.mustWait() ?? claim()
+          if (failure) { entry.refuse(failure); return }
           asker.signal.removeEventListener('abort', leave)
-          const failure = claim()
-          if (!failure) { ask(asker, url, Object.fromEntries(headers)).then(resolve, reject); return }
-          reject(failure)
-          asker.refused(failure)
+          ask(asker, url, Object.fromEntries(headers)).then(resolve, reject)
         },
         refuse(failure) {
           asker.signal.removeEventListener('abort', leave)
-          asker.failure = failure
-          reject(failure)
+          asker.refused(failure)
         },
       }
       asker.signal.addEventListener('abort', leave)

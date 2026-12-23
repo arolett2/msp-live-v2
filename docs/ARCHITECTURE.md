@@ -62,7 +62,8 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 | `config.ts` | Settings from file and environment | server.mjs:13-41 |
 | `plugins.ts` | Finds sources and packs; joins a source with its settings | new |
 | `storage.ts` | The one folder written to; daily request counts | server/history.mjs:285-292 |
-| `scheduler.ts` | Polling, limits, time-outs, back-off, standby, containment | server/feeds.mjs:24-116; server/board.mjs:80-104 |
+| `scheduler.ts` | Polling, back-off, standby, containment | server/feeds.mjs:24-116; server/board.mjs:80-104 |
+| `requests.ts` | Every HTTP request of one source: slots, gap, daily limit, time-out, size, Retry-After. Used by `scheduler.ts` only | server/feeds.mjs:24-60 |
 | `provider-clock.ts` | Age of a report when the provider's clock is wrong | js/traffic.js:117-146, new rules |
 | `merge.ts` | One track per aircraft; holding and removal | js/traffic.js:117-235, new rules |
 | `picture.ts` | One merge with one engine | new |
@@ -121,7 +122,7 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 | `status().role` | What the classifier and track say. The resolver alone lets a schedule row change it |
 | Ground `'unknown'` | Keeps the last known side; with none, the rules read it as in the air. It never confirms a landing or lift-off, and it breaks no run of reports |
 | Identity to the engine | `EngineInput.identity` holds the merged identity, so a row without a category cannot turn a vehicle into a jet |
-| Same report | Same source and same report time on the provider's clock: ignored, though the reply came later |
+| Same report | Same source, same place and report times less than 500 ms apart on the provider's clock: ignored, though the reply came later (decision 60) |
 | Pressure | The engine never sees corrected altitude. `resolveFlight` fills `altCorrectedFt` |
 | Heights in rules | Above the field. Old constants above sea level were turned into heights that are the same at MSP |
 | Shared callsign | Two current aircraft with one callsign: neither is matched, reason `ambiguous` |
@@ -139,7 +140,11 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 - **A plugin that hangs** without a request running or queued is ended after `timeoutMs` as `timeout`. Its signal aborts.
 - **Requests.** `ctx.fetch` waits for a free slot and the gap, counts the request, then starts it. For poll and lookup
   the time-out covers the whole reply, which the core reads before handing it over. For a stream it covers the headers,
-  and the size limit applies to each emitted batch instead.
+  and the size limit applies to each emitted batch instead. Just before it goes out the core looks again whether the source
+  has to wait: if so, the attempt ends without it.
+- **After its end** an attempt's requests never settle, whether they were running, queued or are made later. So nothing
+  rejects behind a plugin's back, and a loop that tries again on every error stands still. A plugin cleans up on its
+  `signal`. For the promises it leaves behind all the same, `main.ts` logs and goes on.
 - **Polls** start `intervalMs` after the last one started, never before it ended.
 - **Streams** run whatever the number of viewers. When the promise ends, for any reason, that is a failure and it starts
   again after the usual wait. The first good batch resets the wait.
@@ -423,7 +428,7 @@ Each line settles something the review found open. The author of the test follow
 ### Mutants
 
 `tests/mutants/<ID>.patch` is a `git diff` of one small fault in the code. Every public ID has one but `NO_MUTANT`.
-`node tools/mutants.ts [--only ID]`, for each ID:
+`node tools/mutants.ts [--only ID] [--through N]`, for each ID due by step N, with the parts due by then:
 
 1. Make a worktree of the current commit in `.work/mutant-<ID>` with `tools/dev/worktree.sh`.
 2. Run the ID's file there. It must pass.

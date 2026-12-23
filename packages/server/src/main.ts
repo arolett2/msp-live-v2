@@ -6,6 +6,13 @@ import { StartupError } from './config.ts'
 import { systemClock } from './clock.ts'
 import { start } from './start.ts'
 
+// A promise that a plugin made and no longer waits for fails that plugin at most (SPEC section 6, Containment); Node would
+// end the process. Only here, so that a test still sees a fault of ours. The message is left out: it can hold a secret.
+process.on('unhandledRejection', (reason) => {
+  const [name, stack = ''] = reason instanceof Error ? [reason.name, reason.stack] : [typeof reason]
+  console.log(`A failure that nobody waited for: ${name} ${/^ {4}(at .*)$/m.exec(stack)?.[1] ?? ''}`)
+})
+
 try {
   const { close } = await start({
     root: fileURLToPath(new URL('../../../', import.meta.url)),
