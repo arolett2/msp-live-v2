@@ -50,9 +50,9 @@ const CLOCK_FILES = ['packages/server/src/clock.ts', 'packages/server/src/http.t
 
 // From the old app's js/config.js and js/classify.js:38-46, and Appendix values in SPEC.md section 11. A runway name of
 // any airport is refused, not only MSP's.
-const AIRPORT_WORDS = /\bK?MSP\b(?!_)|\bkmsp\b|Minneapolis|St\.? Paul|Twin Cities|America\/Chicago|\b\d{2}[LRC]\/\d{2}[LRC]\b/
-const AIRPORT_WHOLE = /^(K?(STP|FCM|ANE|MIC|LVN|SGS)|K?21D|\d{2}[LRC]|\d{2}\/\d{2}|Terminal [12])$/
-const AIRPORT_NUMBERS = new Set([841, 229])
+const AIRPORT_WORDS = /\bK?MSP\b(?!_)|\bkmsp\b|Minneapolis|St\.? Paul|Twin Cities|America\/Chicago|\b\d{2}[LRC]\b|\bTerminal [12]\b|\b44\.\d+\s*,\s*-?93\.\d+/
+const AIRPORT_WHOLE = /^(K?(STP|FCM|ANE|MIC|LVN|SGS)|K?21D|\d{2}\/\d{2})$/
+const AIRPORT_NUMBERS = new Set([841, 229, 256.3, 256.34]) // the field's height in feet, above the ellipsoid, and in metres
 const nearAirport = (n: number, text: string): boolean => /\.\d{2,}$/.test(text) && ((n > 44 && n < 46) || (n > 92 && n < 95))
 
 // Ids named in SPEC.md; the folders that exist are added. Three of them are ordinary words too, and count only as a
@@ -110,31 +110,48 @@ function checkCode(program: ts.Program, files: string[]): Finding[] {
         }
         return // its names are not uses
       }
-      if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) checkImport(node.argument.literal.text, node, [])
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         const what = node.arguments[0]
         if (what && ts.isStringLiteralLike(what)) checkImport(what.text, node, [])
         // Only the server loads modules whose names it finds out.
         else if (area !== 'packages/server') add('imports', node)
       }
-      // Members of the module objects: fs.promises, fs.writeFileSync, zlib.gzip.
-      if (ts.isPropertyAccessExpression(node) && area === 'packages/server') {
-        const from = moduleOf(node.expression)
-        if (from) checkMember(from, node.name.text, node)
+      for (const [object, name] of membersRead(node)) {
+        // Members of the module objects: fs.promises, fs.writeFileSync, zlib.gzip.
+        const from = area === 'packages/server' ? moduleOf(object) : undefined
+        if (from) checkMember(from, name, node)
+        if (!CLOCK_FILES.includes(file) && !viewer) {
+          if (name === 'now' && isGlobal(object, 'Date')) add('real clock', node)
+          if (/^(hrtime|uptime)$/.test(name) && isGlobal(object, 'process')) add('real clock', node)
+        }
+        if (pure && name === 'random' && isGlobal(object, 'Math')) add('randomness', node)
+        if (viewer && name === 'sendBeacon') add('network', node)
       }
       if (viewer && (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && FLIGHTS.has(node.text)) add('no Cesium flights', node)
 
-      if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) { checkText(node); return } // types are gone when it runs
+      if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) { visitType(node); return } // types are gone when it runs, but may not name what the area may not know
       if (ts.isIdentifier(node)) checkGlobal(node)
       if (ts.isPropertyAccessExpression(node) && node.expression.getText(source) === 'AbortSignal' && node.name.text === 'timeout' && !CLOCK_FILES.includes(file) && !viewer) add('real clock', node)
       if (!CLOCK_FILES.includes(file) && !viewer) {
-        if (ts.isPropertyAccessExpression(node) && node.name.text === 'now' && isGlobal(node.expression, 'Date')) add('real clock', node)
         if (ts.isNewExpression(node) && isGlobal(node.expression, 'Date') && !node.arguments?.length) add('real clock', node)
         if (ts.isCallExpression(node) && isGlobal(node.expression, 'Date')) add('real clock', node)
       }
-      if (ts.isPropertyAccessExpression(node) && node.name.text === 'random' && isGlobal(node.expression, 'Math') && pure) add('randomness', node)
       checkText(node)
       ts.forEachChild(node, visit)
+    }
+
+    const visitType = (node: ts.Node): void => {
+      if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) checkImport(node.argument.literal.text, node, [])
+      checkText(node)
+      ts.forEachChild(node, visitType)
+    }
+    // a.b, a['b'] and const { b } = a, as [a, 'b'].
+    const membersRead = (node: ts.Node): [object: ts.Node, name: string][] => {
+      if (ts.isPropertyAccessExpression(node)) return [[node.expression, node.name.text]]
+      if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return [[node.expression, node.argumentExpression.text]]
+      if (!ts.isVariableDeclaration(node) || !node.initializer || !ts.isObjectBindingPattern(node.name)) return []
+      const from = node.initializer
+      return node.name.elements.map((e) => [from, (e.propertyName ?? e.name).getText(source)])
     }
 
     const moduleOf = (node: ts.Node): string | undefined => {
@@ -156,7 +173,7 @@ function checkCode(program: ts.Program, files: string[]): Finding[] {
       return (symbol?.declarations ?? []).map((d) => d.getSourceFile().fileName)
     }
     const isGlobal = (node: ts.Node, name: string): boolean =>
-      (ts.isIdentifier(node) && node.text === name && declaredIn(node).some((f) => /\/typescript\/lib\/lib\./.test(f)))
+      (ts.isIdentifier(node) && node.text === name && declaredIn(node).some((f) => /\/typescript\/lib\/lib\.|\/@types\/node\//.test(f)))
       || (ts.isPropertyAccessExpression(node) && node.name.text === name && /^(globalThis|window|self|global)$/.test(node.expression.getText(source)))
 
     const checkGlobal = (node: ts.Identifier): void => {
@@ -193,7 +210,7 @@ function checkCode(program: ts.Program, files: string[]): Finding[] {
         // The one setting that names an airport: which pack to load when nobody says.
         const setting = file === 'packages/server/src/config.ts' && text === 'kmsp'
         if (!setting && (AIRPORT_WORDS.test(text) || AIRPORT_WHOLE.test(text))) add('airport value', node)
-        if (viewer && /\b(https?|wss?):\/\/[\w[]/.test(text) && !text.startsWith('http://www.w3.org/')) add('network', node)
+        if (viewer && /\b(https?|wss?):\/\/[\w[]|^\/\/[\w-]+\./.test(text) && !text.startsWith('http://www.w3.org/')) add('network', node)
       }
       if (area === 'sources' || area === 'tools' || area === 'packages/source-kit') return
       const id = text !== undefined ? idIn(text) : ts.isIdentifier(node) && !ORDINARY.has(node.text) && IDS.includes(node.text) ? node.text : undefined
@@ -220,10 +237,16 @@ function checkPage(file: string, raw: string): Finding[] {
   for (const m of text.matchAll(/<(script|link|img|iframe|source|video|audio|object|embed)\b[^>]*?\b(?:src|href|data|srcset)\s*=\s*["']?\s*(?:https?:)?\/\/[^>]*/gi)) add('network', m[0])
   for (const m of text.matchAll(/(?:url\(\s*|@import\s+)["']?\s*(?:https?:)?\/\/[^)\s]*/gi)) add('network', m[0])
   for (const m of text.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>|\son\w+\s*=\s*["']/gi)) add('inline script', m[0])
-  const words = new RegExp(`${AIRPORT_WORDS.source}|\\bTerminal [12]\\b|\\b\\d{2}[LRC]\\b`).exec(text)
+  const words = AIRPORT_WORDS.exec(text)
   if (words) add('airport value', words[0])
   for (const id of IDS) if (!ORDINARY.has(id) && new RegExp(`(^|[^A-Za-z0-9-])${id}($|[^A-Za-z0-9-])`).test(text)) add('source or map id', id)
   return found
+}
+
+// Data files that are not an airport's: package files, maps, models.
+const checkData = (file: string, text: string): Finding[] => {
+  const words = AIRPORT_WORDS.exec(text)
+  return words ? [{ file, rule: 'airport value', what: words[0] }] : []
 }
 
 const options: ts.CompilerOptions = {
@@ -250,22 +273,25 @@ const lines = (found: Finding[]): string[] => found.map((f) => `${f.file}: ${f.r
 // Everything git would commit, whether or not it has been added yet.
 const repositoryFiles = (): string[] => [...new Set(execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 20_000 })
   .split('\0').filter((f) => f && existsSync(join(root, f))))]
-const isTest = (file: string): boolean => /(^|\/)test\//.test(file)
+// Unit tests beside the code, and not a folder called test inside it.
+const isTest = (file: string): boolean => /^((packages|sources)\/[^/]+|tools)\/test\//.test(file)
 
 // ---------------------------------------------------------------- the parts
 
 acceptance('PUB-3', 'packages, sources and pages keep the rules of section 5', { samples: 80, timeoutMs: 180_000 }, (check) => {
-  const files = repositoryFiles().filter((f) => /^(packages|sources|tools)\//.test(f) && !isTest(f))
+  // Code in a new place fails below: the rules must say what it may import.
+  const files = repositoryFiles().filter((f) => !/^(airports|plugins|tests|docs|spec)\//.test(f) && !isTest(f))
   const code = files.filter((f) => /\.([cm]?[jt]s|[jt]sx)$/.test(f)), pages = files.filter((f) => /\.(html|css|svg)$/.test(f))
+  const data = files.filter((f) => /\.(json|webmanifest|txt)$/.test(f) && f.includes('/')) // the root holds configuration
   for (const name of ['model', 'source-kit', 'engine', 'motion', 'server', 'viewer']) assert.ok(code.some((f) => f.startsWith(`packages/${name}/src/`)), `${name} was read`)
   assert.ok(code.some((f) => f.startsWith('sources/')), 'sources were read')
   for (const file of code) assert.ok(areaOf(file) === 'tools' || MAY_IMPORT[areaOf(file)], `${file} is in a package the rules know`)
-  const found = [...checkCode(programFor(code), code), ...pages.flatMap((f) => checkPage(f, readFileSync(join(root, f), 'utf8')))]
+  const found = [...checkCode(programFor(code), code), ...pages.flatMap((f) => checkPage(f, readFileSync(join(root, f), 'utf8'))), ...data.flatMap((f) => checkData(f, readFileSync(join(root, f), 'utf8')))]
   assert.deepEqual(lines(found), [])
-  check.sample(code.length + pages.length)
+  check.sample(code.length + pages.length + data.length)
 })
 
-acceptance('PUB-3', 'the viewer gets only the pure helpers from the engine', { samples: 5 }, (check) => {
+acceptance('PUB-3', 'the viewer gets only the pure helpers from the engine', { samples: 9 }, (check) => {
   const manifest = JSON.parse(readFileSync(join(root, 'packages/engine/package.json'), 'utf8')) as { exports: Record<string, string> }
   assert.deepEqual(manifest.exports, { '.': './src/index.ts', './shared': './shared.ts' })
   const source = ts.createSourceFile('shared.ts', readFileSync(join(root, 'packages/engine/shared.ts'), 'utf8'), ts.ScriptTarget.ES2024, true)
@@ -274,6 +300,13 @@ acceptance('PUB-3', 'the viewer gets only the pure helpers from the engine', { s
     const from = statement.moduleSpecifier.text, names = statement.exportClause && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements.map((e) => e.getText(source)) : undefined
     // The name of an airline decides nothing: docs/ARCHITECTURE.md gives it to the viewer too.
     assert.ok(SHARED.includes(from) || (from === './src/airlines.ts' && names?.join() === 'airlineOf'), `${from} is not a pure helper`)
+    check.sample()
+  }
+  // A helper that passes on a rule from the file next to it would let the viewer decide a status after all.
+  for (const path of SHARED) {
+    const helper = ts.createSourceFile(path, readFileSync(join(root, 'packages/engine', path), 'utf8'), ts.ScriptTarget.ES2024, true)
+    const passedOn = helper.statements.filter((s) => ts.isExportDeclaration(s) && s.moduleSpecifier && !s.isTypeOnly)
+    assert.deepEqual(passedOn.map((s) => s.getText(helper)), [], `${path} exports only what is written in it`)
     check.sample()
   }
 })
@@ -355,6 +388,25 @@ const WRONG: [file: string, rule: string, code: string][] = [
   ['packages/viewer/src/zz-j.ts', 'airport value', 'export const title = (n: number) => `MSP Live (${n})`'],
   ['tools/zz-a.ts', 'airport value', "import 'node:fs'; export const a = 'KMSP'"],
   ['packages/viewer/src/zz-k.js', 'imports', "import x from '@msp-live/server'; export default x"],
+  // Found by trying faults that the first version of this check let through.
+  ['packages/engine/src/zz-n.ts', 'imports', "export type A = Array<import('@msp-live/server').App>"],
+  ['packages/engine/src/zz-o.ts', 'imports', "export const a = (x: { b?: typeof import('node:fs') }) => x"],
+  ['packages/engine/src/zz-p.ts', 'source or map id', "export type Trusted = 'adsb-fi' | 'other'"],
+  ['packages/engine/src/zz-q.ts', 'real clock', 'export const a = () => { const { now } = Date; return now() }'],
+  ['packages/engine/src/zz-r.ts', 'real clock', "export const a = () => Date['now']()"],
+  ['packages/engine/src/zz-s.ts', 'randomness', 'export const a = () => { const { random } = Math; return random() }'],
+  ['packages/engine/src/zz-t.ts', 'airport value', 'export const fieldM = 256.3'],
+  ['packages/engine/src/zz-u.ts', 'airport value', "export const a = 'Landing on 30L'"],
+  ['packages/engine/src/zz-v.ts', 'airport value', "export const a = '44.88,-93.22'"],
+  ['packages/engine/src/zz-w.ts', 'airport value', "export const a = 'Gates at Terminal 1'"],
+  ['packages/engine/src/zz-x.ts', 'real clock', 'export const a = (d = new Date) => d'],
+  ['packages/server/src/zz-o.ts', 'disk', "import * as fs from 'node:fs'; export const a = () => { const { writeFileSync } = fs; return writeFileSync }"],
+  ['packages/server/src/zz-p.ts', 'disk', "import fs from 'node:fs'; export const a = fs['rmSync']"],
+  ['packages/server/src/zz-q.ts', 'real clock', 'export const a = () => process.hrtime.bigint()'],
+  ['packages/server/src/zz-r.ts', 'real clock', "import { setTimeout as wait } from 'node:timers/promises'; export const a = wait"],
+  ['packages/viewer/src/zz-m.ts', 'network', "export const a = () => navigator.sendBeacon('/x')"],
+  ['packages/viewer/src/zz-n.ts', 'network', "export const a = '//cdn.example/x.js'"],
+  ['packages/viewer/src/zz-o.ts', 'imports', "export type A = Partial<import('@msp-live/engine').Track>"],
 ]
 const RIGHT: [file: string, code: string][] = [
   ['sources/zz-ok/index.ts', "import { defineSource } from '@msp-live/source-kit'\nimport type { Batch, SourceContext } from '@msp-live/model'\nimport { path } from './path.ts'\n"
@@ -387,6 +439,8 @@ acceptance('PUB-3', 'the check reads pages and style sheets', { samples: 8 }, (c
     ['inline script', '<script>go()</script>'], ['airport value', '<title>MSP Live</title>'], ['source or map id', '<body class="usgs">'],
   ]
   for (const [rule, text] of wrong) { assert.ok(checkPage('x.html', text).some((f) => f.rule === rule), text); check.sample() }
+  assert.equal(checkData('x.json', '{ "place": "Minneapolis" }').length, 1)
+  assert.deepEqual(checkData('x.json', '{ "name": "@msp-live/model" }'), [])
   assert.deepEqual(checkPage('x.html', '<!-- MSP --><script type="module" src="/main.js"></script><a href="https://www.openstreetmap.org/copyright">Map</a>'), [])
   check.sample()
 })
