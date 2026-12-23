@@ -25,6 +25,8 @@ test('MSP has the old app\'s numbers', () => {
   assert.equal(pack.classifier.climbTable.length, 13)
   assert.deepEqual(pack.views.map((v) => v.name), ['Airport', 'Top-down', 'Airspace', 'Terminal 1'])
   assert.deepEqual([pack.geometry.runways, pack.geometry.taxiways, pack.geometry.gates, pack.geometry.terminals].map((l) => l.length), [4, 363, 121, 13])
+  assert.deepEqual(Object.fromEntries(pack.geometry.runways.map((r) => [r.ref, r.widthM])), { '17/35': 46, '12R/30L': 61, '04/22': 46, '12L/30R': 46 }) // 200 ft and 150 ft
+  assert.ok(pack.geometry.terminals.every((t) => t.name.trim() !== ''))
   // The thresholds and landing directions the old classifier had written into it.
   const old: Record<string, [lat: number, lon: number, deg: number]> = {
     '30L': [44.8735, -93.20114, 301.4], '30R': [44.88126, -93.19399, 301.4], '12R': [44.88778, -93.23412, 121.4], '12L': [44.89294, -93.22097, 121.4],
@@ -124,6 +126,22 @@ test('checkPack names what is wrong and gives no pack', () => {
   assert.deepEqual(paths((p) => { p.quietHours.to = '24:00' }), ['quietHours.to'])
   assert.deepEqual(paths((p) => { p.classifier.climbTable[1]![1] = p.classifier.climbTable[1]![2] }), ['classifier.climbTable[1]'])
   assert.deepEqual(paths((p) => { p.classifier.climbTable[1]![0] = 0 }), ['classifier.climbTable[1]'])
+  // Numbers that are each believable and do not fit each other.
+  const other = pack.runwayEnds.findIndex((e, i) => i > 0 && e.runway === pack.runwayEnds[0]!.runway)
+  assert.deepEqual(paths((p) => { p.runwayEnds[0]!.trueBearingDeg = 10 }), ['runwayEnds[0].trueBearingDeg'])
+  assert.deepEqual(paths((p) => { p.runwayEnds[0]!.lengthM = 1 }), ['runwayEnds[0].lengthM'])
+  assert.deepEqual(paths((p) => { p.runwayEnds[other]!.lengthM *= 1.03 }), [`runwayEnds[${other}].lengthM`])
+  assert.deepEqual(paths((p) => { p.runwayEnds[2]!.runway = p.runwayEnds[0]!.runway }), ['runwayEnds[2].runway'])
+  assert.deepEqual(paths((p) => { p.center = { lat: 0, lon: 0 } }), ['center'])
+  assert.deepEqual(paths((p) => { p.classifier.climbTable = [[50, 1, 2, 3], [60, 1, 2, 3]] }), ['classifier.climbTable[0]'])
+  const one = structuredClone(pack)     // a runway used from one end only
+  one.runwayEnds = one.runwayEnds.filter((_, i) => i !== other)
+  const { name: gone } = pack.runwayEnds[other]!
+  const elsewhere = one.runwayEnds[0]!.name, change = (name: string) => name === gone ? elsewhere : name
+  one.simulator.arrivalRunways = one.simulator.arrivalRunways.map(change); one.simulator.departureRunways = one.simulator.departureRunways.map(change)
+  one.simulator.defaultRunway = change(one.simulator.defaultRunway); one.tour.defaultRunway = change(one.tour.defaultRunway)
+  one.groundChart.runwayLabels = one.groundChart.runwayLabels.filter((l) => l.name !== gone)
+  assert.deepEqual(checkPack(one).problems, [])
   assert.deepEqual(paths((p) => { p.geometry.gates[3]!.at = [200, 0] }), ['geometry.gates[3].at[0]'])
   assert.deepEqual(paths((p) => { p.links = [{ id: 'a', label: 'A', kind: 'page', url: 'javascript:alert(1)', opensIn: 'tab' }] }), ['links[0].url'])
   assert.deepEqual(paths((p) => { Object.assign(p, { elevationFt: 3 }) }), ['elevationFt'])

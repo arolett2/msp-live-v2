@@ -24,7 +24,7 @@ function problems(entries: Entry[]): string[] {
   for (const { mode, path, target } of entries) {
     const parts = path.split('/'), name = parts.at(-1)!
     for (const folder of FOLDERS) if (parts.includes(folder)) found.push(`${path}: ${folder} is tracked`)
-    for (const id of PRIVATE_IDS) if (parts.includes(id)) found.push(`${path}: private plugin ${id} is tracked`)
+    for (const id of PRIVATE_IDS) if (parts.some((part) => part.replace(/\.\w+$/, '') === id)) found.push(`${path}: private plugin ${id} is tracked`)
     if (/^(config|owner\.config)\.json$/.test(name) || /^\.env/.test(name)) found.push(`${path}: settings are tracked`)
     // The three files the server writes, and their temporary files: docs/ARCHITECTURE.md, "What is on disk".
     if (/^(traffic-.*|engine-state\.json|request-counts\.json)(\.tmp)?$/.test(name) || /\.ndjson(\.gz)?(\.tmp)?$/.test(name)) found.push(`${path}: history is tracked`)
@@ -53,14 +53,14 @@ acceptance('PUB-6', 'nothing private, installed or outside the repository is tra
 })
 
 // The list above is clean today, so a check that finds nothing would look the same. These must all be found.
-acceptance('PUB-6', 'the check finds each kind of file that must not be tracked', { samples: 21 }, (check) => {
+acceptance('PUB-6', 'the check finds each kind of file that must not be tracked', { samples: 22 }, (check) => {
   const file = (path: string): Entry => ({ mode: '100644', path })
   const link = (path: string, target: string): Entry => ({ mode: '120000', path, target })
   const wrong: Entry[] = [
     file('node_modules/cesium/package.json'), link('node_modules', '../elsewhere/node_modules'), file('packages/viewer/node_modules/x.js'),
     file('data/history/notes.txt'), file('docs/traffic-2026-01-15T18.ndjson.gz'), file('engine-state.json'), file('tests/request-counts.json.tmp'),
     file('config.json'), file('.env'), file('.env.local'), file('docs/owner.config.json'),
-    file('plugins/private-patterns.txt'), file('sources/msp-board/index.ts'), file('visuals/map/esri/map.json'),
+    file('plugins/private-patterns.txt'), file('sources/msp-board/index.ts'), file('sources/msp-datis.ts'), file('visuals/map/esri/map.json'),
     link('docs/spec', '/srv/spec'), link('docs/up', '../../other'), link('up', '..'), link('docs/packages', '../node_modules'),
     { mode: '160000', path: 'vendor/thing' }, file('dist/index.html'), file('test-results/verify.json'),
   ]
@@ -73,7 +73,7 @@ acceptance('PUB-6', 'the check finds each kind of file that must not be tracked'
   assert.deepEqual(problems(right), [])
 })
 
-acceptance('PUB-6', 'git ignores packages, history, settings and private plugins, as folders and as links', { samples: 26 }, (check) => {
+acceptance('PUB-6', 'git ignores packages, history, settings and private plugins, as folders and as links', { samples: 28 }, (check) => {
   const dir = temporaryFolder('pub-6'), root = join(dir, 'copy')
   mkdirSync(root)
   git(root, 'init', '-q')
@@ -99,7 +99,7 @@ acceptance('PUB-6', 'git ignores packages, history, settings and private plugins
 
   const outside = join(dir, 'outside')
   mkdirSync(outside)
-  for (const name of ['node_modules', 'plugins', 'data', 'dist']) {
+  for (const name of FOLDERS) {
     const path = `linked/${name}`
     mkdirSync(join(root, 'linked'), { recursive: true })
     symlinkSync(outside, join(root, path))

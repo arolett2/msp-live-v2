@@ -2,6 +2,7 @@
 import type {
   AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, ScheduleRow, VisualItem, VisualKind,
 } from '../../../spec/contracts.ts'
+import { angleBetweenDeg, createField, latLon, M_PER_DEG } from './geometry.ts'
 
 export interface Problem { severity: 'error' | 'warning'; path: string; message: string } // path: 'runwayEnds[2].name'
 export type Checked<T> = { value: T; problems: Problem[] } | { value?: never; problems: Problem[] } // no value: it cannot be used
@@ -212,6 +213,8 @@ function isTimeZone(v: unknown): boolean {
   try { new Intl.DateTimeFormat('en', { timeZone: v }); return true } catch { return false }
 }
 
+const SURFACE_NM = 6                   // the rules look for take-offs no farther out
+
 export const checkPack = (raw: unknown): Checked<AirportPack> => check<AirportPack>(raw, PACK, 'error', (pack, report) => {
   const ends = pack.runwayEnds.map((e) => e.name), runways = pack.geometry.runways.map((r) => r.ref)
   const repeated = (values: string[], path: string) => values.forEach((v, i) => { if (values.indexOf(v) < i) report(`${path}[${i}]`, `"${v}" is there twice`) })
@@ -227,8 +230,25 @@ export const checkPack = (raw: unknown): Checked<AirportPack> => check<AirportPa
   pack.simulator.departureRunways.forEach((r, i) => known(r, `simulator.departureRunways[${i}]`, ends, 'a runway end'))
   known(pack.simulator.defaultRunway, 'simulator.defaultRunway', ends, 'a runway end')
   known(pack.tour.defaultRunway, 'tour.defaultRunway', ends, 'a runway end')
+  // A wrong bearing, length or centre gives wrong runways and roles without any other sign.
+  const field = createField(pack.center), farthestNm = Math.max(...pack.runwayEnds.map((e) => field.nmFromCenter(latLon(e.threshold))))
+  if (farthestNm > SURFACE_NM) report('center', `is ${Math.round(farthestNm)} nm from a runway end; at most ${SURFACE_NM} is possible`)
+  else pack.runwayEnds.forEach((end, i) => {
+    const others = pack.runwayEnds.filter((e) => e !== end && e.runway === end.runway), [other] = others
+    if (!other) return                 // used from one end only
+    if (others.length > 1) {
+      if (i === pack.runwayEnds.findLastIndex((e) => e.runway === end.runway)) report(`runwayEnds[${i}].runway`, `"${end.runway}" has more than two ends`)
+      return
+    }
+    const from = latLon(end.threshold), to = latLon(other.threshold)
+    const bearing = field.bearingDeg(from, to), lengthM = field.nmBetween(from, to) / 60 * M_PER_DEG
+    if (angleBetweenDeg(bearing, end.trueBearingDeg) > 2) report(`runwayEnds[${i}].trueBearingDeg`, `is ${end.trueBearingDeg}, but "${other.name}" lies at ${bearing.toFixed(1)} from "${end.name}"`)
+    if (Math.abs(end.lengthM - lengthM) > 0.02 * lengthM) report(`runwayEnds[${i}].lengthM`, `is ${end.lengthM}, but "${other.name}" is ${lengthM.toFixed(0)} m away`)
+  })
   // West may be greater than east: the airport is then beside the 180th meridian.
   if (pack.surfaceBounds.south >= pack.surfaceBounds.north) report('surfaceBounds', 'south must be below north')
+  // Nearer in than its first row, a table would be stretched backwards.
+  if (pack.classifier.climbTable[0]![0] !== 0) report('classifier.climbTable[0]', 'must be at 0 nm')
   pack.classifier.climbTable.forEach(([nm, slowest, typical, fastest], i, table) => {
     // The classifier divides by these differences.
     if (!(slowest < typical && typical < fastest)) report(`classifier.climbTable[${i}]`, 'needs slowest, typical and fastest in rising order')

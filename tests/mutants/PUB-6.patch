@@ -1,0 +1,11 @@
+diff --git a/.gitignore b/.gitignore
+index e682d46..0854501 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,5 @@
+ # no trailing slash: a symlink with this name must be ignored too
+-node_modules
++node_modules/
+ plugins
+ config.json
+ data

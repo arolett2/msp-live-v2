@@ -119,6 +119,10 @@ test('each true movement is found exactly once, and no other', () => {
   const partial = truth(100, { record: 'partial' })
   const { runway: _, ...clip } = movement(85, { partial: true })
   assert.equal(lines([clip], [partial]), 0, 'its time is that of one side of the gap, and it has no runway')
+  // The gap is around the wheels, so either side of it is near them, and a runway would be a guess.
+  const at = (seconds: number): Movement => ({ ...clip, t: seconds * 1000 })
+  assert.deepEqual([at(40), at(160), at(39.9), at(160.1), at(9100)].map((found) => lines([found], [partial])), [0, 0, 1, 1, 1])
+  assert.match(movementProblems([movement(85, { partial: true })], [partial])[0]!, /names runway 09/)
   assert.equal(lines([movement(101)], [partial]), 2)
   assert.equal(lines([], [partial]), 1)
 })

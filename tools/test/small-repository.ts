@@ -25,6 +25,7 @@ export function smallRepository(
   write('SPEC.md', `## 12. Acceptance tests\n${all.map(({ id }) => `| ${id} | what | when |\n`).join('')}\n## 13. More\n| OLD-1 | not a test |\n`)
   write('spec/PARITY.md', rows || '| P-A01 | what | where | AAA-1 | |\n')
   write('tests/registry.ts', `export type Command = 'verify' | 'verify:private' | 'verify:perf' | 'verify:install'
+export const LAST_STEP = 9
 export interface TestEntry { id: string; step: number; command: Command; browser: boolean }
 export const TESTS: TestEntry[] = ${JSON.stringify(all)}
 export const PAGE_ROWS: Record<string, number> = ${JSON.stringify(pageRows)}
@@ -34,7 +35,7 @@ export const NO_MUTANT: string[] = []
   // Something for the unit test run to find.
   write('tools/test/one.test.ts', `import { test } from 'node:test'\ntest('one', () => {})\n`)
   for (const [path, text] of Object.entries(files)) {
-    write(path, path.endsWith('.test.ts') ? `import assert from 'node:assert/strict'\nimport { acceptance } from '../harness/acceptance.ts'\n${text}\n` : text)
+    write(path, path.startsWith('tests/') && path.endsWith('.test.ts') ? `import assert from 'node:assert/strict'\nimport { acceptance } from '../harness/acceptance.ts'\n${text}\n` : text)
   }
   return root
 }

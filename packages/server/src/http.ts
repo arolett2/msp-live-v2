@@ -1,8 +1,8 @@
 // The only file that opens a port. Size limits, compression and ETags; everything else is api.ts.
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
+import { STATUS_CODES, createServer } from 'node:http'
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, createGzip, gzip } from 'node:zlib'
 import type { ApiError } from '@msp-live/model'
@@ -147,9 +147,12 @@ export function listen(handle: Handle, options: { port: number; bind: string }):
     return handle(body === '' ? passed : { ...passed, body })
   }
 
+  const answering = new WeakSet<Socket>(), refused = new WeakSet<Socket>()
   // Node counts the first line too, and refuses above this by itself. The exact limits are checked here and, for the
   // address, in api.ts.
   const server = createServer({ maxHeaderSize: LIMITS.targetBytes + LIMITS.headerBytes + 1024, requestTimeout: 30_000 }, (request, response) => {
+    answering.add(request.socket)
+    response.once('close', () => answering.delete(request.socket))
     void (async () => {
       try {
         const reply = await answer(request)
@@ -163,6 +166,23 @@ export function listen(handle: Handle, options: { port: number; bind: string }):
         else response.writeHead(status, headers).end(body)
       }
     })()
+  })
+
+  // Requests that Node refuses by itself. Its own way is to reply and cut the client off at once; one that is still
+  // sending then sees a broken connection in place of the reply. So the rest is read and dropped, for a short time.
+  server.on('clientError', (error: NodeJS.ErrnoException, stream) => {
+    const socket = stream as Socket
+    if (refused.has(socket)) return    // more of the same request
+    refused.add(socket)
+    if (!socket.writable || answering.has(socket)) { socket.destroy(); return }
+    const { status, headers, body } = error.code === 'HPE_HEADER_OVERFLOW' ? refusal(431, 'too-large', 'The headers are too large.')
+      : error.code === 'ERR_HTTP_REQUEST_TIMEOUT' ? refusal(408, 'bad-request', 'The request took too long.')
+        : refusal(400, 'bad-request', 'This is not a request the server understands.')
+    const lines = Object.entries({ ...headers, 'content-length': Buffer.byteLength(body as string), connection: 'close' }).map(([name, value]) => `${name}: ${value}\r\n`)
+    const cutOff = setTimeout(() => socket.destroy(), ENDING_MS)
+    socket.once('close', () => clearTimeout(cutOff))
+    socket.removeAllListeners('data').resume()
+    socket.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\n${lines.join('')}\r\n${body}`)
   })
 
   let closing: Promise<void> | undefined

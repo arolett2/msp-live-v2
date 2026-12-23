@@ -91,7 +91,8 @@ export function judge(test: TestEntry, { runs, missing, needs, noChromium }: { r
   const fail = (note: string): Line => ({ id, status: 'FAIL', note: oneLine(note), ms })
   if (needs !== undefined) return { id, status: 'NOT RUN', note: `needs ${needs}` }
 
-  const parts = runs.flatMap((run) => run.parts.filter((part) => part.id === id && part.outcome !== 'not-due'))
+  const all = runs.flatMap((run) => run.parts.filter((part) => part.id === id))
+  const parts = all.filter((part) => part.outcome !== 'not-due'), later = all.length - parts.length
   for (const part of parts) if (part.outcome !== 'pass') return fail(part.message || part.outcome)
   for (const run of runs) {
     if (run.crash !== undefined) return fail(run.crash)
@@ -103,7 +104,7 @@ export function judge(test: TestEntry, { runs, missing, needs, noChromium }: { r
   // A part in the test's main file, not only one for a row the page shows.
   if (!parts.some((part) => part.browser === test.browser)) return fail('missing: no part of it is due')
   const samples = parts.reduce((sum, part) => sum + part.samples, 0)
-  return { id, status: 'PASS', note: `${samples} samples`, ms }
+  return { id, status: 'PASS', note: `${samples} samples${later > 0 ? `, ${later} part${later === 1 ? '' : 's'} not due` : ''}`, ms }
 }
 
 export const oneLine = (text: string): string => {
