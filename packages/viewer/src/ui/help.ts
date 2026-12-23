@@ -30,7 +30,7 @@ export function startHelp({ store, memory }: { store: Store; memory: Memory }): 
     card.hidden = false
     card.scrollTop = 0
     opener.setAttribute('aria-expanded', 'true')
-    if (mode === 'help') ok.focus() // the first-run card does not take the focus from whoever is already typing
+    if (mode === 'help') ok.focus({ preventScroll: true }) // the first-run card does not take the focus from whoever is already typing
   }
   const close = (giveFocusBack: boolean): void => {
     if (card.hidden) return
