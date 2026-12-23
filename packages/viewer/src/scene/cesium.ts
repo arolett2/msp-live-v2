@@ -76,7 +76,7 @@ export function readPose(camera: Camera): CameraPose {
   const { longitude, latitude, height } = camera.positionCartographic
   return {
     lon: toDegrees(longitude), lat: toDegrees(latitude), heightM: height,
-    headingDeg: toDegrees(camera.heading), pitchDeg: toDegrees(camera.pitch), rollDeg: toDegrees(CesiumMath.negativePiToPi(camera.roll)),
+    headingDeg: toDegrees(camera.heading) % 360, pitchDeg: toDegrees(camera.pitch), rollDeg: toDegrees(CesiumMath.negativePiToPi(camera.roll)),
     fovDeg: toDegrees(lensOf(camera).fov!),
   }
 }

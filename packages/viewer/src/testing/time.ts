@@ -55,10 +55,11 @@ export function createPageClock({ clock, time, devClock, stream, holdLoop, frame
         const next = Math.min((frames + 1) * frameMs, ms)
         if (next > served + 1e-6) break
         clock.advance(Math.max(0, start + next - clock.now()))
+        await null                     // what a timer resolved goes on before the frame
         passed = next
         frames++
         frame(next >= ms || frames % drawEvery === 0)
-        await null                     // what the frame or a timer resolved goes on before the next frame
+        await null
       }
     }
   }

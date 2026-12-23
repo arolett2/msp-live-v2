@@ -1,0 +1,66 @@
+// The page in a real browser, on a server of its own: that it opens, keeps time with the server, and asks nobody else.
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import type { AirportReply } from '@msp-live/model'
+import type { TestSurface } from '@msp-live/viewer'
+import type { Browser } from 'playwright'
+import { launchBrowser, openPage, startServer } from '../../../tests/harness/browser.ts'
+import type { TestServer } from '../../../tests/harness/browser.ts'
+
+const LONG = { timeout: 120_000 }      // it draws in software, on a computer that may be busy
+let browser: Browser | undefined
+const servers: TestServer[] = []
+after(async () => { await browser?.close(); await Promise.all(servers.map((server) => server.close())) })
+const serve = async (options: Parameters<typeof startServer>[0]): Promise<string> => { const server = await startServer(options); servers.push(server); return server.url }
+
+test('a page on a held server starts held, moves in step with it, and glides or jumps after a hidden tab', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page, consoleErrors, tiles, blocked } = await openPage(browser, await serve({ heldClock: true }), {
+    width: 400, height: 300,
+    replies: {
+      '/api/v1/airport': (body) => { const reply = body as AirportReply; return { ...reply, pack: { ...reply.pack, appName: 'Changed' } } },
+      '/api/v1/stream': (body) => ({ ...body as object, scenario: 'changed' }),
+    },
+  })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  const seen = await page.evaluate(async () => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    const start = t.clock.now, held = t.clock.held
+    t.frames.record([])
+    await t.clock.advance(1000, { drawEvery: 1000 })
+    const samples = t.frames.stop(), first = t.connection(), opened = t.counters().streamOpens
+    await t.settled()
+    t.setHidden(true)
+    await t.clock.advance(6000, { frameMs: 100, drawEvery: 1000 })
+    const hidden = t.connection().state
+    t.setHidden(false)
+    await t.settled()
+    t.setCamera({ heightM: 900, pitchDeg: -90 })
+    await t.clock.advance(50)
+    const { lat, lon } = t.camera(), { x, y, width, height } = t.freeArea(), below = t.groundAt({ x: x + width / 2, y: y + height / 2 })!
+    return {
+      start, held, frames: samples.length, passed: t.clock.now - start, seq: first.seq, hidden, state: t.connection().state, opened, opens: t.counters().streamOpens,
+      errors: t.counters().errors, ids: t.ids().length, off: Math.hypot(below[0] - lon, below[1] - lat), back: t.project(below), middle: { x: x + width / 2, y: y + height / 2 },
+    }
+  })
+  assert.deepEqual([seen.start, seen.held, seen.frames, seen.passed], [Date.parse('2026-01-15T18:00:00Z'), true, 60, 7050])
+  assert.ok(seen.seq! >= 1 && seen.ids > 5, `${seen.seq} messages, ${seen.ids} aircraft`)
+  assert.deepEqual([seen.hidden, seen.state, seen.opened, seen.opens], ['paused', 'open', 1, 2])
+  assert.ok(seen.off < 1e-6 && Math.hypot(seen.back!.x - seen.middle.x, seen.back!.y - seen.middle.y) < 0.1, JSON.stringify(seen))
+  assert.deepEqual([seen.errors, consoleErrors, blocked], [[], [], []])
+  assert.ok(tiles.length > 0, 'the map was asked for, and answered here')
+  await page.evaluate(() => fetch('https://example.com/').catch(() => {}))
+  assert.equal(blocked.length + consoleErrors.length > 0, true, 'an address outside is noticed')
+  await page.context().close()
+})
+
+test('a normal server has no viewerTest, whatever the address says', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page, consoleErrors } = await openPage(browser, await serve({ devMode: false }), { width: 400, height: 300, path: '/?viewerTest=1#test' })
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/api/v1/visuals')), undefined, { polling: 100, timeout: 60_000 })
+  await page.waitForTimeout(1500)      // the stream's first message comes at once
+  assert.equal(await page.evaluate(() => typeof window.viewerTest), 'undefined')
+  assert.deepEqual(consoleErrors, [])
+  await page.context().close()
+})
