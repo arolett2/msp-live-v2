@@ -6,7 +6,7 @@ import type { Ms } from '@msp-live/model'
 import { retryAfterMs, systemClock } from '@msp-live/server'
 import { acceptance, createFakeFetch, createTestApp } from '../harness/index.ts'
 import type { FakeReply } from '../harness/index.ts'
-import { MINUTE, SECOND, START, configured, runScheduler, webSource } from '../fixtures/scheduler.ts'
+import { MINUTE, SECOND, START, configured, gaps, runScheduler, webSource } from '../fixtures/scheduler.ts'
 import type { Run } from '../fixtures/scheduler.ts'
 
 const INTERVAL = 2000, LAG = 150
@@ -30,7 +30,7 @@ function waited(all: Ms[], index: number, wait: Ms, what: string): void {
   assert.ok(next <= from + wait + INTERVAL, `${what}: asked after ${next - from} ms, long after ${wait}`)
 }
 
-acceptance('SRC-3', 'Retry-After is obeyed to the end, in seconds and as a date, and then one request goes out', { samples: 7 }, async (check) => {
+acceptance('SRC-3', 'Retry-After is obeyed to the end, in seconds and as a date, and then one request goes out', { samples: 18 }, async (check) => {
   const cases: [name: string, reply: FakeReply | ((now: Ms) => FakeReply), wait: Ms][] = [
     ['60 s', refused('60'), MINUTE],
     ['20 min', refused('1200'), 20 * MINUTE],
@@ -64,13 +64,20 @@ acceptance('SRC-3', 'Retry-After is obeyed to the end, in seconds and as a date,
   // Tabs opened and closed during the rest do not shorten it.
   const app = await createTestApp({ sources: [source()], fetch: (clock) => { const web = createFakeFetch(clock); web.on(/./, (_, nth) => nth === 1 ? refused('1200') : good); return web } })
   check.after(() => app.close())
-  for (let i = 0; i < 19; i++) { const tab = app.viewer(); await app.advance(30 * SECOND); tab.close(); await app.advance(30 * SECOND) }
+  // Some closed for over a minute, so that the server goes idle and wakes again.
+  for (const closed of [30, 90, 30, 90, 90, 30, 90, 30, 90, 30, 90]) { const tab = app.viewer(); await app.advance(30 * SECOND); tab.close(); await app.advance(closed * SECOND) }
   assert.equal(app.web.requests().length, 1)
   app.viewer()
-  await app.advance(MINUTE + LAG + INTERVAL)
+  await app.advance(20 * MINUTE + LAG + INTERVAL - (app.clock.now() - START))
   assert.ok(app.web.requests().length >= 2)
   assert.ok(app.web.requests()[1]!.at - START >= 20 * MINUTE + LAG)
   check.sample()
+
+  // Nor do they shorten the waits after failures.
+  const failing = await answering(Array.from({ length: 100 }, () => refused(undefined, 500)))
+  for (let i = 0; i < 25; i++) { failing.scheduler.setViewers(0); await failing.clock.advance(70 * SECOND); failing.scheduler.setViewers(1); await failing.clock.advance(5 * SECOND) }
+  for (const [i, gap] of gaps(times(failing)).entries()) { const wait = Math.min(300, 5 * 2 ** i) * SECOND; assert.ok(gap >= LAG + wait, `failure ${i + 1}: asked after ${gap} ms, before ${wait}`); check.sample() }
+  failing.scheduler.stop()
 })
 
 acceptance('SRC-3', 'a refusal without a usable Retry-After, and every other failure, waits 5 s, doubling to 5 min', { samples: 32 }, async (check) => {
@@ -157,16 +164,16 @@ acceptance('SRC-3', 'a Retry-After of 30 days neither fires at once nor stays be
   cancel(); cancel(); cancelExact()
   assert.equal(waiting(), before, 'nothing is left waiting'); check.sample()
 
-  // The same with 30 days played through in no time.
+  // The same with 30 days played through in no time. By the second: a mocked timer runs at the end of the tick in which it
+  // falls due, so one set from inside another would be late by up to a tick, which real ones are not.
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: START })
   try {
     let at: Ms[] = []
     const played = systemClock()
-    played.setTimer(() => { at.push(Date.now()) }, wait)
-    for (let hour = 0; hour < 30 * 24 - 1; hour++) mock.timers.tick(3_600_000)
-    assert.deepEqual(at, [], 'not an hour early')
-    mock.timers.tick(3_600_000 + 1000)
-    assert.equal(at.length, 1, 'once, when it is due')
+    played.setTimer(() => { at.push(Date.now() - START) }, wait)
+    for (let second = 0; second < wait / SECOND + 60; second++) mock.timers.tick(SECOND)
+    assert.equal(at.length, 1, 'once')
+    assert.ok(at[0]! >= wait && at[0]! <= wait + 2 * SECOND, `when it is due, not after ${at[0]} ms`)
     at = []
     const stop = played.setTimer(() => { at.push(Date.now()) }, wait)
     for (let day = 0; day < 26; day++) mock.timers.tick(86_400_000)

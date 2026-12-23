@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/scheduler.ts b/packages/server/src/scheduler.ts
+index eef9376..429bf2c 100644
+--- a/packages/server/src/scheduler.ts
++++ b/packages/server/src/scheduler.ts
+@@ -119,7 +119,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
+   // A standby is asked while, for some kind it provides, no normal source is working or still starting.
+   const provides = (r: Runner): Kind[] => r.setup.source.provides
+   const isNeeded = (standby: Runner): boolean => provides(standby).some((kind) => !runners.some((r) =>
+-    r.setup.enabled && !r.setup.standby && provides(r).includes(kind) && (isWorking(r) || (r.outcome === undefined && !isResting(r)))))
++    r.setup.enabled && !r.setup.standby && (isWorking(r) || (r.outcome === undefined && !isResting(r)))))
+ 
+   // Call after every change of an outcome: starts and rests the standbys, then tells the app what changed.
+   let told = ''

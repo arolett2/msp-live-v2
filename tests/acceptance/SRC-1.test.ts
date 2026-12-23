@@ -127,7 +127,7 @@ const CASES: ConformanceCase[] = [
   { name: 'both pages again', replies: pages, expect: { rows: 4, rejected: 1 } },
 ]
 
-acceptance('SRC-1', 'the conformance test reports plugins that are wrong on purpose, and only those', { samples: 11 }, async (check) => {
+acceptance('SRC-1', 'the conformance test reports plugins that are wrong on purpose, and only those', { samples: 12 }, async (check) => {
   const problems = async (source: Source): Promise<string[]> => (await checkSource(source, { pack: testPack('testfield'), now: START, cases: CASES })).filter((r) => !r.ok).map((r) => `${r.name}: ${r.message}`)
   // Remembers the first answer. Keyed on `config`, each app has its own; in a plain variable, two apps share it.
   const kept = new WeakMap<ConfigValues, Batch>()
@@ -149,6 +149,10 @@ acceptance('SRC-1', 'the conformance test reports plugins that are wrong on purp
   }
   for (const [name, source] of Object.entries(right)) { assert.deepEqual(await problems(source), [], name); check.sample() }
   for (const [name, source] of Object.entries(wrong)) { assert.ok((await problems(source)).length > 0, `not reported: ${name}`); check.sample() }
+  // Shared state shows also when every reply is good, so that no failing case gives it away.
+  shared = undefined
+  const alone = await checkSource(wrong['shares state between two config objects']!, { pack: testPack('testfield'), now: START, cases: CASES.slice(0, 1) })
+  assert.ok(alone.some((r) => !r.ok), 'not reported: shared state, with good replies only'); check.sample()
 })
 
 // ---------------------------------------------------------------- what the plugins read
@@ -199,12 +203,15 @@ acceptance('SRC-1', 'rows are cleaned as the old server did', { samples: 27 }, a
   check.sample()
   assert.deepEqual([read([]).providerNow, read([], START).providerNow], [START, START], 'seconds or milliseconds'); check.sample()
   for (const wrong of [undefined, null, [], {}, { now: 1, ac: [] }, { now: 1, aircraft: 'none' }]) assert.throws(() => readReadsb(wrong, { sourceId: 'feed', list: 'aircraft' }), BadPayload)
+  // Without the reply's clock the age of a row is unknown. That is a reply we cannot use, or rows of unknown age; never an empty sky.
+  const noClock = (): number => { try { return readReadsb({ aircraft: GOOD }, { sourceId: 'feed', list: 'aircraft' }).positions?.length ?? 0 } catch (error) { if (error instanceof BadPayload) return GOOD.length; throw error } }
+  assert.equal(noClock(), GOOD.length, 'an unusable reply is not an empty sky')
   check.sample()
   assert.deepEqual([readNumber('12.5'), readNumber(' 7 '), readNumber(0), readNumber(''), readNumber(' '), readNumber('7 ft'), readNumber(NaN), readNumber(null), readNumber(true)], [12.5, 7, 0, undefined, undefined, undefined, undefined, undefined, undefined])
   assert.deepEqual([readText(' a '), readText(''), readText('  '), readText(null), readText(undefined)], ['a', undefined, undefined, undefined, undefined]); check.sample()
 })
 
-acceptance('SRC-1', 'each plugin asks the right address and passes on what the reply says', { samples: 5 }, async (check) => {
+acceptance('SRC-1', 'each plugin asks the right address and passes on what the reply says', { samples: 6 }, async (check) => {
   const pack = testPack('testfield')
   for (const [id, list, now, config] of [['adsb-fi', 'aircraft', START / 1000, {}], ['adsb-lol', 'ac', START, {}], ['readsb-local', 'aircraft', START / 1000, { url: 'http://192.0.2.10/data/aircraft.json' }]] as const) {
     const source = await load(id) as PollSource, { ctx, asked } = context(source, pack, { now, [list]: [row('4B1A01', { seen_pos: 2 }), 7] }, { ...config })
@@ -223,6 +230,12 @@ acceptance('SRC-1', 'each plugin asks the right address and passes on what the r
   assert.deepEqual([said.observedAt, said.qnhHpa, said.rawText], [START - 7 * 60_000, 1003.4, `METAR ${pack.icao} 151753Z 25009KT 10SM CLR 04/M01 A2963`])
   assert.equal(new URL(weather.asked[0]!).hostname, 'aviationweather.gov')
   assert.ok(weather.asked[0]!.includes(pack.icao), 'the pack says whose weather'); check.sample()
+  // Another airport's air pressure would make every height wrong, and so would yesterday's.
+  const of = async (...rows: object[]) => (await metar.poll(context(metar, pack, rows).ctx)).weather
+  const other = metarOf(pack, { icaoId: 'XXXX', altim: 980 }), older = metarOf(pack, { obsTime: (START - 67 * 60_000) / 1000, altim: 990 })
+  assert.equal(await of(other), undefined, 'the report of another airport is not used')
+  for (const rows of [[other, metarOf(pack)], [older, metarOf(pack)], [metarOf(pack), older]]) assert.equal((await of(...rows))?.qnhHpa, 1003.4, 'our own, and the newest')
+  check.sample()
 
   const adsbdb = await load('adsbdb') as LookupSource, route = context(adsbdb, pack, routeReply)
   assert.deepEqual(await adsbdb.lookup(route.ctx, { callsign: 'TST101' }), { found: { callsign: 'TST101', airline: 'Test Air',

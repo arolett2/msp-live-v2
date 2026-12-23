@@ -1,0 +1,13 @@
+diff --git a/packages/source-kit/src/reading.ts b/packages/source-kit/src/reading.ts
+index 9f4b877..fac4205 100644
+--- a/packages/source-kit/src/reading.ts
++++ b/packages/source-kit/src/reading.ts
+@@ -59,7 +59,7 @@ const readRow = (row: unknown, sourceId: string, providerNow: Ms): PositionRepor
+   if (!aircraftId) return 'no usable id'
+   if (isMissing(row.lat) && isMissing(row.lon)) return undefined
+   const lat = readNumber(row.lat), lon = readNumber(row.lon)
+-  if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) return 'no usable position'
++  if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) return undefined
+   const altBaroFt = readNumber(row.alt_baro)
+   return {
+     aircraftId, lat, lon,

@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/plugins.ts b/packages/server/src/plugins.ts
+index 96e4ee8..36e4d79 100644
+--- a/packages/server/src/plugins.ts
++++ b/packages/server/src/plugins.ts
+@@ -139,7 +139,7 @@ function configure(source: Source, settings: Config['sources'][string], env: Env
+   if (settings.enabled && lacking.length > 0) throw new StartupError(`The source "${source.id}" is enabled but has no ${lacking.join(' and no ')}.`)
+   return {
+     source, config, secrets, standby: byDefault('standby'), partial: byDefault('partial'),
+-    enabled: settings.enabled ?? (source.terms.use !== 'unconfirmed' && !source.simulated && lacking.length === 0),
++    enabled: settings.enabled ?? (source.terms.use !== 'unconfirmed' && !source.simulated),
+   }
+ }
+ const missing = (source: Source, config: ConfigValues): string[] => Object.entries(source.config ?? {})
