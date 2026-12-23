@@ -188,6 +188,7 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
   const write = (disk: Storage, hour: Hour, most: number): void => {
     hour.parts = partsOf(hour).map((part) => ({ from: part.from, to: part.to, packed: packed(part) }))
     const movements = (): Uint8Array => gzipLine(JSON.stringify({ movements: [...hour.movements.values()] }))
+    hour.dirty = true
     if (shorten(hour, header.length + movements().length + partBytes(hour), most) > most) return // not one block fits: it stays in memory
     writeSafely(disk, fileOf(hour.key), Buffer.concat([header, ...partsOf(hour).map(packed), movements()]))
     hour.dirty = false
