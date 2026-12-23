@@ -58,7 +58,7 @@ type Pack = Pick<AirportPack, 'center' | 'elevationMslFt' | 'ellipsoidHeightM' |
 interface Place extends LatLon { heightM: number }
 
 const FILM_S = 45                      // how long the filmed aircraft is kept, and may coast, after its last report
-const HOLD_BELOW_M = 160               // no aircraft higher than this is drawn onto the standard approach
+const APPROACH_BELOW_M = 160           // no aircraft higher than this is drawn onto the standard approach
 const DELAYS_KEPT = 10
 const NOTHING: Place = { lat: 0, lon: 0, heightM: 0 }
 
@@ -87,7 +87,8 @@ interface State {
   contact: boolean                     // the wheels were drawn touching the runway before a ground report
   touchdownAt?: Ms | undefined; touchdownAttitude?: number | undefined
   rotationAt?: Ms | undefined
-  liftoff?: { at: Ms; climbing: boolean } | undefined
+  liftoffAt?: Ms | undefined
+  climbedAway: boolean                 // since a lift-off, until it is high or off the runway: no approach is drawn
   leftClimbing: boolean                // why it left the ground: climbing, or it was never down
   plan?: CoastPlan | undefined
   hold?: (Place & { onSurface: boolean }) | undefined // where the coast left it
@@ -137,7 +138,7 @@ function firstSeen(pack: Pack, position: AcceptedPosition, kind: AircraftKind, g
     position, kind, generic, inFlights: true, heldDown, heightM, onSurface, speedKt: position.groundSpeedKt ?? 0, speedingUp: false,
     accelerationMps2: 0, delaysS: [lagOf(position)], handover: false, ...facing,
     drawnBefore: false, at: { lat, lon }, wheelHeightM: heightM, headingDeg: facing.noseDeg ?? 0, pathPitch: 0, attitude: 0, wasSurface: onSurface, gear: false,
-    target: NOTHING, rate: NOTHING, offset: NOTHING, mode: 'predicted', contact: false, leftClimbing: true, coastEnded: false,
+    target: NOTHING, rate: NOTHING, offset: NOTHING, mode: 'predicted', contact: false, climbedAway: false, leftClimbing: true, coastEnded: false,
   }
 }
 
@@ -155,11 +156,12 @@ function directions(position: AcceptedPosition, onSurface: boolean, before: Pick
 function takeReport(field: Field, pack: Pack, state: State, position: AcceptedPosition, heldDown: boolean): void {
   const before = state.position, wasOnSurface = state.handover ? state.onSurface : state.wasSurface, isNew = before.observedAt !== position.observedAt
   let { heightM, onSurface } = reportedHeight(position, pack, { onSurface: wasOnSurface }, heldDown)
-  if (!onSurface && wasOnSurface && state.touchdownAt !== undefined) {
+  state.leftClimbing = true
+  if (wasOnSurface && state.touchdownAt !== undefined && position.ground !== 'ground') {
     const left = leavesRunway(field, pack, state, position)
-    if (left) state.leftClimbing = left === 'climbing'
-    else { heightM = 0; onSurface = true }
-  } else state.leftClimbing = true
+    if (!left) { heightM = 0; onSurface = true }
+    state.leftClimbing = left !== 'elsewhere'
+  }
   if (!onSurface) { state.contact = false; state.lowest = undefined }
   Object.assign(state, { position, heldDown, heightM, onSurface, handover: true })
   if (!isNew) return
@@ -176,7 +178,7 @@ function takeReport(field: Field, pack: Pack, state: State, position: AcceptedPo
   if (position.movedAt !== before.movedAt) { state.plan = undefined; state.hold = undefined; state.coastEnded = false }
 }
 
-// Does an airborne report, 15 m up or climbing, end a touchdown? After it the ground flag can be 10 s late and the
+// Does an airborne report end a touchdown, if it is 15 m up or climbs? After it the ground flag can be 10 s late and the
 // pressure altitude tens of metres too high, so only a climb does, or flying on where there is no runway.
 function leavesRunway(field: Field, pack: Pack, state: State, position: AcceptedPosition): 'climbing' | 'elsewhere' | undefined {
   const heightM = drawnHeightM(position, pack), geometric = position.altGeomHaeFt !== undefined, up = verticalMps(position), speedKt = position.groundSpeedKt ?? 0
@@ -209,8 +211,8 @@ function predictedFor(state: State, ageS: number): number {
 function coastOf(field: Field, pack: Pack, state: State, now: Ms, film: MotionFrame['filmed']): CoastPose | undefined {
   const { position } = state, sinceS = (now - position.movedAt) / 1000, predictedS = predictedFor(state, Infinity)
   if (!film?.mayCoast || sinceS <= predictedS || sinceS > FILM_S) {
-    // It holds where the estimate left it, and does not glide back to the old report.
-    if (state.mode === 'coasting') {
+    // It holds where the estimate left it, and does not glide back to the old report. (A new report has cleared the plan.)
+    if (state.plan) {
       state.hold = { ...state.at, heightM: state.wheelHeightM, onSurface: state.wasSurface }
       state.coastEnded = sinceS > FILM_S
     }
@@ -249,25 +251,25 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film: 
 
   if (state.touchdownAt === undefined && !state.wasSurface && (coast ? coast.onSurface : position.ground === 'ground')) state.touchdownAt = now // landed without a drawn contact
   if (state.wasSurface && !onSurface) {
-    const climbing = state.leftClimbing
-    state.liftoff = { at: now, climbing }
+    state.liftoffAt = now
+    state.climbedAway = state.leftClimbing
     state.touchdownAt = state.touchdownAttitude = undefined
     // The reports jumped past the rotation speed: the nose rises now, and the wheels leave 1.5 s later.
-    if (climbing && winged && state.rotationAt === undefined) { state.rotationAt = now; state.liftoff.at += 1500 }
+    if (state.climbedAway && winged && state.rotationAt === undefined) { state.rotationAt = now; state.liftoffAt += 1500 }
   }
-  if (state.liftoff && now - state.liftoff.at > (onSurface ? 1000 : 30_000)) state.liftoff = undefined
+  if (state.liftoffAt !== undefined && now - state.liftoffAt > (onSurface ? 1000 : 30_000)) state.liftoffAt = undefined
   state.wasSurface = onSurface
 
   // ---- height: the ground, the reported one, or near a runway the standard approach
   let heightM = onSurface ? 0 : Math.max(0, target.heightM), approaching = false
-  if (!onSurface && !coast && !hold && !state.liftoff?.climbing && up <= 1 && heightM < HOLD_BELOW_M && winged && state.trackDeg !== undefined) {
-    const approach = approachEnd(field, pack.runwayEnds, target, state.trackDeg)
-    if (approach) { heightM = approachHeight(heightM, approach.offset.alongM); approaching = true }
-  }
+  const approach = !onSurface && !coast && !hold && heightM < APPROACH_BELOW_M && winged && state.trackDeg !== undefined
+    ? approachEnd(field, pack.runwayEnds, target, state.trackDeg) : undefined
+  if (!approach) state.climbedAway = false
+  else if (up <= 1 && !state.climbedAway) { heightM = approachHeight(heightM, approach.offset.alongM); approaching = true }
   let leaving = false
-  if (!onSurface && state.liftoff) {
+  if (!onSurface && state.liftoffAt !== undefined) {
     // The wheels leave over 2.5 s, not in one step; longer when the first climbing report is already 50 to 80 m up.
-    const u = Math.min(1, Math.max(0, now - state.liftoff.at) / Math.max(2500, Math.min(8000, (heightM / 12) * 1000)))
+    const u = Math.min(1, Math.max(0, now - state.liftoffAt) / Math.max(2500, Math.min(8000, (heightM / 12) * 1000)))
     heightM *= u * u * (3 - 2 * u)
     leaving = u < 1
   }
@@ -275,7 +277,9 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film: 
   // ---- place. A new report never lands exactly where prediction had put the aircraft. Easing straight onto it changed
   // the drawn speed by a third at every report, and drew some steps backwards. So the difference is carried as an offset
   // that fades over 2 s. (After an outage it would be kilometres: then it is eased in about 1 s instead.)
-  const mode = coast ? 'coasting' : hold ? 'holding' : 'predicted', { rate, offset } = state, next: Place = { lat: target.lat, lon: target.lon, heightM }
+  const mode = coast ? 'coasting' : hold ? 'holding' : 'predicted', { rate, offset } = state
+  // At the 180th meridian: the turn of longitude nearest to where it is drawn.
+  const next: Place = { lat: target.lat, lon: target.lon - 360 * Math.round((target.lon - state.at.lon) / 360), heightM }
   if (there || mode === 'holding' || (frame.easeFast && state.mode !== 'coasting')) state.offset = NOTHING
   else if (state.handover || state.mode !== mode) {
     const carried = (key: keyof Place): number => offset[key] + state.target[key] + rate[key] * elapsedS - next[key]
@@ -300,20 +304,20 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film: 
   const rotating = mode === 'predicted' && onSurface && speedKt > 40 && speedKt >= rotationSpeedKt(state.generic, state.kind) && state.speedingUp
     && (state.touchdownAt === undefined || now - state.touchdownAt > 60_000)
   if (rotating) state.rotationAt ??= now
-  else if (onSurface && !state.liftoff) state.rotationAt = undefined // a rejected take-off: nose down
+  else if (onSurface && state.liftoffAt === undefined) state.rotationAt = undefined // a rejected take-off: nose down
   let attitude = 0
   if (winged && onSurface) {
     if (state.rotationAt !== undefined) attitude = rotationAttitude((now - state.rotationAt) / 1000)
     else if (state.touchdownAt !== undefined) attitude = settleAttitude(state.touchdownAttitude ??= state.attitude, (now - state.touchdownAt) / 1000)
   } else if (winged) {
-    attitude = airAttitude(state.pathPitch, speedKt, state.wheelHeightM, up < 0.5 && !state.liftoff)
-    if (state.liftoff && state.rotationAt !== undefined) attitude = Math.max(attitude, rotationAttitude((now - state.rotationAt) / 1000))
+    attitude = airAttitude(state.pathPitch, speedKt, state.wheelHeightM, up < 0.5 && state.liftoffAt === undefined)
+    if (state.liftoffAt !== undefined && state.rotationAt !== undefined) attitude = Math.max(attitude, rotationAttitude((now - state.rotationAt) / 1000))
   }
   state.attitude += (attitude - state.attitude) * part(0.35)
   if (!onSurface && state.wheelHeightM > 300) state.rotationAt = undefined
   state.gear = gearDown({
     onSurface, wheelHeightM: state.wheelHeightM, verticalMps: up, groundSpeedKt: speedKt, wasDown: state.gear,
-    ...(state.liftoff ? { sinceLiftoffS: Math.max(0, now - state.liftoff.at) / 1000 } : {}),
+    ...(state.liftoffAt === undefined ? {} : { sinceLiftoffS: Math.max(0, now - state.liftoffAt) / 1000 }),
   })
   state.drawnBefore = true
 
