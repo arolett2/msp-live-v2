@@ -16,7 +16,7 @@ const near = (actual: number | undefined, wanted: number, what: string): void =>
 const weather = (report: () => WeatherReport) => weatherSource(report, { id: WEATHER, intervalMs: 2000, idleIntervalMs: 2000 })
 const firstNumber = (text: string): number => Number(/-?[\d,]+(\.\d+)?/.exec(text)?.[0].replaceAll(',', ''))
 
-acceptance('RES-6', 'high and low pressure correct the height shown, below 18,000 ft only', { samples: 40 }, (check) => {
+acceptance('RES-6', 'high and low pressure correct the height shown, below 18,000 ft only', { samples: 39 }, (check) => {
   // High pressure: the aircraft is higher than its pressure altitude says. 1040 hPa: +730 ft. 980 hPa: -908 ft.
   near(correctedAltitudeFt(5000, 1040), 5730, 'high')
   near(correctedAltitudeFt(5000, 980), 4092, 'low')

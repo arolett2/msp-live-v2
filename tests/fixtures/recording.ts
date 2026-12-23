@@ -70,8 +70,8 @@ export const randomFrame = (t: Ms, count: number, random: () => number, pack: Ai
     return { aircraftId, kind: 'jet', position, status: statusFor(i, since), identity: { callsign: fact(`TST${i + 1}`), typeCode: fact('A320'), category: fact('A3') } }
   }),
 })
-// Frames equal up to the fifth decimal of a degree, which is all history promises.
-export const comparable = (frames: RecordedFrame[]): RecordedFrame[] => frames.map((frame) => ({
+// Frames equal up to the fifth decimal of a degree, which is all history promises. A field that is undefined is absent.
+export const comparable = (frames: RecordedFrame[]): RecordedFrame[] => (JSON.parse(JSON.stringify(frames)) as RecordedFrame[]).map((frame) => ({
   ...frame,
   aircraft: [...frame.aircraft].sort((a, b) => (a.aircraftId < b.aircraftId ? -1 : 1))
     .map((a) => ({ ...a, position: { ...a.position, lat: Math.round(a.position.lat * 1e5) / 1e5, lon: Math.round(a.position.lon * 1e5) / 1e5 } })),
