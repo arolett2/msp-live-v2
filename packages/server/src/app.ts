@@ -193,10 +193,10 @@ export function createApp(options: AppOptions): App {
     picture = newPicture()
     recording = secret.size > 0 ? newPicture() : picture
     live = newLive()
-    hub = newHub()
     scheduler.setConfig(sourceId, { scenario: name })
     tellStandings()
     update()
+    hub = newHub()                     // after the updates above, so that the new epoch begins at 0
     for (const stream of streams) stream.end = hub.open(stream.sink)
   }
 
