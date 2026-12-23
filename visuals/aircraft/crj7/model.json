@@ -1,0 +1,81 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "crj7",
+  "name": "Bombardier CRJ700",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "CRJ7",
+      "fit": "exact"
+    },
+    {
+      "type": "CRJ1",
+      "fit": "scaled"
+    },
+    {
+      "type": "CRJ2",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 32.5,
+    "span": 23.2
+  },
+  "wheels": [
+    {
+      "at": [
+        -2,
+        0,
+        -2.25
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2,
+        0,
+        -2.25
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.55
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      10.891,
+      1.726,
+      -3.737
+    ],
+    "rightWing": [
+      -10.891,
+      1.726,
+      -3.737
+    ],
+    "tail": [
+      0,
+      3.016,
+      -16.15
+    ],
+    "beacon": [
+      0,
+      3.69,
+      -0.25
+    ],
+    "landing": [
+      0,
+      1,
+      13.15
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

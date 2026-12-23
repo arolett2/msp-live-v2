@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "bcs1",
+  "name": "Airbus A220-100",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "BCS1",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 35,
+    "span": 35.1
+  },
+  "wheels": [
+    {
+      "at": [
+        -3.35,
+        0,
+        -0.1
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        3.35,
+        0,
+        -0.1
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.8
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.55,
+      3.448,
+      -2.593
+    ],
+    "rightWing": [
+      -17.55,
+      3.448,
+      -2.593
+    ],
+    "tail": [
+      0,
+      4.527,
+      -17.4
+    ],
+    "beacon": [
+      0,
+      5.25,
+      1.9
+    ],
+    "landing": [
+      0,
+      1.06,
+      13.4
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

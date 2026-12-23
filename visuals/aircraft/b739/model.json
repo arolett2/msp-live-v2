@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b739",
+  "name": "Boeing 737-900",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B739",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 42.1,
+    "span": 35.8
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.86,
+        0,
+        -0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.86,
+        0,
+        -0.15
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        17.05
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.554,
+      3.527,
+      -3.074
+    ],
+    "rightWing": [
+      -17.554,
+      3.527,
+      -3.074
+    ],
+    "tail": [
+      0,
+      4.671,
+      -20.95
+    ],
+    "beacon": [
+      0,
+      5.31,
+      1.85
+    ],
+    "landing": [
+      0,
+      1.09,
+      17.65
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

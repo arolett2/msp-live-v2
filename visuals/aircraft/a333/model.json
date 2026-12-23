@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "a333",
+  "name": "Airbus A330-300",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "A333",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 63.7,
+    "span": 60.3
+  },
+  "wheels": [
+    {
+      "at": [
+        -5.34,
+        0,
+        -2.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        5.34,
+        0,
+        -2.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        26.15
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      28.839,
+      5.273,
+      -9.842
+    ],
+    "rightWing": [
+      -28.839,
+      5.273,
+      -9.842
+    ],
+    "tail": [
+      0,
+      6.41,
+      -31.75
+    ],
+    "beacon": [
+      0,
+      7.74,
+      -0.65
+    ],
+    "landing": [
+      0,
+      1.34,
+      26.75
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

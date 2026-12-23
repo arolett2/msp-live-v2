@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "crj9",
+  "name": "Bombardier CRJ900",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "CRJ9",
+      "fit": "exact"
+    },
+    {
+      "type": "CRJX",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 36.2,
+    "span": 24.9
+  },
+  "wheels": [
+    {
+      "at": [
+        -2,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        14.8
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      11.741,
+      1.763,
+      -4.42
+    ],
+    "rightWing": [
+      -11.741,
+      1.763,
+      -4.42
+    ],
+    "tail": [
+      0,
+      3.016,
+      -18
+    ],
+    "beacon": [
+      0,
+      3.69,
+      -0.5
+    ],
+    "landing": [
+      0,
+      1,
+      15.4
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

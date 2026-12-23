@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b39m",
+  "name": "Boeing 737 MAX 9",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B39M",
+      "fit": "exact"
+    },
+    {
+      "type": "B3XM",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 42.16,
+    "span": 35.9
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.86,
+        0,
+        -0.12
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.86,
+        0,
+        -0.12
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        17.08
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.632,
+      3.535,
+      -3.085
+    ],
+    "rightWing": [
+      -17.632,
+      3.535,
+      -3.085
+    ],
+    "tail": [
+      0,
+      4.229,
+      -20.98
+    ],
+    "beacon": [
+      0,
+      5.31,
+      1.88
+    ],
+    "landing": [
+      0,
+      1.09,
+      17.68
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

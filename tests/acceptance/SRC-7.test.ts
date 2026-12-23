@@ -64,6 +64,21 @@ acceptance('SRC-7', 'a standby is asked only while the normal source is failing'
   }
 })
 
+acceptance('SRC-7', 'a standby takes over as quickly the second time', { samples: 2 }, async (check) => {
+  const outages = [[MINUTE, 90 * SECOND], [3 * MINUTE, 210 * SECOND]] as const
+  const run = await runScheduler([source('spare', { standby: true }), source('normal')], { web(web, clock) {
+    web.on(urlOf('normal'), () => { const at = clock.now() - START; return outages.some(([from, to]) => at >= from && at < to) ? broken['HTTP 500']! : batches(clock.now()) })
+    web.on(urlOf('spare'), () => batches(clock.now()))
+  } })
+  await run.clock.advance(5 * MINUTE)
+  for (const [from] of outages) {
+    const failed = askedAt(run, 'normal').find((t) => t >= from)! + LAG, first = gave(run, 'spare').find((t) => t >= from)
+    assert.ok(first !== undefined && first >= failed && first <= failed + 5 * SECOND, `data at ${first}, after a failure at ${failed}`)
+    check.sample()
+  }
+  run.scheduler.stop()
+})
+
 acceptance('SRC-7', 'which sources count as the normal ones', { samples: 6 }, async (check) => {
   const run = async (sources: ConfiguredSource[], bad: string[]): Promise<Run> => {
     const r = await runScheduler(sources, { web(web, clock) {

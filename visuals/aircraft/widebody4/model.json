@@ -1,0 +1,81 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "widebody4",
+  "name": "Four-engined wide airliner",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:widebody4",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 68,
+    "span": 63
+  },
+  "wheels": [
+    {
+      "at": [
+        -5.35,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        5.35,
+        0,
+        -2.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        -5.5
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        25
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      30.23,
+      6.064,
+      -10.703
+    ],
+    "rightWing": [
+      -30.23,
+      6.064,
+      -10.703
+    ],
+    "tail": [
+      0,
+      6.893,
+      -33.9
+    ],
+    "beacon": [
+      0,
+      8.45,
+      -0.5
+    ],
+    "landing": [
+      0,
+      1.4,
+      25.6
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}
