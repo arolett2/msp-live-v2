@@ -1,6 +1,6 @@
 // The browser side of API v1. The only file that calls fetch.
 import type {
-  AircraftId, AirportInfoReply, AirportReply, FlightDetail, HistoryFlights, HistoryIndex, HistoryRange, Ms, VisualsReply,
+  AircraftId, AirportInfoReply, AirportReply, DevClockReply, DevClockRequest, FlightDetail, HistoryFlights, HistoryIndex, HistoryRange, Ms, VisualsReply,
 } from '@msp-live/model'
 
 const RANGE_MS = 30 * 60_000           // the most the server gives at once
@@ -44,6 +44,14 @@ export function createApi(fetch: typeof globalThis.fetch): Api {
     },
     historyFlights: (simulation) => get('history/flights', { simulation }),
   }
+}
+
+/** Tests only: moves or holds the server's clock. Undefined: this server's cannot be moved. */
+export const createDevClock = (fetch: typeof globalThis.fetch) => async (body: DevClockRequest): Promise<DevClockReply | undefined> => {
+  const response = await fetch('/api/v1/dev/clock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  if (response.status === 404) return undefined
+  if (!response.ok) throw new Error(`The server answered ${response.status} to dev/clock`)
+  return await response.json() as DevClockReply
 }
 
 // Each piece numbers its identities, statuses and sources from 0. The lists are put one after the other.
