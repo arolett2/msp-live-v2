@@ -53,15 +53,16 @@ wrap(dgram.Socket.prototype, 'send', ([, ...rest]) => {
   if (address !== undefined && !LOCAL.has(address)) block(`udp ${address}`)
 })
 
-// ---- names. resolve and reverse always ask a name server, so even 'localhost' is refused there.
-const lookup = ([host]: any[]): void => { if (host && !LOCAL.has(host)) block(`lookup of ${host}`) }
+// ---- names. resolve, reverse and lookupService always ask a name server, so even 'localhost' is refused there. Looking
+// up a number asks nobody: a server does it with the address it listens on.
+const lookup = ([host]: any[]): void => { if (host && !net.isIP(host) && !LOCAL.has(host)) block(`lookup of ${host}`) }
 const resolve = ([host]: any[]): void => block(`lookup of ${host}`)
 for (const [target, wrapper] of [
   [dns, wrap], [dns.Resolver.prototype, wrap], [dns.promises, wrapAsync], [dns.promises.Resolver.prototype, wrapAsync],
 ] as const) {
   // Resolver's methods sit on a parent class, so the names come from `in`, not from its own keys.
-  for (const name in target) if (/^(resolve|reverse)/.test(name)) wrapper(target, name, resolve)
-  for (const name of ['lookup', 'lookupService']) if (name in target) wrapper(target, name, lookup)
+  for (const name in target) if (/^(resolve|reverse|lookupService)/.test(name)) wrapper(target, name, resolve)
+  if ('lookup' in target) wrapper(target, 'lookup', lookup)
 }
 
 // ---- children

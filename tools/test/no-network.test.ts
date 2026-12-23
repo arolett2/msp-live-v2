@@ -19,6 +19,7 @@ const CASES: Record<string, string> = {
   lookup: `lookup('nowhere.invalid', () => {})`,
   'promised lookup': `await dns.promises.lookup('nowhere.invalid')`,
   resolve: `dns.resolve4('nowhere.invalid', () => {})`,
+  'name of a number': `dns.lookupService('192.0.2.1', 80, () => {})`,
   resolver: `new dns.Resolver().resolve4('nowhere.invalid', () => {})`,
   'promised resolver': `await new dns.promises.Resolver().resolve4('nowhere.invalid')`,
   'child with its own environment': `spawnSync(process.execPath, ['-e', CHILD], { env: {} }); throw new Error('blocked, by its exit code')`,
@@ -54,12 +55,14 @@ ${Object.entries(CASES).map(([name, code]) => `await attempt(${JSON.stringify(na
 const server = http.createServer((_, reply) => reply.end('here')).listen(0, '127.0.0.1')
 await new Promise((done) => server.on('listening', done))
 for (const host of ['127.0.0.1', 'localhost']) say.push([host, await (await fetch(\`http://\${host}:\${server.address().port}/\`)).text() === 'here'])
+const refused = await new Promise((done) => net.createServer().on('error', done).listen(0, '192.0.2.1'))
+say.push(['listening on a number', refused.code === 'EADDRNOTAVAIL'])
 console.log('SAID' + JSON.stringify(say))
 process.exit(0)`)
   const { code, output } = await runProgram(process.execPath, [join(folder, 'main.mjs')], { cwd: repositoryRoot, env: testEnvironment(repositoryRoot, { MSP_RESULTS: results }) })
   const said = JSON.parse(/^SAID(.*)$/m.exec(output)?.[1] ?? assert.fail(output)) as [string, boolean][]
   assert.deepEqual(said.filter(([, right]) => !right), [])
-  assert.equal(said.length, Object.keys(CASES).length + 2)
+  assert.equal(said.length, Object.keys(CASES).length + 3)
   assert.equal(readResults(results).blocked.length, Object.keys(CASES).length)
   assert.equal(code, 1, 'an attempt that was caught still fails the process')
 })
