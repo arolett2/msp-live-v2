@@ -255,6 +255,7 @@ export interface LiveState {
   runwaysInUse: RunwayInUse[]
   positions: { ok: boolean; lastOkAt?: Ms; retryAt?: Ms } // all position sources taken together
   sources: SourceHealth[]
+  visualsVersion?: string              // in every snapshot in development mode, else never; changes when a file in visuals/ does
 }
 
 export interface FlightsReply extends Envelope, LiveState { epoch: string; seq: number; flights: Flight[] }
@@ -294,7 +295,8 @@ export interface HistoryIndex extends Envelope {
   enabled: boolean
   from?: Ms; to?: Ms
   frames: number; simulatedFrames: number
-  buckets: { t: Ms; arrivals: number; departures: number }[] // 10 minutes each
+  // 10 minutes each; `aircraft`: the most in any one frame, vehicles included
+  buckets: { t: Ms; arrivals: number; departures: number; aircraft?: number }[]
   lastPlayableArrival?: Movement; lastPlayableDeparture?: Movement
   movements3h: number
 }
@@ -323,7 +325,8 @@ export interface SourcesReply extends Envelope { sources: SourceHealth[] }
 // Bodies of the development-mode POSTs. The reply is an Envelope.
 export interface DevScenarioRequest { scenario: string }
 export interface DevOutageRequest { source?: string /* absent: all */; failing: boolean; retryInMs?: number }
-export interface DevClockRequest { advanceMs: number } // simulated runs only
+// Simulated runs only. `hold: true` stops the server's clock except for `advanceMs`; false lets it run on; absent: as it was.
+export interface DevClockRequest { advanceMs: number; hold?: boolean }
 
 export interface ApiError { error: { code: 'bad-request' | 'forbidden' | 'not-found' | 'too-large' | 'method' | 'internal'; message: string } }
 
@@ -464,7 +467,8 @@ export interface Engine {
   save(): EngineCheckpoint
 }
 export interface EngineCheckpoint { engineVersion: string; packId: string; at: Ms; state: unknown /* plain JSON */ }
-export type CreateEngine = (pack: AirportPack, from?: EngineCheckpoint) => Engine
+// `simulated` marks the movements, whose ids then end in '.s'.
+export type CreateEngine = (pack: AirportPack, from?: EngineCheckpoint, options?: { simulated?: boolean }) => Engine
 
 export interface Clock { now(): Ms; setTimer(fn: () => void, delayMs: number): () => void }
 

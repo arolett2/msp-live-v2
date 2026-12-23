@@ -1,6 +1,6 @@
 // Real cases from the old app, written in the new types. If one cannot be expressed, the types are wrong.
 import { defineSource } from './contracts.ts'
-import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup } from './contracts.ts'
+import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, DevClockRequest, HistoryIndex } from './contracts.ts'
 
 const T = Date.parse('2026-12-12T16:13:13.503Z')
 const obs = <V>(value: V, source = 'adsb-fi', asOf = T) => ({ value, basis: 'observed' as const, source, asOf })
@@ -121,3 +121,19 @@ export const ownerMap: MapSetup = {
   tiles: [{ url: 'https://example.invalid/{z}/{y}/{x}', maxZoom: 19 }], // the real address is in the old app's js/scene.js
   drawnSurface: 'never', credit: 'Esri and its suppliers', use: 'unconfirmed',
 }
+
+// In development mode a saved model file reaches the page as a change of version, with no flight in the message.
+export const modelSaved: StreamMessage = {
+  type: 'delta', apiVersion: 1, airport: 'kmsp', mode: 'simulated', scenario: 'rush', serverNow: T, epoch: 'e1', seq: 9,
+  upsert: [], remove: [], visualsVersion: '2',
+}
+
+// Made-up traffic: the engine writes 'icao:f00001.1000.arrival.s', so a simulated flight can never pass for a real one.
+export const simulatedEngine = (create: CreateEngine, pack: AirportPack) => create(pack, undefined, { simulated: true })
+
+// A browser test holds the server's clock, then moves it in step with the page.
+export const holdClock: DevClockRequest = { advanceMs: 0, hold: true }
+export const quarterSecond: DevClockRequest = { advanceMs: 250 }
+
+// A quiet ten minutes on the timeline: nobody landed, but 14 aircraft were about.
+export const quietBucket: HistoryIndex['buckets'][number] = { t: T, arrivals: 0, departures: 1, aircraft: 14 }
