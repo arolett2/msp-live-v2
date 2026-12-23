@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live airport viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!-- Every element that docs/ARCHITECTURE-viewer.md section 12 names is here from the start, hidden until its script needs
+     it. Nothing below belongs to one airport: ui/layout.ts writes the pack's shortName into each [data-short-name]. -->
+<a class="skip" href="#acList" id="skipLink">Skip to aircraft list</a>
+<div id="scene" role="region" aria-label="3D map of the airport with live aircraft. Drag to pan, scroll to zoom, middle-drag to tilt."></div>
+
+<div id="chrome">
+  <header id="topbar" class="card" data-chrome>
+    <div class="brand"></div>
+    <div id="status" class="status" data-level="connecting" title="Flight data feed status">
+      <i class="dot" aria-hidden="true"></i><span id="statusText">Connecting…</span>
+    </div>
+    <div class="counts" role="group" aria-label="Aircraft by group">
+      <span class="cnt c-arr" title="Arriving"><i aria-hidden="true">↓</i><b id="n-arr">–</b><em> arriving</em></span>
+      <span class="cnt c-dep" title="Departing"><i aria-hidden="true">↑</i><b id="n-dep">–</b><em> departing</em></span>
+      <span class="cnt c-gnd" title="On ground"><i aria-hidden="true">•</i><b id="n-gnd">–</b><em> on ground</em></span>
+      <span class="cnt c-air" title="Passing/local"><i aria-hidden="true">→</i><b id="n-air">–</b><em> passing</em></span>
+    </div>
+    <span id="rwyUse" class="rwyuse" hidden></span>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <nav id="rail" class="card" data-chrome aria-label="Views, filters and layers">
+    <!-- Wide layout: Views inline, Show and Layers as collapsible groups. Narrow layout: an icon toolbar whose
+         buttons open the same blocks in a pop-up (toolbar.ts moves them). -->
+    <section class="grp" data-grp="views">
+      <button class="grp-h" type="button" aria-expanded="false" data-open="views" aria-label="Views" title="Views (1–9)">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></span><span class="txt">Views</span></button>
+      <div class="grp-b" id="blk-views"><div id="viewButtons" role="group" aria-label="Camera views"></div></div>
+    </section>
+    <section class="grp" data-grp="demos">
+      <button class="grp-h" type="button" aria-expanded="false" data-open="demos" aria-label="Demos" title="Demos: tour, arrival and takeoff cameras, replay">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor"/></svg></span><span class="txt">Demos</span></button>
+      <div class="grp-b" id="blk-demos"><div id="demoButtons" role="group" aria-label="Demos">
+        <button type="button" id="btnTour" title="A two-minute cinematic tour of whatever is flying now (T). Any key or click ends it."><span>Tour</span></button>
+        <button type="button" id="btnChase" data-state="idle" title="Ride an arriving aircraft down final with a chase camera (C)"><span>Arrival cam</span></button>
+        <button type="button" id="btnTakeoff" data-state="idle" title="Watch a departure line up, roll and lift off (D)"><span>Takeoff cam</span></button>
+        <button type="button" id="btnReplay" title="Replay recorded traffic on a timeline (R)" aria-pressed="false"><span>Replay</span></button>
+      </div></div>
+    </section>
+    <section class="grp" data-grp="filters">
+      <button class="grp-h" type="button" aria-expanded="false" data-open="filters" aria-label="Show groups" title="Show or hide groups">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg></span><span class="txt">Show</span><span class="chev" aria-hidden="true"></span></button>
+      <div class="grp-b" id="blk-filters">
+        <label><input type="checkbox" id="f-arr" checked> <i class="sw c-arr" aria-hidden="true">↓</i> Arriving</label>
+        <label><input type="checkbox" id="f-dep" checked> <i class="sw c-dep" aria-hidden="true">↑</i> Departing</label>
+        <label><input type="checkbox" id="f-gnd" checked> <i class="sw c-gnd" aria-hidden="true">•</i> On ground</label>
+        <label><input type="checkbox" id="f-air" checked> <i class="sw c-air" aria-hidden="true">→</i> Passing/local</label>
+        <label><input type="checkbox" id="f-veh"> <i class="sw c-veh" aria-hidden="true">▪</i> Vehicles</label>
+        <div class="tf" id="typeFilter">
+          <div class="tf-row">
+            <button type="button" id="tfBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="tfPanel" title="Show only some aircraft types or families">Type: <span>Any</span></button>
+            <button type="button" id="tfClear" hidden title="Clear the aircraft-type filter" aria-label="Clear the aircraft-type filter">Clear</button>
+          </div>
+          <div id="tfNote" class="tf-note" hidden></div>
+          <div id="tfPanel" hidden>
+            <input id="tfSearch" type="search" role="combobox" aria-expanded="true" aria-controls="tfList" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+              placeholder="Type or family, e.g. CRJ9, 737" aria-label="Search aircraft types and families; arrow keys move, Enter selects, Escape closes">
+            <div id="tfList" role="listbox" aria-multiselectable="true" aria-label="Aircraft types and families"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="grp" data-grp="layers">
+      <button class="grp-h" type="button" aria-expanded="false" data-open="layers" aria-label="Layers" title="Map layers">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="txt">Layers</span><span class="chev" aria-hidden="true"></span></button>
+      <div class="grp-b" id="blk-layers">
+        <button type="button" id="btnNight" class="lightbtn" data-mode="auto" title="Night lighting: Auto follows the real sun at the airport; click to cycle Auto, Day, Night (N)">Lighting: <span>Auto sky</span></button>
+        <label><input type="checkbox" id="lyLabels" checked> Callsigns</label>
+        <label><input type="checkbox" id="lyTrails" checked> Trails</label>
+        <label><input type="checkbox" id="lyStems" checked> Altitude stems</label>
+        <label><input type="checkbox" id="lyTaxi" checked> Taxiways &amp; gates</label>
+      </div>
+    </section>
+    <section class="grp" data-grp="links" hidden>
+      <button class="grp-h" type="button" aria-expanded="false" data-open="links" aria-label="Audio and links" title="Radio and other pages about this airport">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg></span><span class="txt">Audio &amp; links</span></button>
+      <div class="grp-b" id="blk-links">
+        <div class="pop-title">Audio &amp; links</div>
+        <div id="linkRows"></div>
+        <div class="linknote" id="linkPopupNote" hidden>Audio opens its provider's own player in a small window beside the map.</div>
+      </div>
+    </section>
+    <section class="grp" data-grp="ground">
+      <a class="grp-h" id="groundLink" href="/ground.html" aria-label="Live ground map" title="Live ground map">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20L15 4M9 20L20 4M4 9h16"/></svg></span><span class="txt">Live ground map</span></a>
+    </section>
+    <section class="grp" data-grp="help">
+      <button class="grp-h" type="button" id="btnHelp" aria-expanded="false" aria-label="Help and shortcuts" title="Help and keyboard shortcuts (?)">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg></span><span class="txt">Help</span></button>
+    </section>
+  </nav>
+
+  <main id="stage" aria-label="Map area">
+    <div id="banner" hidden role="status" data-chrome><b aria-hidden="true">⚠</b> <span id="bannerText"></span></div>
+    <div id="chips">
+      <div id="simChip" class="chip sim" hidden title="The server is showing made-up traffic. None of these aircraft are real.">SIMULATED TRAFFIC</div>
+      <div id="replayBadge" class="chip replay" role="status" hidden></div>
+      <div id="quietChip" class="chip quiet" hidden><span></span><button type="button"></button></div>
+      <div id="typeChip" class="chip" hidden><span></span><button type="button" title="Clear the aircraft-type filter">Clear</button></div>
+      <div id="backChip" class="chip back" hidden><button type="button" id="btnBack" title="Return to the first view">← Back to <span data-short-name></span></button></div>
+      <div id="linkNotice" class="chip notice" role="status" hidden></div>
+    </div>
+    <div id="popArea">
+      <div id="pop" class="card" role="dialog" aria-modal="false" hidden data-chrome></div>
+      <div id="help" class="card" role="dialog" aria-modal="false" aria-labelledby="helpTitle" hidden data-chrome>
+        <h2 id="helpTitle"></h2>
+        <ul class="mouse">
+          <li><b>Drag</b> to move around the map.</li>
+          <li><b>Scroll</b> (or right-drag) to zoom in and out.</li>
+          <li><b>Middle-drag</b> or <b>Ctrl + drag</b> to tilt and turn the view.</li>
+        </ul>
+        <h3>Colours</h3>
+        <div class="legend">
+          <span class="c-arr">↓ Arriving</span><span class="c-dep">↑ Departing</span><span class="c-gnd">• On ground</span>
+          <span class="c-air">→ Passing/local</span><span class="c-veh">▪ Vehicles</span>
+        </div>
+        <p id="helpPhoto" hidden>Planes in the photo are old; live ones glow and have a ring.</p>
+        <p class="hint" data-help="welcome">Click an aircraft (or a row in the list) for details. Press <kbd>?</kbd> any time for help.</p>
+        <div data-help="help">
+          <h3>Feeds</h3>
+          <p>Positions come from ADS-B receivers, every few seconds. Arriving and departing are inferred from movement; routes
+            may come from a public database and may be out of date. If the feeds stop, aircraft hold their last position until
+            data returns.</p>
+          <div id="helpKeys"></div>
+        </div>
+        <div class="help-foot"><small>Not for navigation.</small><button type="button" class="primary" id="helpOk"></button></div>
+      </div>
+    </div>
+    <section id="clip" class="card" hidden data-chrome aria-label="Recorded flight">
+      <div class="clip-row">
+        <button type="button" id="clipBack" title="Find another recorded flight">‹ Flights</button>
+        <div class="clip-title"><b id="clipName"></b><small id="clipDetail"></small></div>
+        <button type="button" id="clipCam">Watch</button>
+        <button type="button" id="clipLink">Copy link</button>
+        <button type="button" id="clipRadio" aria-expanded="false" aria-controls="radioBox">Comms</button>
+      </div>
+      <input id="clipLinkText" type="text" readonly hidden aria-label="Link to this flight">
+      <div id="clipNote" role="status" hidden></div>
+    </section>
+    <div id="timeline" class="card" data-chrome hidden role="group" aria-label="Replay timeline">
+      <button id="tlPlay" type="button" aria-label="Pause">❚❚</button>
+      <div class="tl-mid">
+        <div class="tl-top"><b id="tlTime"></b><span id="tlRange"></span><span class="tl-key"><i class="c-arr">■</i> arrivals <i class="c-dep">■</i> departures per 10 min</span></div>
+        <canvas id="tlHist" tabindex="0" role="slider" aria-label="Replay position: drag or use the arrow keys to move through the recording"></canvas>
+      </div>
+      <div id="tlRates" role="group" aria-label="Replay speed">
+        <button type="button" data-rate="1" aria-pressed="false" title="Play at real speed">1x</button>
+        <button type="button" data-rate="10" aria-pressed="false" title="Play at 10 times real speed">10x</button>
+        <button type="button" data-rate="30" aria-pressed="false" title="Play at 30 times real speed">30x</button>
+        <button type="button" data-rate="60" aria-pressed="false" title="Play at 60 times real speed">60x</button>
+      </div>
+      <button id="tlLive" type="button" title="Back to live traffic (R or Esc)">● LIVE</button>
+    </div>
+    <div id="stageFoot">
+      <footer id="credits" data-chrome>
+        <b>Not for navigation</b><span class="credit-full"></span>
+        <button id="btnCredits" type="button" aria-label="Data sources and credits" aria-expanded="false" title="Data sources and credits">i</button>
+      </footer>
+      <button type="button" id="hideHud" class="card" data-chrome title="Hide controls and map labels (U)" aria-keyshortcuts="U">Hide HUD</button>
+      <div id="navctl" class="card" data-chrome role="group" aria-label="Map orientation">
+        <button id="btnCompass" type="button" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="needle"><path d="M12 3l4 9h-8z" fill="#ff5a52"/><path d="M12 21l-4-9h8z" fill="#cfd8e3"/></g></svg></button>
+        <button id="btnZoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="btnZoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+      </div>
+    </div>
+  </main>
+
+  <aside id="side" aria-label="Aircraft">
+    <section id="panel" class="card" hidden data-chrome aria-labelledby="pCallsign">
+      <div class="ph">
+        <div class="ph-id">
+          <div class="callsign" id="pCallsign"></div>
+          <span id="pBadge" class="badge" hidden></span>
+        </div>
+        <div class="ph-act">
+          <button id="btnFollow" type="button" aria-pressed="false" title="Keep the camera on this aircraft (F)">Follow</button>
+          <button id="btnFly" type="button" title="Fly the camera to this aircraft">Fly to</button>
+          <button id="btnExpand" type="button" aria-label="Show details" title="Show details" hidden>▾</button>
+          <button id="panelClose" type="button" aria-label="Close details (Esc)" title="Close (Esc)">×</button>
+        </div>
+      </div>
+      <div class="pbody" id="pBody">
+        <div class="sub" id="pSub"></div>
+        <div class="route" id="pRoute"></div>
+        <dl id="pFields"></dl>
+      </div>
+    </section>
+    <div id="radioBox" hidden class="card" data-chrome>
+      <div class="clip-row"><b id="radioMode"></b>
+        <button type="button" id="radioExample">Try example</button><button type="button" id="radioLoad">Import JSON</button>
+        <button type="button" id="radioClear" hidden>Clear</button>
+        <input id="radioFile" type="file" accept="application/json,.json" aria-label="File of messages" hidden>
+      </div>
+      <div id="radioFeed" role="log" aria-label="Flight messages"></div>
+    </div>
+    <section id="list" class="card" data-chrome aria-label="Aircraft list">
+      <div class="search-row"><input id="search" type="search" placeholder="Find a flight or type  ( / )" autocomplete="off" aria-label="Find aircraft by callsign, registration or type" spellcheck="false">
+        <button type="button" id="btnFlights" title="Recorded flights (H)" aria-haspopup="dialog">History</button>
+      </div>
+      <div class="list-sort" role="group" aria-label="Sort aircraft">
+        <span>Sort</span>
+        <button type="button" data-sort="group" aria-pressed="true" title="Nearest first within each group">Group</button>
+        <button type="button" data-sort="largest" aria-pressed="false" title="Longest planes first">Largest</button>
+        <button type="button" data-sort="smallest" aria-pressed="false" title="Shortest planes first">Smallest</button>
+      </div>
+      <div id="sizeOptions" hidden>
+        <label><input type="checkbox" id="groundOnly" checked> <span><span data-short-name></span> ground only</span></label>
+        <span>Length</span>
+      </div>
+      <div id="listMsg" class="list-msg" hidden></div>
+      <div id="acList" role="listbox" aria-label="Aircraft, nearest first within each group" tabindex="-1"></div>
+    </section>
+  </aside>
+</div>
+
+<dialog id="flights" aria-labelledby="historyTitle">
+  <div class="book-head">
+    <div><small><span data-short-name></span> &nbsp; / &nbsp; LOCAL TIME</small><h2 id="historyTitle">Flight history</h2></div>
+    <button type="button" id="bookClose" aria-label="Close flight history">×</button>
+  </div>
+  <input id="bookQuery" type="search" placeholder="Flight, tail, type, runway or time" aria-label="Search recorded flights" autocomplete="off" autofocus>
+  <div class="book-tools">
+    <div id="bookKinds" role="group" aria-label="Movement">
+      <button type="button" data-kind="all" aria-pressed="true">All</button>
+      <button type="button" data-kind="arrival" aria-pressed="false">Arrivals</button>
+      <button type="button" data-kind="departure" aria-pressed="false">Departures</button>
+    </div>
+    <button type="button" id="bookReset">Reset</button>
+  </div>
+  <div id="bookSummary" role="status"></div>
+  <div id="bookRows"></div>
+  <div class="book-foot">Times mark reports. Runways are inferred. Gaps leave takeoff or landing unconfirmed.</div>
+</dialog>
+
+<!-- What a camera shows over the picture: above the controls. It never takes pointer events. -->
+<div id="demo" aria-live="polite">
+  <div class="lb top"></div><div class="lb bot"></div>
+  <div id="dip"></div>
+  <div id="lowerThird" hidden><div class="lt-title" id="ltTitle"></div><div class="lt-sub" id="ltSub"></div></div>
+  <div id="caption" hidden></div>
+  <div id="shotInset" hidden></div>
+  <div id="endCard" hidden></div>
+  <div id="exitHint" hidden>Esc or click to exit</div>
+  <div id="demoBadge" hidden></div>
+</div>
+
+<!-- Blocks that have no place in the rail wait here until toolbar.ts puts them in the pop-up. -->
+<div hidden id="blockHome">
+  <div id="blk-offer"></div>
+  <div id="blk-credits">
+    <div class="pop-title">Data and credits</div>
+    <p><b>Not for navigation.</b></p>
+    <div id="creditRows"></div>
+  </div>
+</div>
+
+<button type="button" id="hudToggle" class="card" title="Toggle controls and map labels (U)" aria-keyshortcuts="U">Hide HUD</button>
+<div id="tip" hidden></div>
+<div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+<script type="module" src="/main.js"></script>
+</body>
+</html>
