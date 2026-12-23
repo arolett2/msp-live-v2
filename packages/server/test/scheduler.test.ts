@@ -317,7 +317,20 @@ test('a clock that was set back, or a computer that slept, does not stop the pol
   // The hour of the other one passes while the computer sleeps: its timers stood still.
   shift = 2 * 3_600_000
   await inner.advance(MINUTE)
-  assert.equal(web.requests(/tired/).length > 1, true)
+  assert.ok(web.requests(/tired/).length > 1)
+  scheduler.stop()
+})
+
+test('a clock that was set back does not make a long rest longer', async () => {
+  const inner = createVirtualClock(START), web = createFakeFetch(inner)
+  let shift = 0
+  web.on(/./, (_, nth) => nth === 1 ? refused(600) : good)
+  const scheduler = createScheduler({ sources: [configured(webSource('feed'))], pack: testPack('testfield'), clock: { now: () => inner.now() + shift, setTimer: inner.setTimer }, fetch: web.fetch, counts: createRequestCounts(undefined, inner), pollWhenIdle: true, log: () => {}, onStandings: () => {}, onBatch: () => {} })
+  scheduler.start(); scheduler.setViewers(1)
+  await inner.advance(SECOND)
+  shift = -3 * 3_600_000
+  await inner.advance(600 * SECOND)
+  assert.deepEqual(web.requests().map((r) => r.at - START), [0, 600_100])
   scheduler.stop()
 })
 
