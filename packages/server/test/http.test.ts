@@ -160,10 +160,24 @@ test('close ends open streams and may be called twice; the port is free afterwar
   await next.close()
 })
 
-test('HEAD on a stream sends the headers and opens nothing', async () => {
-  const { port } = await serve(streaming(() => assert.fail('opened')))
+test('no stream is opened for HEAD, or for a client that left before the reply', async () => {
+  let opened = 0, asked = 0, answerNow = (): void => {}
+  const open = streaming(() => { opened++; return () => {} })
+  const { port } = await serve(async (request) => {
+    asked++
+    if (request.target === '/slow') await new Promise<void>((resolve) => { answerNow = resolve })
+    return open(request)
+  })
   const reply = await ask(port, { method: 'HEAD' })
   assert.deepEqual([reply.status, reply.headers['content-type']], [200, 'text/event-stream'])
+  const socket = connect(port, '127.0.0.1')
+  socket.write('GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n')
+  await until('asked', () => asked === 2)
+  socket.destroy()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  answerNow()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.equal(opened, 0)
 })
 
 test('a failing handler gives 500 without the reason', async () => {
