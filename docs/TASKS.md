@@ -153,6 +153,7 @@ What a builder or test author found out and a later lane needs.
 | 2A | Decisions 51 and 52 say how the MRG tests read SPEC section 7 |
 | 3A | A straight port of the old joining code fails ENG-2 and ENG-4: build C-40 to C-43 of SPEC section 3. `arrived` is what was known before the report; the role stays departing while the take-off is `airborne`; `liftedOffHere` is false during a roll and true after a detected lift-off |
 | 4B | `http.ts` leaves the 2 KB address limit to `api.ts`. API replies are marked `no-store`, or they get an ETag |
+| 8A | The core sends the app's `User-Agent` with every request, so a private plugin needs none. After its signal aborts a request never settles: clean up on `ctx.signal` (decision 65) |
 | 9B | `npm ci` runs from `tools/clean-clone.ts`, not in a guarded test process (decision 54) |
 | 3B | `HISTORY.frameGapMs` in `history.ts` still says 4,000. SPEC section 9 needs 5,000 |
 | 4B | `start.ts` passes `cesiumDir: join(root, 'node_modules/cesium/Build/Cesium')` to `createApp` (API-6) |

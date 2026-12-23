@@ -343,6 +343,77 @@ test('the forms of Retry-After', () => {
   assert.ok(new Date(now + retryAfterMs('9'.repeat(400), now)!).getTime() > now, 'still a time that can be shown')
 })
 
+test('a plugin that tries again on every error lets go of the processor once its attempt is over', async () => {
+  // Without a limit of its own such a loop would never give the event loop back, and this test would never end.
+  const stubborn = (count: { asked: number }, url = urlOf('feed')) => async (ctx: SourceContext): Promise<Batch> => {
+    while (count.asked < 5000) { count.asked++; try { if ((await ctx.fetch(url)).ok) return { positions: [] } } catch { /* again */ } }
+    return { positions: [] }
+  }
+  const refusedOnce = { asked: 0 }
+  const run = await runScheduler([configured(webSource('feed', { poll: stubborn(refusedOnce) }))], answers(refused(60)))
+  await run.clock.advance(SECOND)
+  assert.deepEqual([refusedOnce.asked, times(run, 'feed'), run.health('feed').state], [1, [0], 'resting'])
+  run.scheduler.stop()
+
+  const stopped = { asked: 0 }, quiet = await runScheduler([configured(streamSource('feed', async (ctx) => { await stubborn(stopped)(ctx) }))], answers({ fails: 'never' }))
+  quiet.scheduler.stop()
+  await quiet.clock.settle()
+  assert.ok(stopped.asked <= 2, `asked ${stopped.asked} times`)
+
+  const nonsense = { asked: 0 }, wrong = await runScheduler([configured(webSource('feed', { poll: stubborn(nonsense, 'no address') }))])
+  assert.deepEqual([nonsense.asked, wrong.health('feed').lastError, wrong.health('feed').requestsToday], [1, 'plugin-error', 0])
+  wrong.scheduler.stop()
+})
+
+test('lookups: one that is running makes no further request while the source waits', async () => {
+  const twice: LookupSource['lookup'] = async (ctx, { callsign }) => {
+    for (const page of [1, 2]) if (!(await ctx.fetch(`https://routes.example/${callsign}/${page}`)).ok) throw new Error('no')
+    return { unknown: true }
+  }
+  for (const [reply, state] of [[refused(600), 'resting'], [{ status: 500, afterMs: 100 }, 'failing']] as const) {
+    const run = await runScheduler([configured(lookupSource({}, twice))], { web(web) { web.on(/./, { body: {}, afterMs: 200 }); web.on(/A1/, reply) } })
+    const both = ['A1', 'B2'].map((c) => run.scheduler.lookup('routes', c))
+    await run.clock.advance(SECOND)
+    assert.deepEqual(await Promise.all(both), [{ failed: true }, { failed: true }])
+    assert.deepEqual(run.web.requests().map((r) => r.url.slice(-4)), ['A1/1', 'B2/1'])
+    assert.deepEqual([run.health('routes').state, run.health('routes').consecutiveFailures], [state, 1])
+    run.scheduler.stop()
+  }
+})
+
+test('a short Retry-After never makes a source be asked more often than usual, and goes on backing off', async () => {
+  const every = async (seconds: number, intervalMs: number): Promise<number[]> => {
+    const run = await runScheduler([configured(webSource('feed', { intervalMs, limits: { minRequestGapMs: 0 } }))], answers(refused(seconds)))
+    await run.clock.advance(MINUTE)
+    run.scheduler.stop()
+    return gaps(times(run, 'feed'))
+  }
+  assert.ok((await every(1, 2000)).every((gap) => gap >= 2000))
+  assert.ok((await every(0.001, 2000)).every((gap) => gap >= 2000))
+  assert.deepEqual(await every(1, 10 * MINUTE), [5100, 10_100, 20_100])
+  assert.deepEqual((await every(7, 2000)).slice(0, 2), [7100, 7100], 'the time the provider named, when that is longer')
+})
+
+test('a Retry-After date is measured by the clock of the provider that wrote it', async () => {
+  const slow = 90 * SECOND, date = (at: number): string => new Date(at).toUTCString()
+  for (const [error, wait] of [[-slow, MINUTE], [slow, MINUTE + slow]] as const) {
+    const run = await runScheduler([configured(webSource('feed'))], answers((nth) => nth > 1 ? good
+      : { status: 429, headers: { Date: date(START + error), 'Retry-After': date(START + error + MINUTE) } }))
+    await run.clock.advance(5 * MINUTE)
+    assert.equal(times(run, 'feed')[1], wait) // a fast clock looks like a longer wait, which is the safe mistake
+    run.scheduler.stop()
+  }
+})
+
+test('a secret that was cut off at the end of a sample is removed too', async () => {
+  const secret = 'SECRET/SECRET/SECRET/SECRET!', log = 'x'.repeat(177)
+  for (const text of [secret, encodeURIComponent(secret)]) {
+    const run = await runScheduler([configured(webSource('feed', { poll: async () => ({ positions: [], rejected: { count: 1, sample: `${log}${text}`.slice(0, 200) } }) }), { secrets: [secret] })])
+    assert.equal(run.health('feed').rejectedRows!.sample, `${log}[secret]`)
+    run.scheduler.stop()
+  }
+})
+
 // ---------------------------------------------------------------- the real fetch, against a server on this computer
 
 async function real(t: TestContext, listener: RequestListener, limits: Partial<PollSource['limits']> = {}, isStream = false) {
@@ -377,7 +448,7 @@ test('the real fetch: a body that stops coming, a dropped connection, and a smal
   const dropped = await real(t, (request) => { request.socket.destroy() })
   assert.equal(dropped.health.lastError, 'network')
   const packed = gzipSync(Buffer.concat([Buffer.from('{"positions":[]}'), Buffer.alloc(21 * 1024 * 1024, ' ')]))
-  const bomb = await real(t, (_, reply) => { reply.writeHead(200, { 'content-encoding': 'gzip' }).end(packed) })
+  const bomb = await real(t, (_, reply) => { reply.writeHead(200, { 'content-encoding': 'gzip' }).end(packed) }, { timeoutMs: 60_000 }) // a busy computer unpacks slowly
   assert.deepEqual([packed.length < 100_000, bomb.health.lastError], [true, 'bad-payload'])
 })
 

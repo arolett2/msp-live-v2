@@ -88,12 +88,19 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   let started = false, stopped = false
   let idle = true, cancelIdle: (() => void) | undefined
 
-  const runners: Runner[] = options.sources.map((setup) => ({
-    setup, config: setup.config, active: setup.enabled && !setup.standby, attempts: new Set(),
-    requests: createRequests({ sourceId: setup.source.id, limits: setup.source.limits, maxReplyBytes: SCHEDULE.maxReplyBytes, clock, fetch: options.fetch, counts }),
-    startedAt: undefined, outcome: undefined, failures: 0, backoffUntil: 0, blockedUntil: 0, cancelWake: undefined, nextAt: undefined,
-    outage: undefined, lastOkAt: undefined, dataAt: undefined, lastError: undefined, rejectedRows: undefined,
-  }))
+  const runners = options.sources.map((setup) => {
+    const r: Runner = {
+      setup, config: setup.config, active: setup.enabled && !setup.standby, attempts: new Set(),
+      requests: createRequests({
+        sourceId: setup.source.id, limits: setup.source.limits, maxReplyBytes: SCHEDULE.maxReplyBytes, clock, fetch: options.fetch, counts,
+        // For a lookup that is running when another one fails: its next page must not go out during the wait.
+        mustWait: () => clock.now() < Math.max(r.backoffUntil, r.blockedUntil) ? new RequestFailed(r.lastError ?? 'rate-limited', 'the source has to wait') : undefined,
+      }),
+      startedAt: undefined, outcome: undefined, failures: 0, backoffUntil: 0, blockedUntil: 0, cancelWake: undefined, nextAt: undefined,
+      outage: undefined, lastOkAt: undefined, dataAt: undefined, lastError: undefined, rejectedRows: undefined,
+    }
+    return r
+  })
   const find = (id: string): Runner => {
     const found = runners.find((r) => r.setup.source.id === id)
     if (!found) throw new Error(`there is no source "${id}"`)
@@ -227,10 +234,20 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     }
     const ctx: SourceContext = {
       config: r.config, pack, signal: abort.signal, now: clock.now, log: (message) => options.log(`${source.id}: ${clean(message, secrets)}`),
+      // Once the attempt is over a request never settles, whatever became of it. A rejection would be an unhandled one in
+      // whatever the plugin built on it and no longer waits for, and a plugin that tries again on every error would get
+      // one rejection after another without the rest of the server ever having a turn.
       fetch(url, init) {
-        attempt.pending++
-        attempt.cancelWatchdog?.()
-        const reply = r.requests.send(attempt, url, init?.headers).finally(() => { if (--attempt.pending === 0) watch() })
+        const reply = new Promise<Response>((resolve, reject) => {
+          if (attempt.over) return
+          attempt.pending++
+          attempt.cancelWatchdog?.()
+          const settle = (how: () => void): void => {
+            if (--attempt.pending === 0) watch()
+            if (!attempt.over) how()
+          }
+          r.requests.send(attempt, url, init?.headers).then((got) => settle(() => resolve(got)), (error) => settle(() => reject(error)))
+        })
         reply.catch(() => {})          // the plugin may not be waiting for this one; that must not end the process
         return reply
       },
@@ -289,12 +306,13 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     if (now >= r.backoffUntil) {
       const backoff = Math.min(SCHEDULE.longestRetryMs, SCHEDULE.firstRetryMs * 2 ** r.failures)
       r.failures++
-      // A 429 with a time is taken at its word, also when that is under 5 s: adsb.lol names the end of its minute.
-      const wait = retryInMs ?? (word === 'rate-limited' && retryAfterMs > 0 ? retryAfterMs : Math.max(backoff, retryAfterMs))
-      r.backoffUntil = now + wait
+      // A 429 with a time is taken at its word, also when that is under 5 s: adsb.lol names the end of its minute. But a
+      // source that refuses is never asked more often than one that answers.
+      const { source } = r.setup, isShort = word === 'rate-limited' && retryAfterMs > 0 && source.mode === 'poll'
+      r.backoffUntil = now + (retryInMs ?? Math.max(retryAfterMs, isShort ? Math.min(backoff, source.intervalMs) : backoff))
       const seconds = Math.ceil((Math.max(r.backoffUntil, restsUntil(r)) - now) / 1000)
       options.log(`${new Date(now).toISOString()} ${r.setup.source.id}: ${word} (${clean(message, r.setup.secrets)}); failure ${r.failures}, not asked for ${seconds} s`)
-    }
+    } else r.backoffUntil = Math.max(r.backoffUntil, now + retryAfterMs)
     r.requests.refuseQueued(failure)
     refresh()
     plan(r)
@@ -426,8 +444,13 @@ const rowsIn = (batch: unknown): number =>
 function clean(message: unknown, secrets: string[]): string {
   let text = String(message)
   // The longest first: one secret can be a part of another.
-  for (const secret of secrets.filter((s) => s !== '').sort((a, b) => b.length - a.length)) {
-    text = text.replaceAll(secret, '[secret]').replaceAll(encodeURIComponent(secret), '[secret]')
+  const forms = secrets.filter((s) => s !== '').flatMap((s) => [s, encodeURIComponent(s)]).sort((a, b) => b.length - a.length)
+  for (const form of forms) text = text.replaceAll(form, '[secret]')
+  // A sample was cut to its length before it came here, perhaps in the middle of a secret.
+  for (const form of forms) {
+    let kept = Math.min(form.length - 1, text.length)
+    while (kept >= 4 && !text.endsWith(form.slice(0, kept))) kept--
+    if (kept >= 4) text = `${text.slice(0, -kept)}[secret]`
   }
   return text.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[address]').replace(/\s+/g, ' ').slice(0, 200)
 }
