@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "regional",
+  "name": "Rear-engined regional jet",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:regional",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 29.9,
+    "span": 20
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.05,
+        0,
+        -1.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.05,
+        0,
+        -1.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        11.75
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      9.485,
+      1.596,
+      -1.665
+    ],
+    "rightWing": [
+      -9.485,
+      1.596,
+      -1.665
+    ],
+    "tail": [
+      0,
+      2.601,
+      -14.85
+    ],
+    "beacon": [
+      0,
+      3.18,
+      0.35
+    ],
+    "landing": [
+      0,
+      1,
+      12.35
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

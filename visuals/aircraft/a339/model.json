@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "a339",
+  "name": "Airbus A330-900",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "A339",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 63.7,
+    "span": 64
+  },
+  "wheels": [
+    {
+      "at": [
+        -5.34,
+        0,
+        -2.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        5.34,
+        0,
+        -2.65
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        26.15
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      31.656,
+      5.52,
+      -11.411
+    ],
+    "rightWing": [
+      -31.656,
+      5.52,
+      -11.411
+    ],
+    "tail": [
+      0,
+      6.41,
+      -31.75
+    ],
+    "beacon": [
+      0,
+      7.74,
+      -0.65
+    ],
+    "landing": [
+      0,
+      1.34,
+      26.75
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

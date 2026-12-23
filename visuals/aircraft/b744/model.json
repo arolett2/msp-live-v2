@@ -1,0 +1,93 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "b744",
+  "name": "Boeing 747-400",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "B744",
+      "fit": "exact"
+    },
+    {
+      "type": "B748",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 70.66,
+    "span": 64.44
+  },
+  "wheels": [
+    {
+      "at": [
+        -5.5,
+        0,
+        -2.27
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        5.5,
+        0,
+        -2.27
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        -1.9,
+        0,
+        -5.17
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        1.9,
+        0,
+        -5.17
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        23.13
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      31.15,
+      7.036,
+      -16.09
+    ],
+    "rightWing": [
+      -31.15,
+      7.036,
+      -16.09
+    ],
+    "tail": [
+      0,
+      7.801,
+      -35.23
+    ],
+    "beacon": [
+      0,
+      11.03,
+      -0.27
+    ],
+    "landing": [
+      0,
+      1.64,
+      23.73
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

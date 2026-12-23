@@ -1,0 +1,84 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "heli",
+  "name": "Helicopter",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "generic:heli",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 12.2,
+    "span": 10.2
+  },
+  "wheels": [
+    {
+      "at": [
+        1.05,
+        0,
+        -1.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        -1.05,
+        0,
+        -1.6
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        2.2
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      1.1,
+      1.55,
+      0
+    ],
+    "rightWing": [
+      -1.1,
+      1.55,
+      0
+    ],
+    "tail": [
+      0,
+      2.1,
+      -6.45
+    ],
+    "beacon": [
+      0,
+      3.5,
+      -6.05
+    ],
+    "landing": [
+      0,
+      1.25,
+      2.9
+    ]
+  },
+  "spinParts": [
+    {
+      "node": "rotor",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "turnsPerSecond": 6.5
+    }
+  ],
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

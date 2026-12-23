@@ -1,0 +1,77 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "e75s",
+  "name": "Embraer 175 (short wing)",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "E75S",
+      "fit": "exact"
+    },
+    {
+      "type": "E170",
+      "fit": "scaled"
+    }
+  ],
+  "sizeM": {
+    "length": 31.68,
+    "span": 26
+  },
+  "wheels": [
+    {
+      "at": [
+        -2.6,
+        0,
+        -2.16
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        2.6,
+        0,
+        -2.16
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        12.34
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      12.938,
+      2.72,
+      -3.117
+    ],
+    "rightWing": [
+      -12.938,
+      2.72,
+      -3.117
+    ],
+    "tail": [
+      0,
+      3.907,
+      -15.74
+    ],
+    "beacon": [
+      0,
+      4.65,
+      -0.16
+    ],
+    "landing": [
+      0,
+      1.02,
+      12.94
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}

@@ -1,0 +1,73 @@
+{
+  "modelVersion": 1,
+  "kind": "aircraft",
+  "id": "bcs3",
+  "name": "Airbus A220-300",
+  "priority": -100,
+  "file": "model.glb",
+  "draws": [
+    {
+      "type": "BCS3",
+      "fit": "exact"
+    }
+  ],
+  "sizeM": {
+    "length": 38.7,
+    "span": 35.1
+  },
+  "wheels": [
+    {
+      "at": [
+        -3.35,
+        0,
+        -0.45
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        3.35,
+        0,
+        -0.45
+      ],
+      "main": true
+    },
+    {
+      "at": [
+        0,
+        0,
+        14.385
+      ],
+      "main": false
+    }
+  ],
+  "lights": {
+    "leftWing": [
+      17.55,
+      3.448,
+      -2.943
+    ],
+    "rightWing": [
+      -17.55,
+      3.448,
+      -2.943
+    ],
+    "tail": [
+      0,
+      4.527,
+      -19.25
+    ],
+    "beacon": [
+      0,
+      5.25,
+      1.55
+    ],
+    "landing": [
+      0,
+      1.06,
+      14.985
+    ]
+  },
+  "credit": "Made for this project by tools/build-models",
+  "licence": "MIT"
+}
