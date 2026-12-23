@@ -107,7 +107,8 @@ acceptance('MOT-3', 'a correction fades over 2 s: no step, no overshoot', { samp
 })
 
 acceptance('MOT-3', 'after an outage it eases to its new place in about 1 s; after a jump it is there at once', { samples: 200 }, (check) => {
-  const pack = testPack('testfield'), runway = runwayOf(pack), way = level(200, 90)
+  const pack = testPack('testfield'), runway = runwayOf(pack), climbMps = 4
+  const way = course({ alongM: -20_000, speedMps: 200 * KT }, 90, (_, s) => ({ accelerationMps2: 0, heightM: 1500 + climbMps * s, onSurface: false }))
   const all = reports(pack, runway, way, { everyMs: 2000, lagMs: () => 500, only: (s) => s <= 20 || s >= 60 }), back = all.find((r) => r.seconds >= 60)!
   for (const kind of ['easeFast', 'jump'] as const) {
     let gap = NaN, last = NaN, frames = 0, told = false
@@ -115,15 +116,20 @@ acceptance('MOT-3', 'after an outage it eases to its new place in about 1 s; aft
     fly(pack, [{ aircraft: [flyer('narrowbody')], reports: all }], 75, ({ pose, before, seconds, latest }) => {
       if (latest.seconds < 60) return
       const behind = way.at(seconds).alongM - runway.where(pose).alongM, since = seconds - 60.5
+      const under = way.at(seconds).heightM - pose.wheelHeightM
       if (Number.isNaN(gap)) gap = way.at(seconds).alongM - runway.where(before!).alongM
       if (kind === 'jump') {
-        if (!before || left.size === 0) { assert.ok(Math.abs(behind) < 1, `at its place in the first frame: ${behind} m behind`); left.set(0, 0) }
+        if (!before || left.size === 0) { assert.ok(Math.abs(behind) < 1, `at its place in the first frame: ${behind} m behind`); assert.ok(Math.abs(under) < 1, `and at its height: ${under} m under`); left.set(0, 0) }
         // From there it trails again, by up to 0.45 s of flight.
         assert.ok(behind > -1 && behind < 50, `and it stays there: ${behind} m`)
       } else {
-        if (frames === 0) { assert.ok(gap > 2500, `held through the outage: ${gap} m`); assert.ok(behind > 0.85 * gap, `no leap in the first frame: ${behind} of ${gap} m left`) }
+        if (frames === 0) { assert.ok(gap > 2500, `held through the outage: ${gap} m`); assert.ok(behind > 0.85 * gap, `no leap in the first frame: ${behind} of ${gap} m left`)
+          const missed = way.at(seconds).heightM - before!.wheelHeightM
+          assert.ok(missed > 60 && under > 0.85 * missed, `nor in height: ${under} of ${missed} m left`)
+        }
         else assert.ok(behind <= last + 1 && behind > -1, `it closes in without passing: ${behind} m after ${since.toFixed(2)} s`)
         for (const mark of [0.2, 1, 2.5]) if (since >= mark && !left.has(mark)) left.set(mark, behind / gap)
+        if (since > 4) assert.ok(Math.abs(under) < 4, `at its height after 4 s: ${under} m under`)
       }
       last = behind
       frames++

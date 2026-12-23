@@ -2,7 +2,7 @@
 // it, and a run of motion over those reports. Nothing here comes from a recording. The arithmetic is written out here on
 // purpose, not imported from the code under test.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AcceptedPosition, AircraftId, AircraftKind, AircraftModel, AirportPack, Flight, Ms, RunwayEnd, Vec3 } from '@msp-live/model'
@@ -162,6 +162,7 @@ export const kindOf = (generic: string): AircraftKind => generic === 'heli' || g
 
 export function bundledModels(): AircraftModel[] {
   const dir = join(repositoryRoot, 'visuals/aircraft')
+  assert.ok(existsSync(dir), 'visuals/aircraft is there')
   return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
     .map((entry) => JSON.parse(readFileSync(join(dir, entry.name, 'model.json'), 'utf8')) as AircraftModel)
     .filter((model) => model.priority === -100)

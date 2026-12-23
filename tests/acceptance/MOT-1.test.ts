@@ -346,6 +346,7 @@ acceptance('MOT-1', 'roll, rotation and climb of every type', { samples: 40_000,
       if (rotated === undefined && pose.attitude > 0.5 * DEG) rotated = seconds
       if (pose.rotationDrawnAt !== undefined && rotated !== undefined) assert.ok(rotated - (pose.rotationDrawnAt - START) / 1000 < 2, `the noted rotation is the drawn one: ${say()}`)
       if (seconds < airborneAt) assert.ok(pose.onSurface && pose.gearDown, `on the runway, gear down: ${say()}`)
+      if (seconds > airborneAt + 12) assert.ok(!pose.gearDown, `climbing, gear up: ${say()}`)
       for (const shape of shapes) {
         const { main, nose, wrong } = wheelsOf(shape, pose), where = sayFrame(shape, frame, along)
         worst.see('wheelHeights against our own sums', wrong, where)
@@ -365,6 +366,15 @@ acceptance('MOT-1', 'roll, rotation and climb of every type', { samples: 40_000,
     worst.atMost(0.4, 'height change in a frame')
     worst.atMost(0.25, 'attitude change in a frame, degrees')
   }
+})
+
+acceptance('MOT-1', 'gear up in cruise, from the first frame on', { samples: 1000 }, (check) => {
+  const pack = testPack('testfield'), way = course({ alongM: 0, speedMps: 280 * KT }, 20, () => ({ accelerationMps2: 0, heightM: 3000, onSurface: false }))
+  for (const generic of ['widebody', 'narrowbody', 'bizjet'])
+    fly(pack, [{ aircraft: [flyer(generic)], reports: reports(pack, runwayOf(pack), way, { ...quick, status: () => status('passing', 'level') }) }], way.endsS, ({ pose, seconds }) => {
+      assert.ok(!pose.gearDown && !pose.onSurface, `a ${generic} in cruise at ${seconds} s`)
+      check.sample()
+    })
 })
 
 acceptance('MOT-1', 'a rejected take-off puts the nose down again and never leaves the ground', { samples: 1000 }, (check) => {

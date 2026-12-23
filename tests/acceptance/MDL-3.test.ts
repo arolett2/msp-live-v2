@@ -219,6 +219,7 @@ const run = promisify(execFile)
 const COPIED = ['airports', 'packages', 'sources', 'spec', 'tools', 'visuals', 'package.json', 'tsconfig.json']
 function copyOfRepository(name: string): string {
   const root = temporaryFolder(name)
+  for (const entry of COPIED) assert.ok(existsSync(join(repositoryRoot, entry)), `the repository has ${entry}`)
   for (const entry of COPIED) cpSync(join(repositoryRoot, entry), join(root, entry), { recursive: true })
   return root
 }
@@ -264,7 +265,13 @@ acceptance('MDL-3', 'the models and the airport can be made again', { samples: 3
     assert.equal(after.geometry.gates.length, gates.length, 'the gate that went is gone, and one without a name is not a gate')
     assert.ok(!after.geometry.terminals.some((t) => t.name === 'Not A Terminal'), 'other buildings are left out')
     assert.deepEqual(after.geometry.runways.map((r) => [r.ref, r.widthM, r.coords.length]), runways.map((r) => [r.ref, r.widthM, r.coords.length]), 'the runways')
-    assert.deepEqual({ ...after, geometry: 0, licences: 0 }, { ...before, geometry: 0, licences: 0 }, 'the rest of the pack is left alone')
+    assert.deepEqual({ ...after, geometry: 0, licences: 0, runwayEnds: 0 }, { ...before, geometry: 0, licences: 0, runwayEnds: 0 }, 'the rest of the pack is left alone')
+    // Kept or worked out again from the same runways: either way the same ends.
+    assert.equal(after.runwayEnds.length, before.runwayEnds.length)
+    for (const end of before.runwayEnds) {
+      const now = after.runwayEnds.find((e) => e.name === end.name)
+      assert.ok(now && now.runway === end.runway && same(now.threshold, end.threshold) && Math.abs(now.trueBearingDeg - end.trueBearingDeg) < 0.05 && Math.abs(now.lengthM - end.lengthM) < 2, `runway end ${end.name}`)
+    }
     assert.ok(after.licences.some((l) => /openstreetmap/i.test(`${l.origin} ${l.url ?? ''}`) && /ODbL/i.test(l.licence)), 'its origin and licence are kept')
     check.sample()
   })
