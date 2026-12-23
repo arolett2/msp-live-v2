@@ -21,7 +21,7 @@ export const HISTORY = {
 export interface HistoryStore {
   offer(frame: () => RecordedFrame): boolean // never two within 5 s; calls `frame` only when one is due
   add(frame: RecordedFrame): void      // always, in time order; for simulated history and the tools
-  addMovements(movements: Movement[]): void // same id: the newer replaces the older
+  addMovements(movements: Movement[]): void // same id: the newer replaces the older; the same event under another id only lengthens it
   range(from: Ms, to: Ms): RecordedFrame[] // no length limit; the API sets it
   movements(): Movement[]              // newest first, clipped to what is still recorded
   index(): Omit<HistoryIndex, keyof Envelope>
