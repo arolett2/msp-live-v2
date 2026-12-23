@@ -269,6 +269,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     },
   }
   afterSeeding.set(engine, () => {
+    detector.closeClips()
     for (const id of aircraft.keys()) unheard.set(id, true)
     unheardUntil = undefined
   })
