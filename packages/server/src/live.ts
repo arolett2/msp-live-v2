@@ -10,11 +10,11 @@ export interface LiveContent { flights: ReadonlyMap<AircraftId, Flight>; state: 
 export interface LiveChange { upsert: Flight[]; remove: AircraftId[]; state: Partial<LiveState> }
 
 // What turns `before` into `after`, compared by value; undefined when nothing differs. State fields are whole or absent.
+// `clockHeld` is for snapshots only.
 export const diffLive = (before: LiveContent, after: LiveContent): LiveChange | undefined => {
   const upsert = [...after.flights.values()].filter((flight) => !isDeepStrictEqual(before.flights.get(flight.aircraftId), flight))
   const remove = [...before.flights.keys()].filter((id) => !after.flights.has(id))
-  const { clockHeld: _, ...state } = after.state
-  const changed = Object.fromEntries(Object.entries(state).filter(([name, value]) => !isDeepStrictEqual(before.state[name as keyof LiveState], value)))
+  const changed = Object.fromEntries(Object.entries(after.state).filter(([name, value]) => name !== 'clockHeld' && !isDeepStrictEqual(before.state[name as keyof LiveState], value)))
   return upsert.length || remove.length || Object.keys(changed).length ? { upsert, remove, state: changed } : undefined
 }
 
@@ -41,7 +41,7 @@ export const createLive = (options: {
     const sources = health()
     return {
       counts: countRoles(flights.values()), runwaysInUse: picture.runwaysInUse(now), positions: positionsState(sources), sources,
-      ...(options.visualsVersion ? { visualsVersion: options.visualsVersion() } : {}), ...(options.clockHeld?.() ? { clockHeld: true } : {}),
+      ...(options.visualsVersion ? { visualsVersion: options.visualsVersion() } : {}),
     }
   }
 
@@ -81,7 +81,8 @@ export const createLive = (options: {
       remember(flights, now)
       return change
     },
-    content: () => content,
+    // Asked for each time: while the clock is held nothing updates.
+    content: () => (options.clockHeld?.() ? { ...content, state: { ...content.state, clockHeld: true } } : content),
     track: (id) => [...seen.get(id) ?? []],
   }
 }

@@ -1,0 +1,12 @@
+diff --git a/packages/server/src/scheduler.ts b/packages/server/src/scheduler.ts
+index eef9376..b3900af 100644
+--- a/packages/server/src/scheduler.ts
++++ b/packages/server/src/scheduler.ts
+@@ -238,7 +238,6 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
+     const blame = (error: unknown): void => attempt.refused(whyFailed(error, attempt))
+     watch()
+     new Promise<T>((resolve) => resolve(ask(ctx, attempt))).then((value) => {
+-      if (attempt.over) return
+       let checked: U
+       try { checked = check(value) } catch (error) { blame(error); return }
+       use(attempt, checked)
