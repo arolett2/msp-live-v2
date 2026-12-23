@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import { request as httpRequest } from 'node:http'
+import type { IncomingHttpHeaders } from 'node:http'
+import { connect } from 'node:net'
+import { after, test } from 'node:test'
+import { brotliDecompressSync, createGunzip, gunzipSync } from 'node:zlib'
+import { StartupError, listen } from '@msp-live/server'
+import type { ApiRequest, ApiResponse, Handle, StreamSink } from '@msp-live/server'
+
+const cleanups: (() => Promise<void>)[] = []
+after(async () => { for (const cleanup of cleanups) await cleanup() })
+async function serve(handle: Handle) {
+  const server = await listen(handle, { port: 0, bind: '127.0.0.1' })
+  cleanups.push(() => server.close())
+  return server
+}
+interface Reply { status: number; headers: IncomingHttpHeaders; body: Buffer }
+const ask = (port: number, options: { path?: string; method?: string; headers?: Record<string, string>; body?: string } = {}) => new Promise<Reply>((resolve, reject) => {
+  const request = httpRequest({ host: '127.0.0.1', port, path: options.path ?? '/', method: options.method ?? 'GET', headers: options.headers ?? {}, agent: false }, (response) => {
+    const chunks: Buffer[] = []
+    response.on('data', (chunk: Buffer) => chunks.push(chunk)).on('error', reject)
+    response.on('end', () => resolve({ status: response.statusCode!, headers: response.headers, body: Buffer.concat(chunks) }))
+  })
+  request.on('error', reject)
+  request.end(options.body)
+})
+async function until(what: string, done: () => boolean): Promise<void> {
+  for (let i = 0; i < 1000; i++) { if (done()) return; await new Promise((resolve) => setTimeout(resolve, 10)) }
+  assert.fail(`never happened: ${what}`)
+}
+
+test('passes the request on exactly as sent, and sends the reply', async () => {
+  const seen: ApiRequest[] = []
+  const { port, url } = await serve(async (request) => { seen.push(request); return { status: 201, headers: { 'x-test': 'yes', 'cache-control': 'no-store' }, body: 'made' } })
+  const reply = await ask(port, { path: '/a/%2e%2e/../b?x=%00', method: 'POST', headers: { 'X-Mixed': 'Case' }, body: 'text é' })
+  assert.deepEqual([reply.status, reply.headers['x-test'], reply.body.toString()], [201, 'yes', 'made'])
+  assert.deepEqual([seen[0]!.method, seen[0]!.target, seen[0]!.headers['x-mixed'], seen[0]!.body], ['POST', '/a/%2e%2e/../b?x=%00', 'Case', 'text é'])
+  await ask(port)
+  assert.equal('body' in seen[1]!, false)
+  assert.equal(url, `http://localhost:${port}`)
+})
+
+test('refuses headers over 8 KB and a body over 4 KB, and takes what is just under', async () => {
+  let calls = 0
+  const { port } = await serve(async () => { calls++; return { status: 200, headers: { 'cache-control': 'no-store' }, body: 'ok' } })
+  const errorCode = (reply: Reply): unknown => (JSON.parse(reply.body.toString()) as { error: { code: unknown } }).error.code
+  assert.equal((await ask(port, { method: 'POST', body: 'x'.repeat(4096) })).status, 200)
+  assert.equal((await ask(port, { headers: { 'x-long': 'x'.repeat(8000) } })).status, 200)
+  assert.equal(calls, 2)
+  for (const length of [4097, 3_000_000]) {
+    const large = await ask(port, { method: 'POST', body: 'x'.repeat(length) })
+    assert.deepEqual([large.status, errorCode(large)], [413, 'too-large'])
+  }
+  const headers = await ask(port, { headers: { 'x-long': 'x'.repeat(8192) } })
+  assert.deepEqual([headers.status, errorCode(headers)], [431, 'too-large'])
+  assert.equal((await ask(port, { headers: { 'x-long': 'x'.repeat(50_000) } })).status, 431)
+  assert.equal(calls, 2)
+})
+
+test('compresses text and models, not small or packed files, and obeys what the client accepts', async () => {
+  const text = 'a line of text\n'.repeat(1000)
+  const types: Record<string, string> = { '/page': 'text/html; charset=utf-8', '/model': 'model/gltf-binary', '/picture': 'image/jpeg', '/small': 'text/css', '/data': 'application/json' }
+  const { port } = await serve(async ({ target }) => ({
+    status: 200, headers: { 'content-type': types[target]!, 'cache-control': target === '/data' ? 'no-store' : 'no-cache' }, body: target === '/small' ? 'a{}' : text,
+  }))
+  const get = (path: string, encoding: string) => ask(port, { path, headers: { 'accept-encoding': encoding } })
+  const page = await get('/page', 'gzip, deflate, br')
+  assert.equal(page.headers['content-encoding'], 'br')
+  assert.equal(brotliDecompressSync(page.body).toString(), text)
+  assert.equal(Number(page.headers['content-length']), page.body.length)
+  const again = await get('/page', 'br')
+  assert.deepEqual(again.body, page.body)
+  const zipped = await get('/model', 'gzip')
+  assert.equal(zipped.headers['content-encoding'], 'gzip')
+  assert.equal(gunzipSync(zipped.body).toString(), text)
+  assert.equal((await get('/data', 'br, gzip')).headers['content-encoding'], 'gzip')
+  for (const [path, encoding] of [['/picture', 'br, gzip'], ['/small', 'br, gzip'], ['/page', 'br;q=0, gzip;q=0.0'], ['/page', 'identity']] as const) {
+    const plain = await get(path, encoding)
+    assert.equal(plain.headers['content-encoding'], undefined, `${path} ${encoding}`)
+    assert.equal(plain.body.toString(), path === '/small' ? 'a{}' : text)
+  }
+  const head = await ask(port, { path: '/page', method: 'HEAD', headers: { 'accept-encoding': 'br' } })
+  assert.deepEqual([head.body.length, head.headers['content-length']], [0, page.headers['content-length']])
+})
+
+test('a file has an ETag, a repeat costs no body, and a changed file has another', async () => {
+  let body = 'x'.repeat(2000), status = 200, cache = 'no-cache'
+  const { port } = await serve(async () => ({ status, headers: { 'content-type': 'text/css', 'cache-control': cache }, body }))
+  const etag = (await ask(port)).headers.etag!
+  assert.ok(etag)
+  for (const known of [etag, `"other", ${etag}`, etag.replace('W/', ''), '*']) {
+    const repeat = await ask(port, { headers: { 'if-none-match': known, 'accept-encoding': 'br' } })
+    assert.deepEqual([repeat.status, repeat.body.length, repeat.headers.etag, repeat.headers['cache-control']], [304, 0, etag, 'no-cache'], known)
+  }
+  body += 'y'
+  const changed = await ask(port, { headers: { 'if-none-match': etag } })
+  assert.deepEqual([changed.status, changed.body.length], [200, 2001])
+  assert.notEqual(changed.headers.etag, etag)
+  status = 404
+  assert.equal((await ask(port)).headers.etag, undefined)
+  status = 200; cache = 'no-store'
+  assert.equal((await ask(port, { headers: { 'if-none-match': '*' } })).status, 200)
+})
+
+const streaming = (onOpen: (sink: StreamSink) => () => void): Handle => async (): Promise<ApiResponse> => ({ status: 200, headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }, stream: onOpen })
+
+for (const encoding of ['identity', 'gzip']) {
+  test(`a stream delivers each message at once (${encoding}), and tells when the client leaves`, async () => {
+    let sink: StreamSink | undefined, ended = 0
+    const { port } = await serve(streaming((opened) => { sink = opened; opened.send('first\n'); return () => { ended++ } }))
+    let text = ''
+    const request = httpRequest({ host: '127.0.0.1', port, agent: false, headers: { 'accept-encoding': encoding } }, (response) => {
+      assert.equal(response.headers['content-encoding'], encoding === 'gzip' ? 'gzip' : undefined)
+      const plain = encoding === 'gzip' ? response.pipe(createGunzip()) : response
+      plain.on('data', (chunk: Buffer) => { text += chunk })
+      response.on('error', () => {})
+    })
+    request.on('error', () => {})
+    request.end()
+    await until('first', () => text === 'first\n')
+    sink!.send('second\n')
+    await until('second', () => text === 'first\nsecond\n')
+    await until('nothing left behind', () => sink!.behindBytes() === 0)
+    request.destroy()
+    await until('the end', () => ended === 1)
+    sink!.send('to nobody')
+    sink!.close()
+    assert.equal(ended, 1)
+  })
+
+  test(`a client that stops reading is seen to fall behind and can be cut off (${encoding})`, async () => {
+    let sink: StreamSink | undefined, ended = 0
+    const { port } = await serve(streaming((opened) => { sink = opened; return () => { ended++ } }))
+    const socket = connect(port, '127.0.0.1')
+    socket.on('error', () => {})
+    socket.pause()
+    socket.write(`GET / HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: ${encoding}\r\n\r\n`)
+    await until('open', () => sink !== undefined)
+    // Text that does not compress, or the client would never fall behind.
+    for (let i = 0; i < 400 && sink!.behindBytes() < 2 ** 21; i++) {
+      sink!.send(Buffer.from(crypto.getRandomValues(new Uint8Array(49_152))).toString('base64'))
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    assert.ok(sink!.behindBytes() >= 2 ** 21)
+    sink!.close()
+    await until('cut off', () => ended === 1)
+    socket.destroy()
+  })
+}
+
+test('close ends open streams and may be called twice; the port is free afterwards', async () => {
+  let ended = 0
+  const server = await serve(streaming((sink) => { sink.send('x'); return () => { ended++ } }))
+  const whole = ask(server.port)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await Promise.all([server.close(), server.close()])
+  assert.equal((await whole).body.toString(), 'x')
+  assert.equal(ended, 1)
+  const next = await listen(async () => ({ status: 200, headers: {} }), { port: server.port, bind: '127.0.0.1' })
+  await next.close()
+})
+
+test('HEAD on a stream sends the headers and opens nothing', async () => {
+  const { port } = await serve(streaming(() => assert.fail('opened')))
+  const reply = await ask(port, { method: 'HEAD' })
+  assert.deepEqual([reply.status, reply.headers['content-type']], [200, 'text/event-stream'])
+})
+
+test('a failing handler gives 500 without the reason', async () => {
+  const { port } = await serve(async () => { throw new Error('/secret/path') })
+  const reply = await ask(port)
+  assert.equal(reply.status, 500)
+  assert.doesNotMatch(reply.body.toString(), /secret/)
+})
+
+test('a port in use is a plain sentence', async () => {
+  const { port } = await serve(async () => ({ status: 200, headers: {} }))
+  await assert.rejects(listen(async () => ({ status: 200, headers: {} }), { port, bind: '127.0.0.1' }),
+    (error) => error instanceof StartupError && error.message.includes(`Port ${port} is already in use`))
+  await assert.rejects(listen(async () => ({ status: 200, headers: {} }), { port: 0, bind: '192.0.2.1' }), StartupError)
+})
