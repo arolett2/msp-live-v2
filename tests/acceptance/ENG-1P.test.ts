@@ -9,7 +9,7 @@ import { acceptance, testPack } from '../harness/index.ts'
 import type { Check } from '../harness/index.ts'
 import { accepted, follow, given, inputOf, placeIn, statusOf, takeoffOf } from './support/engine-tracks.ts'
 import type { Report, Who } from './support/engine-tracks.ts'
-import { createOldRules, oldModules } from './support/old-rules.ts'
+import { createOldRules, oldFault, oldModules } from './support/old-rules.ts'
 import { filesIn, lines, readJson, reportFrom, whoIs } from './support/recordings.ts'
 import type { FeedRow } from './support/recordings.ts'
 
@@ -65,7 +65,7 @@ const sameAsBefore = async (check: Check, name: string, pack: AirportPack, track
       if (slowFlyer) { assert.notEqual(status.role.value, 'ground'); continue }
       const vehicle = was[0]!.role === 'vehicle', where = `${name}, report ${i} of ${track.length}`
       const either = (field: string, value: unknown, of: (s: (typeof was)[number]) => unknown): void =>
-        assert.ok(was.some((s) => of(s) === value), `${where}: ${field} was ${was.map(of).join(' or ')}, is ${value}`)
+        assert.ok(was.some((s) => of(s) === value || oldFault(field, s, status, report) !== undefined), `${where}: ${field} was ${was.map(of).join(' or ')}, is ${value}`)
       either('role', status.role.value, (s) => s.role)
       either('phase', status.phase.value, (s) => s.phase)
       either('goAround', status.goAround, (s) => s.goAround)

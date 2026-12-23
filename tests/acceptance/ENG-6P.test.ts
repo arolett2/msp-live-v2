@@ -6,7 +6,7 @@ import type { AircraftId, Movement, Ms } from '@msp-live/model'
 import { acceptance, testPack } from '../harness/index.ts'
 import { inputOf, placeIn, statusOf, takeoffOf } from './support/engine-tracks.ts'
 import type { Report } from './support/engine-tracks.ts'
-import { createOldRules } from './support/old-rules.ts'
+import { createOldRules, oldFault } from './support/old-rules.ts'
 import type { OldMovement } from './support/old-rules.ts'
 import { lines, reportFrom, whoIs } from './support/recordings.ts'
 import type { FeedRow } from './support/recordings.ts'
@@ -29,13 +29,13 @@ const onAnEdge = (pack: ReturnType<typeof testPack>, r: Report): boolean => r.gr
   return Math.abs(Math.abs(across) - 45) < EDGE_M || Math.abs(along + 100) < EDGE_M || Math.abs(along - end.lengthM - 100) < EDGE_M || Math.abs(off - 25) < EDGE_DEG
 })
 
-acceptance('ENG-6P', 'on a recorded morning at least 99% of reports get the old status, and every other one is explained by C-02', { samples: 200_000, timeoutMs: 8 * 60_000 }, async (check) => {
+acceptance('ENG-6P', 'on a recorded morning at least 99% of reports get the old status, and every other one is explained', { samples: 200_000, timeoutMs: 8 * 60_000 }, async (check) => {
   const pack = testPack('kmsp'), engine = createEngine(pack)
   const old = await createOldRules('eng-6p', { runwayFirst: true, elevationFt: pack.elevationMslFt })
   interface Seen { t: Ms; high: number; slowFlyer: boolean }
   const seen = new Map<AircraftId, Seen>()
   const oldMovements: (OldMovement & { id: AircraftId })[] = [], newMovements = new Map<string, Movement>()
-  const wrong = new Map<string, number>(), examples: string[] = []
+  const wrong = new Map<string, number>(), faults = new Map<string, number>(), examples: string[] = []
   let reports = 0, different = 0, slow = 0, edge = 0, runwayChecks = 0
   const latest = new Map<string, Ms>()  // each feed's newest frame
 
@@ -80,6 +80,8 @@ acceptance('ENG-6P', 'on a recorded morning at least 99% of reports get the old 
         if (aircraft.slowFlyer) slow++
         else if (fields.every((field) => EDGE_FIELDS.includes(field)) && onAnEdge(pack, report)) edge++
         else for (const field of fields) {
+          const fault = oldFault(field, was, status, report)
+          if (fault) { faults.set(fault, (faults.get(fault) ?? 0) + 1); continue }
           wrong.set(field, (wrong.get(field) ?? 0) + 1)
           if (examples.length < 12) examples.push(`${field}: ${then[field]} is now ${now[field]}`)
         }
@@ -100,8 +102,10 @@ acceptance('ENG-6P', 'on a recorded morning at least 99% of reports get the old 
 
   const percent = (100 * (reports - different)) / reports
   assert.ok(percent >= 99, `${percent.toFixed(2)}% of ${reports} reports are the same; ${JSON.stringify([...wrong])}\n${examples.join('\n')}`)
-  assert.deepEqual(Object.fromEntries(wrong), {}, `${different} of ${reports} differ, ${slow} of them by C-02 and ${edge} on the edge of a runway; the others belong to no row of section 3:\n${examples.join('\n')}`)
+  assert.deepEqual(Object.fromEntries(wrong), {}, `${different} of ${reports} differ, ${slow} of them by C-02, ${edge} on the edge of a runway, ${JSON.stringify([...faults])} by faults of the old app; the others belong to no row of section 3:\n${examples.join('\n')}`)
 
+  console.log(`${reports} reports: ${percent.toFixed(2)}% the same; ${slow} differ by C-02, ${edge} on the edge of a runway, by faults of the old app ${JSON.stringify([...faults])}`)
+  for (const [fault, count] of faults) assert.ok(count <= reports / 400, `${count} reports: ${fault}`)
   assert.ok(edge <= reports / 10_000, `${edge} reports on the edge of a runway: too many for rounding`)
 
   // The movements of that morning: the same ones, at the same reports.

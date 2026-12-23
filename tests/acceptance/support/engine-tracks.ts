@@ -20,7 +20,7 @@ export interface Report extends Point {
 }
 export interface Who { id: AircraftId; callsign?: string; registration?: string; typeCode?: string; category?: string }
 
-export const JET: Who = { id: 'icao:f00001', callsign: 'TST101', registration: 'N101TS', typeCode: 'A320', category: 'A3' }
+export const JET: Who = { id: 'icao:f00001', callsign: 'TST101', registration: 'N0TEST', typeCode: 'A320', category: 'A3' }
 
 // exactOptionalPropertyTypes: a missing value is an absent field.
 export const given = <T extends object>(values: T): { [K in keyof T]: Exclude<T[K], undefined> } =>

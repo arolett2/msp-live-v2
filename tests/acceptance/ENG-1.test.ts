@@ -305,7 +305,7 @@ acceptance('ENG-1', 'twin: an arrival is never a take-off, and is recorded once 
     const [movement, ...more] = engine.takeMovements()
     assert.ok(movement && more.length === 0, 'one landing')
     assert.equal(movement.id, `${JET.id}.${contact}.arrival`)
-    assert.deepEqual([movement.runway, movement.t, movement.notBefore, movement.since, movement.partial, movement.simulated, movement.registration, movement.typeCode], [runway, contact, contact - 5000, T0, false, false, 'N101TS', 'A320'])
+    assert.deepEqual([movement.runway, movement.t, movement.notBefore, movement.since, movement.partial, movement.simulated, movement.registration, movement.typeCode], [runway, contact, contact - 5000, T0, false, false, 'N0TEST', 'A320'])
     assert.ok(movement.end >= contact)
   }
 })

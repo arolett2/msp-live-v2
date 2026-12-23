@@ -6,7 +6,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { AircraftId, Direction, Ms, Phase, Role, TakeoffState } from '@msp-live/model'
+import type { AircraftId, Direction, Ms, Phase, RecordedStatus, Role, TakeoffState } from '@msp-live/model'
 import { oldAppFile, temporaryFolder } from '../../harness/index.ts'
 import type { Report, Who } from './engine-tracks.ts'
 
@@ -63,6 +63,22 @@ export interface OldRules {
   status(id: AircraftId): OldStatus
   remove(id: AircraftId): void
   linedUpWith(): Map<string, Ms>       // runway end to the last report that was lined up with it
+}
+
+// Three small faults of the old app that the truth table in docs/ARCHITECTURE.md ("What the truth means") does not allow,
+// so that ENG-2 and the old answers can not both be met. Each is narrow: anything else must be the old answer.
+export const oldFault = (field: string, was: OldStatus, now: RecordedStatus, report: Report): string | undefined => {
+  const flying = report.ground !== 'ground'
+  // The roll had made it a departure; at the first report of the climb it was "on the ground" again, for one report.
+  if (field === 'role' && flying && was.role === 'ground' && was.takeoff === 'airborne' && now.role.value === 'departing') return 'ground again at lift-off'
+  // The flag had cleared and the wheels were still down.
+  if (field === 'liftedOffHere' && flying && was.liftedOffHere && !now.liftedOffHere && was.takeoff === 'roll' && now.takeoff?.phase === 'roll') return 'lifted off while rolling'
+  // Seen here on the ground only at 60 kt or more, as in a touch-and-go: its lift-off was not counted as one from here.
+  if (field === 'liftedOffHere' && flying && !was.liftedOffHere && was.landedHere && now.liftedOffHere) return 'touch-and-go'
+  // First heard climbing out low. The rule has a word for it, 'climb', but the page marked the aircraft as one that had
+  // been flying before it asked the rule, so the word was never used.
+  if (field === 'takeoff' && flying && was.takeoff === 'none' && now.takeoff?.phase === 'climb' && was.role !== 'arriving') return 'climb never said'
+  return undefined
 }
 
 const ROLE: Record<string, Role> = { arr: 'arriving', dep: 'departing', gnd: 'ground', air: 'passing', veh: 'vehicle' }
