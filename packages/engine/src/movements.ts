@@ -15,7 +15,7 @@ export const MOVEMENT = {
 export interface MovementSample {
   t: Ms; lat: number; lon: number
   onGround: boolean
-  altFt?: number                       // absent on the ground
+  altFt?: number                       // altitude above sea level, as reported (pressure altitude first); absent on the ground
   groundSpeedKt: number
   verticalRateFpm?: number
   trackDeg?: number
@@ -29,6 +29,10 @@ export interface MovementDetector {
 }
 
 // ---------------------------------------------------------------- wheels down, wheels up
+
+// A sample's altitude is above sea level, as the source gave it; the limits in MOVEMENT are heights above the field.
+export const aboveField = (sample: MovementSample, pack: Pick<AirportPack, 'elevationMslFt'>): MovementSample =>
+  sample.altFt === undefined ? sample : { ...sample, altFt: sample.altFt - pack.elevationMslFt }
 
 type Seen = Pick<MovementSample, 't' | 'lat' | 'lon' | 'onGround' | 'altFt'>
 const seen = ({ t, lat, lon, onGround, altFt }: MovementSample): Seen => ({ t, lat, lon, onGround, ...(altFt === undefined ? {} : { altFt }) })
@@ -113,7 +117,8 @@ export const createMovementDetector = (pack: AirportPack, options: { simulated?:
     ...(sample.typeCode === undefined ? {} : { typeCode: sample.typeCode }),
   })
 
-  const step = (aircraftId: AircraftId, sample: MovementSample): Movement | undefined => {
+  const step = (aircraftId: AircraftId, reported: MovementSample): Movement | undefined => {
+    const sample = aboveField(reported, pack)
     const { t, callsign, groundSpeedKt, altFt } = sample
     if (sample.category === 'C1' || sample.category === 'C2') return undefined
     let track = tracks.get(aircraftId)

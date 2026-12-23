@@ -6,7 +6,7 @@
 // and a lift-off at least 4 min later. Nothing else ends one: not a callsign, midnight, an hour file or a restart.
 import { createField } from '@msp-live/model'
 import type { AircraftId, AirportPack, Direction, Field, Ms } from '@msp-live/model'
-import { MOVEMENT, stepWheels } from './movements.ts'
+import { MOVEMENT, aboveField, stepWheels } from './movements.ts'
 import type { MovementSample, WheelEvent, WheelState } from './movements.ts'
 
 export interface Leg {
@@ -55,7 +55,7 @@ const turnaround = (reports: MovementSample[], landing: number, liftoff: number)
 }
 
 export const splitLegs = (aircraftId: AircraftId, reports: MovementSample[], pack: AirportPack): Leg[] => {
-  const field = createField(pack.center), all = reports.toSorted((a, b) => a.t - b.t), legs: Leg[] = []
+  const field = createField(pack.center), all = reports.map((r) => aboveField(r, pack)).sort((a, b) => a.t - b.t), legs: Leg[] = []
   let from = 0, startReason: Leg['startReason'] = 'first'
   for (let to = 1; to <= all.length; to++) {
     const before = all[to - 1]!, after = all[to]

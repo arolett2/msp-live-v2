@@ -3,17 +3,20 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { notBuilt } from '@msp-live/model'
-import type { Clock, Source } from '@msp-live/model'
+import type { Clock, Config, Source } from '@msp-live/model'
 import { SCENARIOS, isScenarioName } from '@msp-live/source-kit'
 import type { ScenarioName } from '@msp-live/source-kit'
 import { createApp } from './app.ts'
 import type { App } from './app.ts'
+import { createSkippableClock } from './clock.ts'
 import type { SkippableClock } from './clock.ts'
 import { StartupError, loadConfig } from './config.ts'
 import type { Env } from './config.ts'
-import { configureSources, loadPack } from './plugins.ts'
+import { configureSources, findSources, isMadeUp, loadPack, whyOff } from './plugins.ts'
+import type { FoundSource } from './plugins.ts'
 import type { Fetch } from './scheduler.ts'
+import { openStorage } from './storage.ts'
+import type { Storage } from './storage.ts'
 
 export interface StartOptions {
   root: string                         // the project folder: airports/, sources/, plugins/, visuals/
@@ -55,26 +58,55 @@ function readSettings(root: string, chosen: string | undefined): string | undefi
   }
 }
 
+// The settings for --simulate: the one simulated source on, every other off, whatever the file says of them.
+function simulatedOnly(config: Config, found: FoundSource[], simulate: { scenario: ScenarioName; seed: number }): Config {
+  const [only, another] = found.filter(({ source }) => source.simulated)
+  if (!only || another) throw new StartupError(`--simulate needs one source of made-up traffic, and there ${only ? 'are several' : 'is none'}.`)
+  const { id } = only.source
+  const sources = Object.fromEntries(found.map(({ source }) => [source.id, { enabled: false }]))
+  return { ...config, priority: {}, sources: { ...sources, [id]: { ...config.sources[id], enabled: true, ...simulate } } }
+}
+
+function openHistory(dir: string): Storage {
+  try { return openStorage(dir) } catch (error) {
+    throw new StartupError(`The folder for history, ${dir}, cannot be used (${(error as NodeJS.ErrnoException).code ?? (error as Error).message}).`)
+  }
+}
+
 // Rejects with StartupError.
 export async function start(options: StartOptions): Promise<Started> {
-  const { root, env, clock } = options
-  const { config, devMode } = loadConfig(readSettings(root, env['CONFIG_PATH']), env)
-  const simulated = readArgs(options.args)
-  const pack = loadPack(join(root, 'airports', config.airport))
-  // Step 1 adds: sources from the folders, --simulate, storage, and a plain clock made skippable for it.
-  if (simulated) notBuilt('--simulate')
-  const sources = options.sources?.length ? configureSources(options.sources.map((source) => ({ folder: source.id, source })), config, env) : []
+  const { root, env, log } = options
+  const loaded = loadConfig(readSettings(root, env['CONFIG_PATH']), env), { devMode } = loaded
+  const simulate = readArgs(options.args)
+  const pack = loadPack(join(root, 'airports', loaded.config.airport))
+  const inFolders = await findSources([join(root, 'sources'), join(root, 'plugins')])
+  const found = options.sources?.map((source) => ({ folder: source.id, source })) ?? inFolders
+  const config = simulate ? simulatedOnly(loaded.config, found, simulate) : loaded.config
+  const sources = configureSources(found, config, env)
+  const createScenario = inFolders.find((one) => one.createScenario)?.createScenario
+
+  const madeUp = isMadeUp(sources)
+  const devClock = 'hold' in options.clock ? options.clock : madeUp && devMode ? createSkippableClock(options.clock) : undefined
+  // Opening it makes the folder, so only when something will be written there: history, or a count of requests.
+  const writes = !madeUp && (config.history.enabled || sources.some(({ source, enabled }) => enabled && source.limits.perDay !== undefined))
 
   const pagesDir = options.pagesDir ?? join(root, 'dist')
   await options.buildPages?.(pagesDir)
   const app = createApp({
-    config, devMode, epoch: options.epoch, pack, sources, clock, fetch: options.fetch, pagesDir, log: options.log,
-    ...('advance' in clock ? { devClock: clock } : {}),
+    config, devMode, epoch: options.epoch, pack, sources, clock: devClock ?? options.clock, fetch: options.fetch, pagesDir, log,
+    ...(devClock ? { devClock } : {}),
+    ...(createScenario ? { createScenario } : {}),
+    ...(writes ? { storage: openHistory(resolve(root, config.history.dir)) } : {}),
     visuals: [{ dir: join(root, 'visuals'), origin: 'public' }, { dir: join(root, 'plugins', 'visuals'), origin: 'private' }],
   })
   try {
     const { url } = await app.listen()
-    options.log(`${pack.appName}: ${url}`)
+    log(`${pack.appName}: ${url}`)
+    if (simulate) log(`All traffic is made up: ${simulate.scenario}, seed ${simulate.seed}. Every other source is off.`)
+    else for (const source of sources) {
+      const reason = whyOff(source, config.sources)
+      if (reason) log(`Source "${source.source.id}" is off: ${reason}.`)
+    }
     return { app, url, close: app.close }
   } catch (error) {
     await app.close()
