@@ -106,6 +106,8 @@ test('models: the example files, and what each fault is called', () => {
   for (const [change, path] of faults) assert.deepEqual(errors(checkModel({ ...simplestModel, ...change }, 'public')), [path])
   const typo = checkModel({ ...simplestModel, noseaxis: '-z' }, 'public')
   assert.ok(typo.value); assert.deepEqual(typo.problems.map((p) => [p.severity, p.path]), [['warning', 'noseaxis']])
+  const nested = checkModel({ ...simplestModel, draws: [{ type: 'A321', fit: 'exact', airlines: 'DAL' }] }, 'public')
+  assert.ok(nested.value); assert.deepEqual(nested.problems.map((p) => [p.severity, p.path]), [['warning', 'draws[0].airlines']])
 })
 
 test('any visual item: the shared part alone, and a kind this version does not know', () => {

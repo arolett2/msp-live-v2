@@ -123,7 +123,7 @@ export const checkBatch = (batch: unknown, provides: Kind[]): Batch => {
 // ---------------------------------------------------------------- packs, models and maps
 
 // These are written by people, so every problem is named and nothing is repaired in silence.
-type Report = (path: string, message: string, severity?: Problem['severity']) => void
+type Report = (path: string, message: string, severity?: Problem['severity'] | 'unknown field') => void
 type Rule = (v: unknown, path: string, report: Report) => void
 
 const must = (test: (v: unknown) => boolean, what: string): Rule => (v, path, report) => { if (!test(v)) report(path, `must be ${what}`) }
@@ -146,19 +146,20 @@ const tuple = (...rules: Rule[]): Rule => (v, path, report) => {
   rules.forEach((rule, i) => rule(v[i], `${path}[${i}]`, report))
 }
 type Fields = Record<string, Rule>
-const object = (required: Fields, optional: Fields = {}, unknown: Problem['severity'] | 'ignored' = 'error'): Rule => (v, path, report) => {
+const object = (required: Fields, optional: Fields = {}): Rule => (v, path, report) => {
   if (!isObject(v)) return report(path, 'must be an object')
   const at = (key: string) => path === '' ? key : `${path}.${key}`
   for (const [key, rule] of Object.entries(required)) if (Object.hasOwn(v, key)) rule(v[key], at(key), report); else report(at(key), 'is missing')
   for (const [key, rule] of Object.entries(optional)) if (Object.hasOwn(v, key)) rule(v[key], at(key), report)
-  if (unknown !== 'ignored') {
-    for (const key of Object.keys(v)) if (!Object.hasOwn(required, key) && !Object.hasOwn(optional, key)) report(at(key), 'is not a known field', unknown)
-  }
+  for (const key of Object.keys(v)) if (!Object.hasOwn(required, key) && !Object.hasOwn(optional, key)) report(at(key), 'is not a known field', 'unknown field')
 }
 
-const check = <T>(raw: unknown, rule: Rule, together?: (value: T, report: Report) => void): Checked<T> => {
+const check = <T>(raw: unknown, rule: Rule, unknownField: Problem['severity'] | 'ignored', together?: (value: T, report: Report) => void): Checked<T> => {
   const problems: Problem[] = []
-  const report: Report = (path, message, severity = 'error') => { problems.push({ severity, path, message }) }
+  const report: Report = (path, message, severity = 'error') => {
+    const as = severity === 'unknown field' ? unknownField : severity
+    if (as !== 'ignored') problems.push({ severity: as, path, message })
+  }
   const usable = () => problems.every((p) => p.severity !== 'error')
   rule(raw, '', report)
   if (usable()) together?.(raw as T, report)
@@ -175,7 +176,7 @@ const PACK = object({
   packVersion: choice(1), id: ID, appName: TEXT, icao: matching(/^[A-Z0-9]{4}$/, 'four capital letters or digits'), name: TEXT, shortName: TEXT,
   center: object({ lat: num(-90, 90), lon: num(-180, 180) }),
   elevationMslFt: num(-1500, 20000), ellipsoidHeightM: num(-600, 6500),
-  timeZone: must(isTimeZone, 'an IANA time zone such as "America/Chicago"'),
+  timeZone: must(isTimeZone, 'an IANA time zone such as "Europe/Paris"'),
   range: object({ feedNm: POSITIVE, historyNm: POSITIVE, historyMaxAltFt: POSITIVE }),
   quietHours: object({ from: TIME, to: TIME }),
   runwayEnds: list(object({ name: TEXT, runway: TEXT, threshold: LON_LAT, trueBearingDeg: COMPASS, lengthM: POSITIVE }), 2),
@@ -211,7 +212,7 @@ function isTimeZone(v: unknown): boolean {
   try { new Intl.DateTimeFormat('en', { timeZone: v }); return true } catch { return false }
 }
 
-export const checkPack = (raw: unknown): Checked<AirportPack> => check<AirportPack>(raw, PACK, (pack, report) => {
+export const checkPack = (raw: unknown): Checked<AirportPack> => check<AirportPack>(raw, PACK, 'error', (pack, report) => {
   const ends = pack.runwayEnds.map((e) => e.name), runways = pack.geometry.runways.map((r) => r.ref)
   const repeated = (values: string[], path: string) => values.forEach((v, i) => { if (values.indexOf(v) < i) report(`${path}[${i}]`, `"${v}" is there twice`) })
   const known = (name: string, path: string, names: string[], what: string) => { if (!names.includes(name)) report(path, `"${name}" is not ${what}`) }
@@ -247,7 +248,7 @@ const licensed = (item: VisualItem, origin: Origin, report: Report) => {
 }
 
 export const checkVisualItem = (raw: unknown, origin: Origin): Checked<VisualItem> =>
-  check<VisualItem>(raw, object({ ...ITEM, kind: must((v) => KINDS.includes(v as VisualKind), `a kind this version knows: ${KINDS.join(' or ')}`) }, ITEM_EXTRA, 'ignored'),
+  check<VisualItem>(raw, object({ ...ITEM, kind: must((v) => KINDS.includes(v as VisualKind), `a kind this version knows: ${KINDS.join(' or ')}`) }, ITEM_EXTRA), 'ignored',
     (item, report) => licensed(item, origin, report))
 
 // The host goes into the page's security policy, where a semicolon would start another rule.
@@ -263,7 +264,7 @@ export const checkMap = (raw: unknown, origin: Origin): Checked<MapSetup> => che
     maxZoom: must((v) => Number.isInteger(v) && isNumber(v, 0, 25), 'a whole number from 0 to 25'),
   })),
   drawnSurface, use: choice('open', 'personal-noncommercial', 'unconfirmed'),
-} satisfies Needed<MapSetup>, { ...ITEM_EXTRA, creditUrl: LINK } satisfies Extra<MapSetup>, 'warning'), (map, report) => {
+} satisfies Needed<MapSetup>, { ...ITEM_EXTRA, creditUrl: LINK } satisfies Extra<MapSetup>), 'warning', (map, report) => {
   licensed(map, origin, report)
   if (origin === 'public' && map.use !== 'open') report('use', 'must be "open" in the public visuals folder')
 })
@@ -293,4 +294,4 @@ export const checkModel = (raw: unknown, origin: Origin): Checked<AircraftModel>
     engines: must((v) => Number.isInteger(v) && isNumber(v, 0), 'a whole number from 0 up'), layout: choice('wing', 'rear', 'tail3', 'prop', 'nose', 'rotor'),
     lengthM: POSITIVE, spanM: POSITIVE,
   }),
-} satisfies Extra<AircraftModel>, 'warning'), (model, report) => licensed(model, origin, report))
+} satisfies Extra<AircraftModel>), 'warning', (model, report) => licensed(model, origin, report))
