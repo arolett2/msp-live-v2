@@ -5,7 +5,7 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 | Date | Step | State | Proven by | Data |
 | --- | --- | --- | --- | --- |
-| 2026-12-23 | 0. Foundation | Done: model checks, both packs, two maps, simulator with truths, test harness, and a server that starts, answers 404 and closes | `npm run verify -- --through 0`: typecheck, 146 unit tests in 16 files, PUB-3 and PUB-6 pass; the 79 later IDs of `verify` are listed as "not due". `npm run verify:mutants -- --only PUB-3`, then PUB-6: both caught. macOS, Node 26.12.1 | Invented traffic only. The MSP pack holds the old app's geometry, from OpenStreetMap |
+| 2026-12-23 | 0. Foundation | Done: model checks, both packs, two maps, simulator with truths, test harness, and a server that starts, answers 404 and closes | `npm run verify -- --through 0`: typecheck, 147 unit tests in 16 files, PUB-3 and PUB-6 pass; the 79 later IDs of `verify` are listed as "not due". `npm run verify:mutants -- --only PUB-3`, then PUB-6: both caught. macOS, Node 26.12.1 | Invented traffic only. The MSP pack holds the old app's geometry, from OpenStreetMap |
 | 2026-12-23 | Design | Interfaces fixed after two reviews; every body still says `notBuilt` | Typecheck only | None |
 
 ## Not checked
