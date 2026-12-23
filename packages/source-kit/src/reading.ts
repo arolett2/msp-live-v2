@@ -14,6 +14,7 @@ export const aircraftIdFrom = (hex: unknown, sourceId: string): AircraftId | und
 // The reply format shared by readsb, tar1090, adsb.fi and adsb.lol. `now` may be in seconds or milliseconds. A row's
 // time is now - seen_pos. alt_baro 'ground' is on the ground, a number is in the air, neither is 'unknown'.
 // Type words: adsb_icao -> 'adsb', adsr_icao -> 'adsr', mode_s -> 'mode-s', mlat -> 'mlat', tisb_* -> 'tisb', else 'other'.
+// A row with neither lat nor lon is an aircraft heard but not placed: left out, not counted as rejected.
 // Throws BadPayload when the list is missing.
 export const readReadsb = (reply: unknown, options: { sourceId: string; list: 'ac' | 'aircraft' }): Batch => notBuilt('readReadsb')
 

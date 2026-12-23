@@ -34,7 +34,7 @@ export const NO_MUTANT: string[] = []
   // Something for the unit test run to find.
   write('tools/test/one.test.ts', `import { test } from 'node:test'\ntest('one', () => {})\n`)
   for (const [path, text] of Object.entries(files)) {
-    write(path, path.endsWith('.test.ts') ? `import assert from 'node:assert/strict'\nimport { acceptance } from '../harness/acceptance.ts'\n${text}\n` : text)
+    write(path, path.startsWith('tests/') && path.endsWith('.test.ts') ? `import assert from 'node:assert/strict'\nimport { acceptance } from '../harness/acceptance.ts'\n${text}\n` : text)
   }
   return root
 }

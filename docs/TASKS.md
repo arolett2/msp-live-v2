@@ -34,9 +34,9 @@ can run at the same time. [`BUILDING.md`](BUILDING.md) has the rules.
 | Lane | Files | Must pass: tests | Must pass: parity rows | May assume |
 | --- | --- | --- | --- | --- |
 | **0A** Numbers, packs, maps | `packages/model/src/geometry.ts`<br>`packages/model/src/altitude.ts`<br>`packages/model/src/validate.ts`<br>`loadPack` in `packages/server/src/plugins.ts`<br>`airports/`<br>`visuals/map/` | Its unit tests | – | Nothing. The packs come from the old airport file, with origin and licence in each pack's `licences` |
-| **0B** Harness | `tests/harness/{acceptance,fake-fetch,folders,no-network,truth}.ts`<br>`tools/verify.ts`<br>`tools/mutants.ts` | PUB-3, PUB-6 | – | Types of `Scenario` and `Truth`. Its own unit tests use invented truths until 0C is merged |
+| **0B** Harness | `tests/harness/{acceptance,fake-fetch,folders,no-network,truth}.ts`<br>`tools/{verify,verify-rules,acceptance-run,mutants}.ts` | PUB-3, PUB-6 | – | Types of `Scenario` and `Truth`. Its own unit tests use invented truths until 0C is merged |
 | **0C** Simulator | `sources/simulator/` | Its unit tests | – | Geometry and both packs from 0A. Unit tests check each scenario against the truth table and that two equal scenarios agree |
-| **0D** Empty server | `packages/server/src/{clock,config,http,start,main,app}.ts`<br>`tests/harness/{test-app,sources}.ts` | Its unit tests | – | `loadPack` from 0A by type; tests pass a pack made by hand until it is merged. `createApp` starts, answers 404 and closes |
+| **0D** Empty server | `packages/server/src/{clock,config,http,start,main,app}.ts`<br>`tests/harness/{test-app,life,sources}.ts` | Its unit tests | – | `loadPack` from 0A by type; tests pass a pack made by hand until it is merged. `createApp` starts, answers 404 and closes |
 
 ## Step 1. Sources
 
@@ -45,7 +45,7 @@ No order. 1B joins the three at the end.
 | Lane | Files | Must pass: tests | Must pass: parity rows | May assume |
 | --- | --- | --- | --- | --- |
 | **1A** Scheduler | `packages/server/src/{scheduler,storage}.ts` | SRC-2, SRC-3, SRC-5 | P-A01 | `ConfiguredSource` by type; a virtual clock and fake fetch from step 0. The saved daily count is made here and proved again by SRC-6 |
-| **1B** Plugins and settings | `packages/server/src/{plugins,config,app,start}.ts`<br>`tests/harness/{sources,test-app}.ts` | SRC-4, SRC-7 | – | The scheduler by its interface; the public plugins from 1C for SRC-7. Batches end in `app.ts` as a list the tests can read |
+| **1B** Plugins and settings | `packages/server/src/{plugins,config,app,start}.ts`<br>`tests/harness/{sources,test-app,life}.ts` | SRC-4, SRC-7 | – | The scheduler by its interface; the public plugins from 1C for SRC-7. Until step 2 batches end in `app.ts`; unit tests read them from the scheduler's `onBatch` |
 | **1C** Public sources | `packages/source-kit/src/{reading,conformance}.ts`<br>`sources/{adsb-fi,adsb-lol,readsb-local,metar,adsbdb}/` | SRC-1 | P-A02 | Nothing from the others: `checkSource` has its own clock and context. Replies are invented; no provider is contacted |
 
 ## Step 2. Tracks
@@ -127,7 +127,7 @@ No order. 9B reports a missed fault to the test's author, who decides.
 | Lane | Files | Must pass: tests | Must pass: parity rows | May assume |
 | --- | --- | --- | --- | --- |
 | **9A** Ready to publish | `README.md`<br>`LICENSE`<br>`licences.json` files | PUB-1, PUB-2, PUB-5 | P-E17 | All features are finished. `docs/REPORT.md` is the lead's |
-| **9B** Proof | `tools/{verify,mutants,clean-clone}.ts` | PUB-4 | – | Every mutant patch by the test authors. `verify:install` uses the internet for `npm ci` only |
+| **9B** Proof | `tools/{verify,verify-rules,acceptance-run,mutants,clean-clone}.ts` | PUB-4 | – | Every mutant patch by the test authors. `verify:install` uses the internet for `npm ci` only |
 
 ## Earlier tests that gain a part
 
@@ -138,3 +138,19 @@ The registry (`tests/registry.ts`) decides when each row is due. For planning:
 | 5 | Page rows of MRG-6, ENG-1, ENG-2, RES-1 to RES-5, API-5, MDL-3, MOT-1 to MOT-3; page sizes in API-6 | As the row's lane; API-6: 5B |
 | 6 | VIEW-6 in a replay, VIEW-8 quiet offer, VIEW-10 `R` and timeline: 6A. VIEW-7 import, VIEW-10 `H` and search, VIEW-11, VIEW-12: 6C. RES-2, HIS-4, HIS-5, API-5 page rows | As written; page rows as the row's lane |
 | 7 | VIEW-7 captions, VIEW-10 `T` `C` `D`, VIEW-11, VIEW-12 | 7A |
+
+## Notes from earlier steps
+
+What a builder or test author found out and a later lane needs.
+
+| Lane | Note |
+| --- | --- |
+| 1A | A promise from `ctx.fetch` that nobody waits for must not become an unhandled rejection. A stream over its limit has its signal aborted inside the `emit` call that breaks the limit (both SRC-5) |
+| 1A, 1B | SRC-2's P-A01 part needs `sources/adsb-fi`, so 1C lands first. SRC-7's last part needs that and 1B's `findSources` and `configureSources` |
+| 1B | `test-app.ts` skips `configureSources` when a test gives no sources; drop that condition. `start()` still refuses `--simulate`, and a plain clock is not yet made skippable |
+| 1C | `metar` asks aviationweather.gov for JSON: a list of `{ icaoId, obsTime (epoch seconds), altim (hPa), rawOb }`. `readReadsb` leaves out a row with neither latitude nor longitude without counting it (decision 50) |
+| 1C | `checkSource` gives each case its own copy of `config`: a correct plugin may keep its memory by that object (SRC-1) |
+| 2A | Decisions 51 and 52 say how the MRG tests read SPEC section 7 |
+| 3A | A straight port of the old joining code fails ENG-2 and ENG-4: build C-40 to C-43 of SPEC section 3. `arrived` is what was known before the report; the role stays departing while the take-off is `airborne`; `liftedOffHere` is false during a roll and true after a detected lift-off |
+| 4B | `http.ts` leaves the 2 KB address limit to `api.ts`. API replies are marked `no-store`, or they get an ETag |
+| 9B | `npm ci` runs from `tools/clean-clone.ts`, not in a guarded test process (decision 54) |

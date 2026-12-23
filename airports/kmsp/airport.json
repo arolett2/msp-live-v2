@@ -49,7 +49,7 @@
     },
     {
       "file": "geometry.json",
-      "origin": "© OpenStreetMap contributors: aeroway runways, taxiways, gates and terminals. Pieces of one runway are joined; runwayEnds are worked out from them",
+      "origin": "© OpenStreetMap contributors: aeroway runways, taxiways, gates and terminals. Pieces of one runway are joined; runwayEnds are worked out from them. Runway widths are the published 200 ft (12R/30L) and 150 ft",
       "licence": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/copyright"
     }

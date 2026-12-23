@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { runProgram } from '../acceptance-run.ts'
 import { smallRepository, runTool } from './small-repository.ts'
 
 const PASSES = (id: string): string => `acceptance('${id}', 'passes', { samples: 1 }, (check) => { check.sample() })`
@@ -29,8 +30,8 @@ test('verify gives each ID its line and fails for everything that is not a pass'
 
   assert.equal(code, 1)
   assert.match(line('typecheck'), /^PASS/, output)
-  assert.match(line('unit'), /^PASS unit tests/)
-  assert.match(line('AAA-1'), /^PASS AAA-1  4 samples  \d+\.\d s$/)
+  assert.match(line('unit'), /^PASS unit tests  1 test in 1 file  \d/)
+  assert.match(line('AAA-1'), /^PASS AAA-1  4 samples, 1 part not due  \d+\.\d s$/)
   assert.match(line('AAA-2'), /^FAIL AAA-2  0 samples, 1 needed/)
   assert.match(line('AAA-3'), /^FAIL AAA-3  .*1 !== 2/)
   assert.match(line('AAA-4'), /^FAIL AAA-4  missing/)
@@ -60,6 +61,40 @@ test('verify gives each ID its line and fails for everything that is not a pass'
     assert.equal(refused.code, 1)
     assert.match(refused.output, message)
   }
+})
+
+test('a unit test that did not run is no pass', async () => {
+  const plain = (code: string): Record<string, string> =>
+    ({ 'tools/test/two.test.ts': `import assert from 'node:assert/strict'\nimport { test, suite } from 'node:test'\n${code}` })
+  for (const [files, message] of [
+    [plain("test('broken', { todo: true }, () => { assert.equal(1, 2) })"), /to do: broken/],
+    [plain("test('later', { todo: true }, () => {})"), /to do: later/],
+    [plain("test.skip('off', () => {})"), /skipped: off/],
+    [plain("test('outer', async (t) => { await t.test('inner', { skip: true }, () => {}) })"), /skipped: inner/],
+    [plain("suite('empty', () => {})"), /no test in it/],
+    [plain('export {}'), /no test in it/],
+    [plain("test('wrong', () => { assert.equal(1, 2) })"), /1 !== 2/],
+  ] as const) {
+    const { code, output } = await runTool(smallRepository([{ id: 'AAA-1' }], files), 'tools/dev/unit.ts')
+    assert.equal(code, 1, output)
+    assert.match(output, message)
+  }
+  const none = smallRepository([{ id: 'AAA-1' }], { 'tests/acceptance/AAA-1.test.ts': PASSES('AAA-1') }, { rows: '| P-A01 | what | where | AAA-1 | |\n' })
+  rmSync(join(none, 'tools/test'), { recursive: true })
+  const { code, output } = await runTool(none, 'tools/verify.ts', '--through', '0')
+  assert.equal(code, 1)
+  assert.match(output, /^FAIL unit tests/m)
+  assert.match(output, /no unit tests/)
+})
+
+test('unit tests alone may not leave this computer either', async () => {
+  const root = smallRepository([{ id: 'AAA-1' }], {
+    'tools/test/two.test.ts': "import { test } from 'node:test'\ntest('asks', () => fetch('http://192.0.2.1/').then(() => {}, () => {}))\n",
+  })
+  const { NODE_OPTIONS: _, NODE_TEST_CONTEXT: _context, ...env } = process.env
+  const { code, output } = await runProgram(process.execPath, ['tools/dev/unit.ts'], { cwd: root, env })
+  assert.equal(code, 1, output)
+  assert.match(output, /blocked: 192\.0\.2\.1/)
 })
 
 test('a test whose precondition is missing is not run, and that is no pass', async () => {

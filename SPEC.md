@@ -67,6 +67,24 @@ differences.
 | C-10 | A `#sel=` link to an aircraft that never appears fails silently after 60 s | A short message says it is not in range | Looks broken | VIEW-9 |
 | C-11 | Pressing Esc in the search box during a replay leaves the replay | Esc clears a search being typed first | Surprising loss of place | VIEW-10 |
 
+### Found while building
+
+Faults of the old app that nobody had listed. The first four change a status rule; they are built in step 3, and ENG-6P
+excuses exactly these on the recorded morning.
+
+| ID | Old behaviour | New behaviour | Why | Test |
+| --- | --- | --- | --- | --- |
+| C-40 | An aircraft first heard climbing out low never gets the take-off phase `climb`: its own first report marks it as one that had been flying before | "Seen flying before" means before this report, so `climb` is said | The rule was written and could never apply. After a gap no take-off was shown | ENG-2 `gap-departure`, ENG-6P |
+| C-41 | At the first report of the climb the role is "on ground" again, until the classifier has two reports in the air | It stays departing while the take-off phase is `airborne` | The take-off rule already knows. The list flickered at every lift-off | ENG-2 `departure`, `round-trip`, `two-sources`; ENG-6P |
+| C-42 | An aircraft counts as lifted off here as soon as its ground flag clears, though it is still rolling | Not while the take-off phase is `roll` | The wheels are on the runway for another 10 to 15 s | ENG-2 `early-airborne-flag`, ENG-6P |
+| C-43 | After a touch-and-go it does not count as lifted off here, because it was never below 60 kt on the ground | A lift-off detected here counts | The app had recorded that same lift-off | ENG-2 `touch-and-go`, ENG-6P |
+| C-44 | `PORT=abc` or `HISTORY_MAX_MB=abc` silently becomes the default, and `PORT=0` becomes 5400 | Start stops and names the variable; port 0 asks the system for a free one | A typing mistake went unnoticed | API-7; unit test `config.test.ts` |
+| C-45 | A client that refuses gzip with `gzip;q=0` gets gzip | The refusal is obeyed | It could not read the reply | Unit test `http.test.ts` |
+| C-46 | 4 of the 13 terminal outlines have an empty name | They are called "Unnamed terminal building" | A missing value is never an empty text | Unit test `load-pack.test.ts` |
+| C-47 | A runway without a recorded width is 45 m wide, and nothing says so. All four at MSP had that number | The published widths: 61 m for 12R/30L, 46 m for the others | Runways are now drawn at true width | Unit test `load-pack.test.ts` |
+| C-48 | Simulated rush: a new departure could start on top of one already waiting | The regular flow starts after the first three have had their turn | Two aircraft in one place | Unit test `scenario.test.ts` |
+| C-49 | Simulated rush: a landed aircraft could follow a taxiway back onto a runway and park there | Only stretches of taxiway clear of every runway are used | The same | Unit test `scenario.test.ts` |
+
 ### Design changes
 
 | ID | Old behaviour | New behaviour | Why | Test |

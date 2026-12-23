@@ -6,7 +6,7 @@ import { TESTS } from '../registry.ts'
 
 export interface AcceptanceOptions {
   samples: number                      // the least number of things that must have been checked; at least 1
-  step?: number                        // when this part falls due, if later than its test
+  step?: number                        // when this part falls due, if later than its test; at most 9
   browser?: true                       // needs Chromium; the part is then in <id>.browser.test.ts
   timeoutMs?: number                   // real time; default 30 s, or 120 s in a browser test
 }
@@ -33,6 +33,7 @@ export interface PlannedPart { planned: string; browser: boolean; due: boolean }
 // no-network.ts adds the third kind.
 export type ResultLine = PartResult | PlannedPart | { blocked: string }
 
+export const LAST_STEP = 9
 const CLEANUP_MS = 10_000
 const write = (line: ResultLine): void => {
   const { MSP_RESULTS } = process.env
@@ -69,10 +70,14 @@ export const acceptance = (id: string, claim: string, options: AcceptanceOptions
   const { samples: needed } = options
   if (!Number.isInteger(needed) || needed < 1) throw new Error(`${id}: samples must be at least 1`)
 
-  const due = (options.step ?? entry.step) <= Number(process.env.MSP_THROUGH ?? 9)
+  // A part that falls due too late, or at NaN, would never run, and its ID would pass without it.
+  const step = options.step ?? entry.step
+  if (!Number.isInteger(step) || step < entry.step || step > LAST_STEP) throw new Error(`${id}: step must be a whole number from ${entry.step} to ${LAST_STEP}, not ${step}`)
+
+  const due = step <= Number(process.env.MSP_THROUGH ?? LAST_STEP)
   write({ planned: id, browser, due })
   if (!due) {
-    test(`${id} ${claim}`, { skip: `due in step ${options.step ?? entry.step}` })
+    test(`${id} ${claim}`, { skip: `due in step ${step}` })
     write({ id, claim, outcome: 'not-due', samples: 0, needed, browser, rows: [], ms: 0 })
     return
   }

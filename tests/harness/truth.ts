@@ -2,6 +2,7 @@ import type { Flight, Movement, Ms } from '@msp-live/model'
 import type { Scenario, TrueMovement, TruthFact } from '@msp-live/source-kit'
 
 export const GRACE_MS = 15_000
+const PARTIAL_MS = 60_000              // the gaps of the scenarios are 30 s
 const GAP_MS = 20_000                  // a longer silence than this and the rules start again
 
 // Compares flights with a scenario's truth, one flight at a time. It remembers when each aircraft was first heard, its
@@ -94,8 +95,13 @@ export const movementProblems = (found: Movement[], expected: TrueMovement[]): s
     const movement = matched.get(truth)
     if (!movement) { problems.push(`${name}: missing`); continue }
     if (movement.callsign !== truth.callsign) problems.push(`${name}: callsign is ${movement.callsign}, should be ${truth.callsign}`)
-    // A partial clip is one side of a gap: it names no runway, and its time is that of the last or first report there.
-    if (truth.record === 'partial') continue
+    if (truth.record === 'partial') {
+      // One side of a gap around the wheels: its time is that of the report there. A runway would be a guess.
+      if (movement.runway !== undefined) problems.push(`${name}: names runway ${movement.runway}, should name none`)
+      const apart = Math.abs(movement.t - truth.wheelsAt)
+      if (apart > PARTIAL_MS) problems.push(`${name}: is ${apart} ms from the wheels, should be at most ${PARTIAL_MS}`)
+      continue
+    }
     if (movement.runway !== truth.runway) problems.push(`${name}: runway is ${movement.runway}, should be ${truth.runway}`)
     const late = movement.t - truth.wheelsAt
     if (late < -500 || late > 15_000) problems.push(`${name}: confirmed ${late} ms after the wheels, should be -500 to 15000`)
