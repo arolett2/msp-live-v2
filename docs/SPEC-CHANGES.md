@@ -20,12 +20,10 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 11 | Section 7: held for at most 10 minutes "when only partial sources are working" | Also when only a stream works | A stream does not list everything either. Otherwise an aircraft whose source was switched off could be held for ever | In `merge.ts` |
 | 12 | Section 7: every *active* source that carried it must agree that it is gone | A source that is failing is not asked; one that works and has it is | MRG-6 allows 35 s of good answers without the aircraft, whatever another source is doing | In `merge.ts` |
 | 13 | Section 6: Retry-After is obeyed | It is a minimum: a short one is lengthened to the usual rhythm (decision 63) | A refusing source was asked more often than a healthy one | In `scheduler.ts` |
+| 14 | Section 6 names no daily limit for adsb-lol | 500 requests a day, so the standby lasts about 17 minutes a day at one poll every 2 s; after that aircraft are held until adsb.fi returns | The old notes record that adsb.lol publishes this quota for use without a key, and we do not go over a free service's limit on purpose | In `sources/adsb-lol/index.ts`; one number to change |
 
 ## Considered and not changed
 
 - **History spacing.** "At most one frame every 5 s" is kept strictly, so frames are 6 s apart with updates every 2 s. The
   old app allowed 4 s.
-- **A daily limit for adsb.lol.** The old notes say it publishes 500 requests a day without a key. The spec names no limit
-  and none is set: 500 would end the standby after about 17 minutes a day, the refusals seen were for a minute at a time,
-  and those are obeyed. `perDay: 500` in `sources/adsb-lol/index.ts` would change it. For the owner to confirm.
 - **Height for the runway rules.** The design used pressure altitude. The old rule, geometric height first, stays.
