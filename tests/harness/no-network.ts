@@ -41,7 +41,7 @@ function wrapAsync(target: object, name: string, before: (args: any[]) => void):
 wrap(net.Socket.prototype, 'connect', (args) => {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0] // net.connect passes its arguments on as one list
   if (typeof first === 'object' && first !== null) {
-    if (!first.path && first.host !== undefined && !LOCAL.has(first.host)) block(`${first.host}:${first.port}`)
+    if (!first.path && first.host && !LOCAL.has(first.host)) block(`${first.host}:${first.port}`)
   } else if (typeof args[1] === 'string' && !LOCAL.has(args[1])) block(`${args[1]}:${first}`)
 })
 wrap(dgram.Socket.prototype, 'connect', ([port, address]) => {
