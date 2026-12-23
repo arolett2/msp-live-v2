@@ -16,6 +16,7 @@ import { configureSources, findSources, isMadeUp, loadPack, whyOff } from './plu
 import type { FoundSource } from './plugins.ts'
 import type { Fetch } from './scheduler.ts'
 import { openStorage } from './storage.ts'
+import type { Storage } from './storage.ts'
 
 export interface StartOptions {
   root: string                         // the project folder: airports/, sources/, plugins/, visuals/
@@ -66,6 +67,12 @@ function simulatedOnly(config: Config, found: FoundSource[], simulate: { scenari
   return { ...config, priority: {}, sources: { ...sources, [id]: { ...config.sources[id], enabled: true, ...simulate } } }
 }
 
+function openHistory(dir: string): Storage {
+  try { return openStorage(dir) } catch (error) {
+    throw new StartupError(`The folder for history, ${dir}, cannot be used (${(error as NodeJS.ErrnoException).code ?? (error as Error).message}).`)
+  }
+}
+
 // Rejects with StartupError.
 export async function start(options: StartOptions): Promise<Started> {
   const { root, env, log } = options
@@ -89,7 +96,7 @@ export async function start(options: StartOptions): Promise<Started> {
     config, devMode, epoch: options.epoch, pack, sources, clock: devClock ?? options.clock, fetch: options.fetch, pagesDir, log,
     ...(devClock ? { devClock } : {}),
     ...(createScenario ? { createScenario } : {}),
-    ...(writes ? { storage: openStorage(resolve(root, config.history.dir)) } : {}),
+    ...(writes ? { storage: openHistory(resolve(root, config.history.dir)) } : {}),
     visuals: [{ dir: join(root, 'visuals'), origin: 'public' }, { dir: join(root, 'plugins', 'visuals'), origin: 'private' }],
   })
   try {

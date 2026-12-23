@@ -114,6 +114,11 @@ test('the folder for history is made only when something will be written to it',
   }
 })
 
+test('a folder for history that cannot be made is a StartupError', async () => {
+  const root = project({ airport: 'testfield', history: { dir: 'config.json/inside' } })
+  await assert.rejects(start(options(root)), (error) => error instanceof StartupError && /inside/.test(error.message))
+})
+
 // Only with --simulate or a mistake in the settings: anything else would ask the real providers.
 function npmStart(env: Record<string, string>, args: string[] = []) {
   const child = spawn(process.execPath, [join(repository, 'packages/server/src/main.ts'), ...args], { env: { PATH: process.env['PATH'] ?? '', PORT: '0', ...env } })
