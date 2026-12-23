@@ -72,8 +72,9 @@ async function startApp(options: TestAppOptions, run: number, clock: VirtualCloc
   })
   await clock.settle()
 
-  async function ask<T>(method: string, target: string, headers: Record<string, string | undefined>, body?: string): Promise<TestReply<T>> {
-    const sent = Object.fromEntries(Object.entries({ host: 'localhost', ...headers }).filter(([, value]) => value !== undefined).map(([name, value]) => [name.toLowerCase(), value]))
+  // A later header replaces an earlier one, whatever its capitals; undefined leaves it out.
+  async function ask<T>(method: string, target: string, headers: [string, string | undefined][], body?: string): Promise<TestReply<T>> {
+    const sent = Object.fromEntries(headers.map(([name, value]) => [name.toLowerCase(), value]))
     const reply = await app.handle({ method, target, headers: sent, ...(body === undefined ? {} : { body }) })
     const isJson = typeof reply.body === 'string' && /json/.test(reply.headers['content-type'] ?? '')
     return { status: reply.status, headers: reply.headers, body: (isJson ? JSON.parse(reply.body as string) : reply.body) as T }
@@ -85,9 +86,9 @@ async function startApp(options: TestAppOptions, run: number, clock: VirtualCloc
   return {
     ...app, clock, web, storage, log,
     advance: clock.advance,
-    get: (target, headers = {}) => ask('GET', target, headers),
+    get: (target, headers = {}) => ask('GET', target, [['host', 'localhost'], ...Object.entries(headers)]),
     // A text is sent as it is, so that a test can send what is not JSON.
-    post: (target, body, headers = {}) => ask('POST', target, { origin: 'http://localhost', 'content-type': 'application/json', ...headers }, typeof body === 'string' ? body : JSON.stringify(body)),
+    post: (target, body, headers = {}) => ask('POST', target, [['host', 'localhost'], ['origin', 'http://localhost'], ['content-type', 'application/json'], ...Object.entries(headers)], typeof body === 'string' ? body : JSON.stringify(body)),
     viewer: () => openViewer(app),
     async restart(change) { await app.close(); return next(change) },
     async crash(change) { life.end(); return next(change) },
