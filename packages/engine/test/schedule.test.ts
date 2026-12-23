@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { airlineOf, indexSchedule, matchSchedule, parseCallsign } from '@msp-live/engine'
+import type { ScheduleQuery } from '@msp-live/engine'
+import type { ScheduleRow } from '@msp-live/model'
+
+const NOW = Date.UTC(2026, 0, 15, 18), HOUR = 3_600_000
+const row = (rowId: string, more: Partial<ScheduleRow> = {}): ScheduleRow =>
+  ({ rowId, direction: 'departure', airlineCode: 'DL', flightNumber: 100, place: { iata: 'SEA' }, scheduledAt: NOW, state: 'scheduled', ...more })
+const ask = (rows: ScheduleRow[], more: Partial<ScheduleQuery> = {}) =>
+  matchSchedule(indexSchedule(rows), { callsign: 'DAL100', onGround: false, nmFromField: 1, liftedOffHere: false, landedHere: false, role: 'passing', callsignShared: false, ...more }, NOW)
+
+test('an airline is named from its prefix, never from letters that only look like one', () => {
+  assert.equal(airlineOf('EDV5198'), 'Endeavor Air')
+  assert.equal(airlineOf('KLM65K'), 'KLM')        // letters after the number are common on the radio
+  assert.equal(airlineOf('UPS2000'), 'UPS')       // no ticket code, but a name
+  for (const callsign of ['ICEMAN', 'N123AB', 'ZZZ12', '', undefined]) assert.equal(airlineOf(callsign), undefined)
+  assert.equal(parseCallsign('DAL000')?.flightNumber, 0)
+})
+
+test('one flight read on two pages of a listing is one row, the later copy', () => {
+  const match = ask([row('page 1', { gate: 'A1' }), row('page 2', { gate: 'A2' })])
+  assert.equal(match.state === 'matched' && match.row.gate, 'A2')
+  assert.equal(ask([row('morning'), row('later', { scheduledAt: NOW - HOUR })]).state, 'ambiguous')
+})
+
+test('a shared callsign is ambiguous only when the listing has a believable row for it', () => {
+  assert.equal(ask([row('a')], { callsignShared: true }).state, 'ambiguous')
+  assert.equal(ask([], { callsignShared: true }).state, 'none')
+})
+
+test('listed both ways is said in the air only, and not once the flight path has settled the direction', () => {
+  const rows = [row('out'), row('out UA', { airlineCode: 'UA' }), row('in', { direction: 'arrival' })]
+  const both = (more: Partial<ScheduleQuery>): [string, number, boolean] | string => {
+    const match = ask(rows, { callsign: 'SKW100', ...more })
+    return match.state === 'ambiguous' ? ['ambiguous', match.rows.length, match.bothWays] : match.state
+  }
+  assert.deepEqual(both({}), ['ambiguous', 3, true])
+  assert.deepEqual(both({ role: 'departing' }), ['ambiguous', 2, false])
+  assert.equal(both({ role: 'arriving' }), 'matched')
+  assert.deepEqual(both({ onGround: true, role: 'ground' }), ['ambiguous', 3, false])
+})
