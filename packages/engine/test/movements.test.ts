@@ -19,10 +19,10 @@ const pack = {
 const ID: AircraftId = 'icao:e00001'
 
 type Leg = Partial<MovementSample> & { north: number; onGround: boolean }
-// A report each 2 s from `t`.
+// A report each 2 s from `t`. Heights are written here above the field; a report has them above sea level.
 const track = (t: number, count: number, make: (k: number) => Leg): MovementSample[] => Array.from({ length: count }, (_, k) => {
-  const { north, ...rest } = make(k)
-  return { t: t + k * 2000, ...at(north), groundSpeedKt: 0, trackDeg: 0, callsign: 'TST1', ...rest }
+  const { north, altFt, ...rest } = make(k)
+  return { t: t + k * 2000, ...at(north), groundSpeedKt: 0, trackDeg: 0, callsign: 'TST1', ...rest, ...(altFt === undefined ? {} : { altFt: altFt + pack.elevationMslFt }) }
 })
 const roll = (t: number, more: Partial<MovementSample> = {}) => track(t, 10, (k) => ({ north: -1400 + 6 * k * k, onGround: true, groundSpeedKt: 10 * k, ...more })) // to 90 kt
 const flat = (t: number, more: Partial<MovementSample> = {}) => track(t, 5, (k) => ({ north: -900 + 100 * k, onGround: false, altFt: 25, groundSpeedKt: 100 + 10 * k, verticalRateFpm: 0, ...more }))
@@ -65,6 +65,12 @@ test('a landing elsewhere is not ours, though the leg records it', () => {
   assert.deepEqual(feed(away), [])
   const [leg] = splitLegs(ID, away, pack)
   assert.deepEqual([leg!.landings, leg!.arrivedHere, legDirectionAt(leg!, T0)], [[{ t: T0 + MIN, notBefore: T0 + 58 * SEC, here: false }], undefined, undefined])
+})
+
+test('the limits are heights above the field: a ground report below 2,059 ft of it is a landing, above it is not', () => {
+  const down = (altFt: number) => [...track(T0, 10, () => ({ north: -1000, onGround: false, altFt, groundSpeedKt: 120, verticalRateFpm: -700 })), ...rollout(T0 + 20 * SEC, 5)]
+  assert.deepEqual([2050, 2070].map((altFt) => feed(down(altFt)).length > 0), [true, false])
+  assert.deepEqual([2050, 2070].map((altFt) => splitLegs(ID, down(altFt), pack)[0]!.landings.length), [1, 0])
 })
 
 test('a callsign that comes after the lift-off names that flight, also when its clip has ended', () => {
