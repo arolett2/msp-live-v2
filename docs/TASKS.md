@@ -160,3 +160,13 @@ What a builder or test author found out and a later lane needs.
 | 4B, 4C | An unknown `simulation=` or scenario name is a 400 `bad-request` |
 | 4C | `lastPlayableArrival`, `lastPlayableDeparture` and `movements3h` look back 3 hours, as in the old app. An aircraft in the air without any altitude is not recorded, as in the old app |
 | 4B | API-6's day-long stream has a 9 minute limit; the test author's light server took 193 s. If the real one is near the limit, make the server faster, not the test shorter |
+| 5B1 | `OpenPageOptions` gets `deviceScaleFactor?: number` (VIEW-14 on a dense screen) |
+| 5B1, 5C1 | The picture's centre is shifted both ways: a timeline or clip bar at the bottom moves it up (VIEW-11) |
+| 5A | An aircraft chosen in the list moves while the camera flies to it: aim at where it will be, or keep correcting (VIEW-11, within 5%) |
+| 5A | An icon fades only for a model that is really drawn. The old one faded past 12 km too, where no model is |
+| 5B2 | `Placed.at` holds outline corners for runway, taxiway and terminal; line points for taxi-line, ring, centreline and glow; one point for gates and signs; every light's place for `light-*`, in entries named after the runway end. `SceneReport` also gives imagery brightness, saturation, contrast and gamma, glow opacity and moonlight, so that P-C21's numbers can be read. `CameraPose.fovDeg` is Cesium's angle across the longer side, and `lookAt` keeps it |
+| 5C1 | The source in `#statusText` is the source's name, not its id. Ages are never shown below 0.0 s. The clock says 00:00 at midnight, never 24:00 |
+| 5D | Runway edge lights stand 1.5 m outside the pack's width. With reduced motion, beacons, strobes and running lights burn steadily and the ring does not pulse |
+| 5D | `model:add` for an unknown type exits 0 and writes a `catalog` block with the measured size; for a backwards model it writes `noseAxis: "-z"` and says so. `#modelReplaces` names the best model the new one beats for its type, whatever the airline |
+| 4B | `/dev/outage` with `failing: false` lets the source be polled at its next normal time; `retryInMs` is the Retry-After of the made-up failure |
+| Visuals | A folder of a kind this version does not know is one problem, whatever its JSON file is called (VIS-1) |

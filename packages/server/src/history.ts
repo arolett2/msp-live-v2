@@ -9,7 +9,8 @@
 // new, and an hour that is over the size limit by itself loses its oldest blocks.
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { TAKEOFF } from '@msp-live/engine'
-import type { AirportPack, Clock, Envelope, HistoryIndex, HistoryRow, Movement, Ms, RecordedAircraft, RecordedFrame, RecordedStatus } from '@msp-live/model'
+import { createFramePacker, unpackFrame } from '@msp-live/model'
+import type { AirportPack, Clock, Envelope, FramePacker, HistoryIndex, Movement, Ms, PackedFrame, PackedLists, RecordedFrame } from '@msp-live/model'
 import { writeSafely } from './storage.ts'
 import type { Storage } from './storage.ts'
 
@@ -34,47 +35,18 @@ const OWN_FILE = /^(traffic-\d{4}-\d{2}-\d{2}T\d{2}\.ndjson\.gz|engine-state\.js
 
 // ---------------------------------------------------------------- frames to a line of JSON and back
 
-type Identity = Pick<RecordedAircraft, 'aircraftId' | 'kind' | 'identity'>
-interface PackedFrame { t: Ms; simulated: boolean; runwaysInUse: string[]; rows: HistoryRow[] }
-interface Block { identities: Identity[]; statuses: RecordedStatus[]; sources: string[]; frames: PackedFrame[] }
-
-const GROUND = ['air', 'ground', 'unknown'] as const
+type Block = PackedLists & { frames: PackedFrame[] }
 const FRAMES_IN_BLOCK = 12
 
-// Written down at once, so nothing that changes later can change what was recorded.
-interface OpenBlock { identities: Map<string, number>; statuses: Map<string, number>; sources: Map<string, number>; frames: string[] }
-const openBlock = (): OpenBlock => ({ identities: new Map(), statuses: new Map(), sources: new Map(), frames: [] })
-
-const packFrame = (block: OpenBlock, frame: RecordedFrame): void => {
-  const numbered = (list: Map<string, number>, value: unknown): number => {
-    const text = JSON.stringify(value), known = list.get(text) ?? list.size
-    list.set(text, known)
-    return known
-  }
-  const rows = frame.aircraft.map(({ aircraftId, kind, identity, status, position: p }): HistoryRow => [
-    numbered(block.identities, { aircraftId, kind, identity }), numbered(block.statuses, status), numbered(block.sources, p.source),
-    frame.t - p.observedAt, Math.round(p.lat * 1e5), Math.round(p.lon * 1e5), GROUND.indexOf(p.ground) as 0 | 1 | 2,
-    p.altBaroFt ?? null, p.altGeomHaeFt ?? null, p.groundSpeedKt ?? null, p.trackDeg ?? null, p.trueHeadingDeg ?? null, p.verticalRateFpm ?? null,
-    p.method, p.receivedAt - p.observedAt, p.observedAt - p.movedAt,
-  ])
-  block.frames.push(JSON.stringify({ t: frame.t, simulated: frame.simulated, runwaysInUse: frame.runwaysInUse, rows } satisfies PackedFrame))
+interface OpenBlock { packer: FramePacker; frames: string[] }
+const openBlock = (): OpenBlock => ({ packer: createFramePacker(), frames: [] })
+const lineOf = ({ packer, frames }: OpenBlock): string => {
+  const { identities, statuses, sources } = packer.lists()
+  return `{"identities":[${identities.join()}],"statuses":[${statuses.join()}],"sources":[${sources.join()}],"frames":[${frames.join()}]}`
 }
-const lineOf = ({ identities, statuses, sources, frames }: OpenBlock): string =>
-  `{"identities":[${[...identities.keys()].join()}],"statuses":[${[...statuses.keys()].join()}],"sources":[${[...sources.keys()].join()}],"frames":[${frames.join()}]}`
-
 const unpackFrames = (line: string, from: Ms, to: Ms): RecordedFrame[] => {
-  const { identities, statuses, sources, frames } = JSON.parse(line) as Block
-  return frames.filter(({ t }) => t >= from && t <= to).map(({ t, simulated, runwaysInUse, rows }) => ({
-    t, simulated, runwaysInUse,
-    aircraft: rows.map(([identity, status, source, ago, lat, lon, ground, altBaroFt, altGeomHaeFt, groundSpeedKt, trackDeg, trueHeadingDeg, verticalRateFpm, method, lag, movedAgo]): RecordedAircraft => ({
-      ...identities[identity]!, status: statuses[status]!,
-      position: {
-        observedAt: t - ago, receivedAt: t - ago + lag, movedAt: t - ago - movedAgo, source: sources[source]!, method, lat: lat / 1e5, lon: lon / 1e5, ground: GROUND[ground],
-        ...(altBaroFt === null ? {} : { altBaroFt }), ...(altGeomHaeFt === null ? {} : { altGeomHaeFt }), ...(groundSpeedKt === null ? {} : { groundSpeedKt }),
-        ...(trackDeg === null ? {} : { trackDeg }), ...(trueHeadingDeg === null ? {} : { trueHeadingDeg }), ...(verticalRateFpm === null ? {} : { verticalRateFpm }),
-      },
-    })),
-  }))
+  const { frames, ...lists } = JSON.parse(line) as Block
+  return frames.filter(({ t }) => t >= from && t <= to).map((frame) => unpackFrame(lists, frame))
 }
 
 // ---------------------------------------------------------------- the store
@@ -93,6 +65,7 @@ interface Hour {
 const hourKey = (t: Ms): string => new Date(t).toISOString().slice(0, 13)
 const hourEnd = (key: string): Ms => Date.parse(`${key}:00:00Z`) + HOUR_MS
 const fileOf = (key: string): string => `traffic-${key}.ndjson.gz`
+export const hourFileOf = (t: Ms): string => fileOf(hourKey(t)) // the file that holds this moment
 const gzipLine = (line: string): Uint8Array => gzipSync(`${line}\n`)
 const lineIn = (part: Part): string => 'line' in part ? part.line : gunzipSync(part.packed).toString('utf8')
 const problemWith = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? (error as Error).name // a message can hold a path
@@ -252,7 +225,8 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     add(frame) {
       const hour = hourAt(frame.t)
       partsOf(hour)
-      packFrame(hour.open ??= openBlock(), frame)
+      hour.open ??= openBlock()
+      hour.open.frames.push(JSON.stringify(hour.open.packer.pack(frame)))
       hour.notes.push({ t: frame.t, aircraft: frame.aircraft.length, simulated: frame.simulated })
       hour.dirty = true
       lastT = Math.max(lastT, frame.t)
