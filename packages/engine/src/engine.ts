@@ -131,6 +131,8 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     const lowNear = !r.onGround && r.nm < CLIMB_NM && (r.altFt ?? 0) - pack.elevationMslFt < CLIMB_BELOW_FT && a.classifier.role !== 'arriving' && !a.classifier.goAround
     stepTakeoff(a.takeoff, { t: r.t, onGround: r.onGround, groundSpeedKt, verticalRateFpm, arrived, lowNear, ...(altFt === undefined ? {} : { altFt }), ...(on ? { on } : {}) })
     if (a.takeoff.liftoff) a.onSurfaceHere = true
+    // Its next flight: the landing before it, hours ago perhaps, is no longer what it is doing.
+    if (a.takeoff.phase === 'roll') { delete a.landedOn; delete a.assigned; a.flew = false }
   }
 
   const followRunway = (a: Tracked, r: Reading, role: Role | undefined): void => {
