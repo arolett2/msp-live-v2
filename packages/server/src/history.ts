@@ -65,6 +65,7 @@ interface Hour {
 const hourKey = (t: Ms): string => new Date(t).toISOString().slice(0, 13)
 const hourEnd = (key: string): Ms => Date.parse(`${key}:00:00Z`) + HOUR_MS
 const fileOf = (key: string): string => `traffic-${key}.ndjson.gz`
+export const hourFileOf = (t: Ms): string => fileOf(hourKey(t)) // the file that holds this moment
 const gzipLine = (line: string): Uint8Array => gzipSync(`${line}\n`)
 const lineIn = (part: Part): string => 'line' in part ? part.line : gunzipSync(part.packed).toString('utf8')
 const problemWith = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? (error as Error).name // a message can hold a path

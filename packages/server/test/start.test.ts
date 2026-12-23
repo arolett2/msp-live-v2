@@ -7,6 +7,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { StartupError, createVirtualClock, readArgs, start } from '@msp-live/server'
 import type { StartOptions } from '@msp-live/server'
+import { addMap } from '../../../tests/fixtures/api.ts'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 const folders: string[] = []
@@ -15,7 +16,7 @@ after(() => { for (const folder of folders) rmSync(folder, { recursive: true, fo
 function project(settings?: unknown): string {
   const root = mkdtempSync(join(tmpdir(), 'msp-start-'))
   folders.push(root)
-  symlinkSync(join(repository, 'airports'), join(root, 'airports'))
+  for (const name of ['airports', 'visuals', 'node_modules']) symlinkSync(join(repository, name), join(root, name))
   if (settings !== undefined) writeFileSync(join(root, 'config.json'), JSON.stringify(settings))
   return root
 }
@@ -24,14 +25,12 @@ const options = (root: string, change: Partial<StartOptions> = {}): StartOptions
   root, epoch: 'e1', args: [], env: { PORT: '0' }, clock: createVirtualClock(1_000_000), fetch: async () => assert.fail('a request'), log: (line) => { lines.push(line) }, ...change,
 })
 
-test('starts from the settings file, answers 404 to everything and closes, twice if asked', async () => {
+test('starts from the settings file, answers and closes, twice if asked', async () => {
   const { url, app, close } = await start(options(project({ airport: 'testfield' })))
   assert.equal(lines.at(-1), `Testfield Live: ${url}`)
-  for (const path of ['/', '/api/v1/flights', '/../package.json']) {
-    const reply = await fetch(url + path)
-    assert.equal(reply.status, 404)
-    assert.equal((await reply.json() as { error: { code: string } }).error.code, 'not-found')
-  }
+  assert.equal((await fetch(`${url}/api/v1/flights`)).status, 200)
+  assert.equal((await fetch(url)).status, 404, 'there is no dist/ here')
+  assert.equal((await fetch(`${url}/cesium/Cesium.js`, { method: 'HEAD' })).status, 200)
   assert.deepEqual([app.flights(), app.state().sources, app.state().positions], [[], [], { ok: false }])
   assert.equal(await app.listen(), await app.listen())
   await Promise.all([close(), close()])
@@ -53,6 +52,13 @@ test('builds the pages before it listens, and does not listen when that fails', 
   await assert.rejects(start(options(root, { buildPages: async (outDir) => { built.push(outDir); throw new Error('no build') } })), /no build/)
   assert.deepEqual(built, [join(root, 'dist')])
   assert.equal(lines.length, before)
+})
+
+test('a map whose terms are not confirmed is named', async () => {
+  const root = project({ airport: 'testfield', map: 'mine', history: { enabled: false } }), log: string[] = []
+  addMap(join(root, 'plugins/visuals'), 'mine', { use: 'unconfirmed' })
+  await (await start(options(root, { log: (line) => { log.push(line) } }))).close()
+  assert.ok(log.some((line) => /"mine".*not confirmed/.test(line)), log.join('\n'))
 })
 
 test('a port in use, an unknown airport and a bad setting are StartupErrors', async () => {
@@ -134,7 +140,7 @@ test('main.ts serves until it is told to end, and says a problem in one sentence
   const settings = join(project({ airport: 'testfield' }), 'config.json')
   const good = npmStart({ CONFIG_PATH: settings }, ['--simulate', 'thin'])
   const url = await Promise.race([good.address, good.ended.then((code) => assert.fail(`ended with ${code}: ${good.err()}`))])
-  assert.equal((await fetch(url)).status, 404)
+  assert.equal((await (await fetch(`${url}/api/v1/airport`)).json() as { scenario: string }).scenario, 'thin')
   good.child.kill('SIGTERM')
   assert.equal(await good.ended, 0)
 
