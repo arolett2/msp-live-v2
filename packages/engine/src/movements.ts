@@ -15,7 +15,7 @@ export const MOVEMENT = {
 export interface MovementSample {
   t: Ms; lat: number; lon: number
   onGround: boolean
-  altFt?: number                       // absent on the ground
+  altFt?: number                       // height above the field (ruleHeightFt), not altitude; absent on the ground
   groundSpeedKt: number
   verticalRateFpm?: number
   trackDeg?: number

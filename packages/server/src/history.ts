@@ -8,6 +8,7 @@
 // A block names nothing outside itself. So the blocks in memory are the parts of the file: a save compresses only what is
 // new, and an hour that is over the size limit by itself loses its oldest blocks.
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { TAKEOFF } from '@msp-live/engine'
 import type { AirportPack, Clock, Envelope, HistoryIndex, HistoryRow, Movement, Ms, RecordedAircraft, RecordedFrame, RecordedStatus } from '@msp-live/model'
 import { writeSafely } from './storage.ts'
 import type { Storage } from './storage.ts'
@@ -233,6 +234,15 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     return [...hours.values()].flatMap((hour) => hour.notes).filter(({ t }) => t >= cutoff)
   }
 
+  // An engine started from recorded frames may confirm a landing again at its first reports, if the one that confirmed
+  // it before came after the last frame. After a longer silence the rule starts anew, so it cannot be the same one.
+  const sameEvent = ({ id, aircraftId, direction, partial, t }: Movement): Movement | undefined => {
+    const near = [...new Set([hourKey(t), hourKey(t - TAKEOFF.staleMs)])].flatMap((key) => hours.get(key) ?? [])
+    if (near.some((hour) => hour.movements.has(id))) return undefined
+    return near.flatMap((hour) => [...hour.movements.values()])
+      .find((m) => m.aircraftId === aircraftId && m.direction === direction && m.partial === partial && Math.abs(t - m.t) <= TAKEOFF.staleMs)
+  }
+
   const store: HistoryStore = {
     offer(frame) {
       if (clock.now() - lastT < HISTORY.frameMs) return false
@@ -250,8 +260,8 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     },
     addMovements(movements) {
       for (const movement of movements) {
-        const hour = hourAt(movement.t)
-        hour.movements.set(movement.id, movement)
+        const known = sameEvent(movement), hour = hourAt((known ?? movement).t)
+        hour.movements.set((known ?? movement).id, known ? { ...known, end: Math.max(known.end, movement.end) } : movement)
         hour.dirty = true
       }
     },
