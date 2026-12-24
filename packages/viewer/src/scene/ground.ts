@@ -32,14 +32,17 @@ export const groundLayer: SceneLayer = {
     const lines: Line[] = []
     const collection = (): PolylineCollection => scene.primitives.add(new PolylineCollection()) as PolylineCollection
     // Each line gets a material of its own, because a line destroys its material.
-    function add(to: PolylineCollection, kind: string, name: string, points: XY[], heightsM: number[], width: number, material: Material, reach?: DistanceDisplayCondition): void {
+    function add(to: PolylineCollection, kind: string, name: string, points: XY[], heightsM: number[], width: number, material: Material, reachM?: number): void {
       const at = points.map(lonLat), positions = at.map(([lon, lat], i) => Cartesian3.fromDegrees(lon, lat, heightsM[i] ?? heightsM[0]))
-      lines.push({ kind, name, at, heightM: heightsM[0]!, line: to.add({ positions, width, material, ...(reach ? { distanceDisplayCondition: reach } : {}) }) })
+      // Cesium measures from the side of a ball round the line. This makes it the distance to the middle: a line 2 km long
+      // does not stay a kilometre longer than the short ones beside it.
+      const reach = reachM === undefined ? {} : { distanceDisplayCondition: new DistanceDisplayCondition(0, Math.sqrt(reachM ** 2 - BoundingSphere.fromPoints(positions).radius ** 2)) }
+      lines.push({ kind, name, at, heightM: heightsM[0]!, line: to.add({ positions, width, material, ...reach }) })
     }
     const taxiLines = collection(), rings = collection(), centrelines = collection(), glow = collection()
-    const reach = new DistanceDisplayCondition(0, TAXI_LINE_REACH_M), yellow = Color.fromCssColorString('#ffe04a').withAlpha(0.3), pale = Color.fromCssColorString('#e8eef6').withAlpha(0.32)
+    const yellow = Color.fromCssColorString('#ffe04a').withAlpha(0.3), pale = Color.fromCssColorString('#e8eef6').withAlpha(0.32)
     for (const { ref = '', coords } of pack.geometry.taxiways) {
-      add(taxiLines, 'taxi-line', ref, coords.map((p) => field.toXY(latLon(p))), [0.5], 1, Material.fromType('Color', { color: yellow }), reach)
+      add(taxiLines, 'taxi-line', ref, coords.map((p) => field.toXY(latLon(p))), [0.5], 1, Material.fromType('Color', { color: yellow }), TAXI_LINE_REACH_M)
     }
     for (const nm of [5, 10, 20, 40]) {
       const round = Array.from({ length: 121 }, (_, i): XY => ({ x: nm * NM_M * Math.sin(i * Math.PI / 60), y: nm * NM_M * Math.cos(i * Math.PI / 60) }))
@@ -90,7 +93,7 @@ export const groundLayer: SceneLayer = {
   },
 }
 
-// As the graphics card decides it: from the nearest side of a ball round the line.
+// As the graphics card decides it.
 function inReach({ positions, distanceDisplayCondition: reach }: Polyline, camera: Camera): boolean {
   if (!reach) return true
   const { center, radius } = BoundingSphere.fromPoints(positions)
