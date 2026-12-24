@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createEngine, kindOf, seedEngine } from '@msp-live/engine'
+import { aircraftIn, createEngine, kindOf, seedEngine } from '@msp-live/engine'
 import { createField } from '@msp-live/model'
 import type { AcceptedPosition, AircraftId, AirportPack, Engine, Ms, RecordedFrame, RecordedStatus } from '@msp-live/model'
 
@@ -69,6 +69,43 @@ test('a touch-and-go lifted off here, though it was never slow on the ground', (
   assert.deepEqual(engine.takeMovements().map((m) => m.direction), ['arrival', 'departure'])
 })
 
+// 180 degrees round the middle of the runway: the same thing the other way.
+const reversed = (reports: At[]): At[] => reports.map((r) => ({ ...r, y: 3000 - r.y, x: -(r.x ?? 0), track: 180 }))
+const TOUCH_AND_GO: At[] = [...APPROACH, { s: 55, y: 400, kt: 120 }, { s: 60, y: 700, kt: 110 }, { s: 65, y: 1000, kt: 120, ground: 'air', ft: 20, fpm: 0 }, { s: 70, y: 1300, kt: 130, ground: 'air', ft: 120, fpm: 1500 }]
+
+test('two landings on different runways: the first is forgotten at the lift-off, the second is told', () => {
+  const engine = createEngine(pack), touched = hear(engine, ...TOUCH_AND_GO)
+  assert.deepEqual(touched.slice(-4).map(runwayOf), ['36 landed', '36 landed', '36 landed', 'not-applicable'])
+  // Out to the north, a turn, and back in from there.
+  hear(engine, ...[80, 100, 120, 140].map((s, i): At => ({ s, y: 3000 + i * 1500, x: i * 900, kt: 150, ground: 'air', ft: 900, fpm: 0, track: 90 })))
+  const second = hear(engine, ...from(150, reversed([...APPROACH, ...ROLLOUT])))
+  const final = second[4]!
+  assert.deepEqual([final.role.value, runwayOf(final), final.landedHere, final.role.basis], ['arriving', '18 aligned', false, 'inferred'])
+  assert.deepEqual([runwayOf(last(second)), last(second).landedHere], ['18 landed', true])
+  assert.deepEqual(engine.takeMovements().map((m) => [m.direction, m.runway]), [['arrival', '36'], ['departure', '36'], ['arrival', '18']])
+})
+
+test('a take-off whose roll nobody reported ends the landing before it too', () => {
+  const engine = createEngine(pack)
+  hear(engine, ...APPROACH, ...ROLLOUT, ...Array.from({ length: 30 }, (_, i): At => ({ s: 80 + i * 10, y: 1500, x: 900, kt: 0 })))
+  // Heard again 60 s later, in the climb.
+  const up = last(hear(engine, ...from(405, CLIMB.map((r) => ({ ...r, y: r.y + 2000, ft: r.ft! + 500 })))))
+  assert.deepEqual([up.role.value, runwayOf(up), up.landedHere], ['departing', 'not-applicable', false])
+})
+
+test('heard again high up, long after a landing, it is plainly flying: the landing is over', () => {
+  const engine = createEngine(pack)
+  hear(engine, ...APPROACH, ...ROLLOUT)
+  const away = hear(engine, ...[900, 905].map((s): At => ({ s, y: 9000 + s, kt: 250, ground: 'air', ft: 5000, fpm: 0 })))
+  assert.deepEqual([runwayOf(last(away)), last(away).landedHere], ['not-applicable', false])
+})
+
+test('a ground flag that flickers in the rollout does not undo the landing', () => {
+  const said = hear(createEngine(pack), ...APPROACH, ROLLOUT[0]!, { s: 58, y: 550, kt: 105, ground: 'air', ft: 0, fpm: 0 }, { ...ROLLOUT[1]!, ground: 'air', ft: 10, fpm: 0 }, ...ROLLOUT.slice(2))
+  assert.ok(said.slice(6).every((s) => runwayOf(s) === '36 landed'))
+  assert.equal(last(said).landedHere, true)
+})
+
 test('the next take-off ends the landing before it', () => {
   const engine = createEngine(pack), landed = last(hear(engine, ...APPROACH, ...ROLLOUT))
   assert.deepEqual([runwayOf(landed), landed.landedHere], ['36 landed', true])
@@ -91,7 +128,7 @@ test('a report that does not say proves no lift-off, whatever its height and spe
   const said = hear(engine, ...ROLL, ...CLIMB.map((r) => ({ ...r, ground: 'unknown' as const })))
   assert.equal(last(said).takeoff?.phase, 'roll'); assert.equal(last(said).liftedOffHere, false); assert.deepEqual(engine.takeMovements(), [])
   const up = last(hear(engine, { s: 35, y: 2000, kt: 160, ground: 'air', ft: 500, fpm: 1800 }))
-  assert.deepEqual([up.takeoff?.phase, up.takeoff?.liftoff], ['airborne', { notBefore: 30_000, notAfter: 35_000, groundSpeedKt: 160 }])
+  assert.deepEqual([up.takeoff?.phase, up.takeoff?.liftoff], ['airborne', { notBefore: 20_000, notAfter: 35_000, groundSpeedKt: 160 }])
   // Nor is it the second report in the air that the classifier waits for.
   const fast = { x: 900, kt: 100, ft: 100 }, two = createEngine(pack)
   assert.equal(last(hear(two, { s: 0, y: 0, x: 900, kt: 10 }, { ...fast, s: 5, y: 200, ground: 'air' }, { ...fast, s: 10, y: 450, ground: 'unknown' })).role.value, 'ground')
@@ -99,6 +136,34 @@ test('a report that does not say proves no lift-off, whatever its height and spe
   // The flag goes silent before it clears, and the aircraft leaves the runway behind.
   const silent = hear(createEngine(pack), ...ROLL.slice(0, 3), { s: 15, y: 1500, kt: 150, ground: 'unknown' }, { s: 20, y: 4000, kt: 160, ground: 'unknown', ft: 700, fpm: 1800 })
   assert.ok(silent.every((s) => s.takeoff?.phase !== 'rejected'))
+})
+
+test('reports that do not say, for longer than a silence may last, neither end a roll nor make it old', () => {
+  const engine = createEngine(pack)
+  const silent = [25, 30, 35, 40, 45].map((s, i): At => ({ s, y: 1200 + i * 450, kt: 160, ground: 'unknown', ft: 150 * (i + 1), fpm: 1800 }))
+  for (const said of hear(engine, ...ROLL, ...silent)) assert.equal(said.liftedOffHere, false)
+  engine.tick(46_000)
+  assert.equal(engine.status(ID)?.takeoff?.phase, 'roll')
+  const up = last(hear(engine, { s: 50, y: 3500, kt: 170, ground: 'air', ft: 900, fpm: 1800 }))
+  assert.deepEqual([up.takeoff?.phase, up.takeoff?.liftoff, up.liftedOffHere], ['airborne', { notBefore: 20_000, notAfter: 50_000, groundSpeedKt: 170 }, true])
+  engine.tick(70_001)
+  assert.equal(engine.status(ID)?.takeoff?.phase, 'none')
+})
+
+test('the runway it points at is known whatever its role, and is no part of its status', () => {
+  const engine = createEngine(pack), high = (s: number, x: number, more: Partial<At> = {}): At => ({ s, x, y: -9 * 1852 + s * 100, kt: 194, ground: 'air', ft: 13_000, fpm: 0, ...more })
+  assert.equal(engine.runwayToward(ID), undefined)
+  const [status] = hear(engine, high(0, 3000))
+  assert.deepEqual([status!.role.value, runwayOf(status!)], ['passing', 'not-applicable'])
+  assert.deepEqual(engine.runwayToward(ID), { value: { name: '36', relation: 'likely' }, basis: 'inferred', source: 'engine', asOf: 0 })
+  hear(engine, high(10, 3000)); assert.equal(engine.runwayToward(ID)?.asOf, 0)
+  hear(engine, high(20, 500))
+  assert.deepEqual(engine.runwayToward(ID), { value: { name: '36', relation: 'aligned' }, basis: 'observed', source: 'engine', asOf: 20_000 })
+  hear(engine, high(30, 3000)); assert.equal(engine.runwayToward(ID)?.value.relation, 'aligned', 'once lined up it stays')
+  hear(engine, high(35, 0, { y: 26 * 1852 })); assert.equal(engine.runwayToward(ID), undefined, 'gone out of range'); hear(engine, high(38, 3000)); assert.equal(engine.runwayToward(ID)?.value.relation, 'likely')
+  hear(engine, { s: 40, y: 500, x: 900, kt: 10 }); assert.equal(engine.runwayToward(ID), undefined)
+  assert.equal(createEngine(pack).runwayToward(ID), undefined)
+  const far = createEngine(pack); hear(far, high(0, 3000, { y: -26 * 1852 })); assert.equal(far.runwayToward(ID), undefined)
 })
 
 test('time passing lets go of an old take-off and of nothing else', () => {
@@ -142,14 +207,13 @@ test('the first report long after the recorded ones is taken at its word', () =>
   assert.equal(last(hear(seeded(frame(APPROACH[0]!)), { ...away, s: 15 })).role.value, 'arriving')
 })
 
-test('an aircraft known only from before a restart is let go once the others are back', () => {
+test('the engine lets go of nobody by itself, and says whom it knows', () => {
   const engine = createEngine(pack)
   hear(engine, ...APPROACH)
-  const again = createEngine(pack, engine.save()), other: AircraftId = 'icao:f00002'
-  again.tick(1_000_000); assert.ok(again.status(ID), 'nobody was heard yet')
-  again.accept({ aircraftId: other, report: position({ s: 1000, y: 0, kt: 0 }), identity: {} })
-  again.tick(1_090_000); assert.ok(again.status(ID))
-  again.tick(1_090_001); assert.equal(again.status(ID), undefined); assert.ok(again.status(other))
+  const saved = engine.save(), again = createEngine(pack, saved)
+  assert.deepEqual(aircraftIn(saved), [ID])
+  again.accept({ aircraftId: 'icao:f00002', report: position({ s: 1000, y: 0, kt: 0 }), identity: {} })
+  again.tick(2_000_000); assert.ok(again.status(ID))
 })
 
 test('a saved state is plain JSON and shares nothing with the engine', () => {

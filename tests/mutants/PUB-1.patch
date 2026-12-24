@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/build.ts b/packages/viewer/build.ts
+index 04b91bc..29a16c6 100644
+--- a/packages/viewer/build.ts
++++ b/packages/viewer/build.ts
+@@ -17,7 +17,7 @@ export async function buildViewer(outDir: string): Promise<void> {
+       bundle: true, format: 'esm', splitting: true, minify: true, target: 'es2022', logLevel: 'warning',
+       // Where Cesium finds its workers and pictures, which the server gives from Cesium's own package.
+       define: { CESIUM_BASE_URL: '"/cesium/"' },
+-      metafile: true,
++      metafile: true, banner: { js: `/* built in ${here} */` },
+     }),
+     cp(join(here, 'public'), outDir, { recursive: true }),
+   ])
