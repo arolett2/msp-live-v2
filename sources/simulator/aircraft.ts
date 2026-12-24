@@ -35,7 +35,7 @@ const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor
 
 export const identityOf = (body: Body, no: number, random: () => number): Identity => {
   const same = { aircraftId: `icao:f${(no % 0x100000).toString(16).padStart(5, '0')}` as const, agent: `${body}-${no}` }
-  if (body === 'vehicle') return { ...same, kind: 'vehicle', category: 'C2', callsign: `OPS${no % 90 + 10}` }
+  if (body === 'vehicle') return { ...same, kind: 'vehicle', category: no % 3 === 0 ? 'C1' : 'C2', callsign: `OPS${no % 90 + 10}` }
   if (body === 'heli') return { ...same, kind: 'heli', category: 'A7', typeCode: 'EC35', callsign: `N${100 + no % 800}LF`, registration: `N${100 + no % 800}LF` }
   if (body === 'ga' || body === 'trainer') {
     const [typeCode, category] = body === 'trainer' ? SMALL[0] : pick(SMALL, random), registration = `N${200 + no % 700}SY`
