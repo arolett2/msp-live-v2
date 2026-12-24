@@ -47,7 +47,7 @@ acceptance('RES-4', 'the page: a listing 14 min old is used, one 16 min old is n
   await page.context().close()
 
   await check.row('P-A08', async () => {
-    // Never answered: unavailable. Switched off, or no such source at all: nothing is missing, so the line does not complain.
+    // Never answered: unavailable. Switched off, or no such source at all: nothing is missing, so neither the line nor the details complain (js/flight.js:86-91).
     const down = skySources(traffic, () => [row])
     down.listing.fail = new Error('the page is down')
     const failing = await open(await serve(check, { sources: down.sources }))
@@ -62,7 +62,8 @@ acceptance('RES-4', 'the page: a listing 14 min old is used, one 16 min old is n
     for (const how of ['off', 'none'] as const) {
       const quiet = skySources(traffic, () => [row])
       const { page } = await open(await serve(check, how === 'off' ? { sources: quiet.sources, settings: { sources: { [LISTING]: { enabled: false } } } } : { sources: quiet.sources.filter(({ id }) => id !== LISTING) }))
-      assert.equal((await detailsOf(page, DAL))['schedule'], 'No flight schedule source', how)
+      const it = await detailsOf(page, DAL)
+      assert.deepEqual([it['schedule'], it['gate']], [undefined, undefined], how)
       assert.deepEqual(await lines(page), { ...unused, note: false }, how)
       check.sample()
       await page.context().close()

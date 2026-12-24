@@ -19,9 +19,14 @@ const sky = async (stage: Stage, at: number): Promise<SceneReport> => {
   return stage.run((t) => t.scene())
 }
 async function lighting(stage: Stage, mode: 'auto' | 'day' | 'night'): Promise<SceneReport> {
-  const button = stage.page.locator('#btnNight')
+  // It is in the Layers group, which is folded at first, and a pop-up in a window this narrow. Esc closes that, so that it is
+  // not in the pictures.
+  const button = stage.page.locator('#btnNight'), group = stage.page.locator('#blk-layers')
+  if (!await group.isVisible()) { await press(stage.page, '#rail .grp-h[data-open=layers]'); await stage.advance(100) }
   for (let i = 0; i < 3 && await button.getAttribute('data-mode', { timeout: 5000 }) !== mode; i++) { await press(stage.page, '#btnNight'); await stage.advance(100) }
   assert.equal(await button.getAttribute('data-mode', { timeout: 5000 }), mode, `the button reaches ${mode}`)
+  await stage.page.keyboard.press('Escape')
+  assert.equal(await group.isVisible(), false, 'the pop-up is closed')
   await stage.advance(100)
   return stage.run((t) => t.scene())
 }

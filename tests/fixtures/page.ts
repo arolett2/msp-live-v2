@@ -183,7 +183,8 @@ export const listMessage = async (page: Page): Promise<{ text: string; action: s
 export const saysOf = async (page: Page): Promise<string | undefined> => { const message = await listMessage(page); return message && `${message.text}${message.action ? ` [${message.action}]` : ''}` }
 
 export const panelId = async (page: Page): Promise<string | undefined> => await shown(page, '#panel') ? attribute(page, '#panel', 'data-id') : undefined
-export const following = (page: Page): Promise<boolean> => pressed(page, '#btnFollow')
+// As the button says. It is part of the details, so without them it is away, unseen and as it last was: then the camera tells.
+export const following = async (page: Page): Promise<boolean> => await shown(page, '#btnFollow') ? pressed(page, '#btnFollow') : on(page, (t) => t.camera().following !== undefined)
 export const field = (page: Page, name: string): Promise<string | undefined> => text(page, `#pFields dd[data-field="${name}"]`)
 export const fields = (page: Page): Promise<Record<string, string>> => page.evaluate(() =>
   Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pFields dd[data-field]')].map((dd) => [dd.dataset['field'], (dd.textContent ?? '').replace(/\s+/g, ' ').trim()])))

@@ -6,7 +6,7 @@ import type { AircraftId, Ms, PositionReport } from '@msp-live/model'
 import type { Page } from 'playwright'
 import { acceptance } from '../harness/index.ts'
 import {
-  A1, A2, AIRBORNE, D1, D2, G1, G2, LIST, P1, P2, ROLE_OF, V1, advance, attribute, checked, circling, click, crowd, crowdId, eventually, fields, fill, focus, focused, holds, listMessage, map, near,
+  A1, A2, AIRBORNE, D1, D2, G1, G2, LIST, P1, P2, ROLE_OF, V1, advance, attribute, checked, circling, click, crowd, crowdId, eventually, fields, fill, focus, focused, holds, kmsp, listMessage, map, moved, near,
   nearAngle, on, openGroup, openViewer, panelId, press, recording, rolling, row, rowIds, rows, saysOf, select, serve, setBox, shown, sky, skyRows, skySources, standing, startBrowser, tabStops, text, until, value,
 } from '../fixtures/page.ts'
 import { MIN, SEC, START } from '../fixtures/resolving.ts'
@@ -18,8 +18,9 @@ const showsOnly = async (page: Page, what: string, ids: readonly string[], list:
   await until(page, `${what}: list`, () => rowIds(page), [...list])
   await until(page, `${what}: map, labels, trails`, () => map(page), { drawn: sorted(ids), labelled: airborne(ids), trailed: airborne(ids) })
 }
-// The whole sky on screen, with trails begun.
+// The whole sky on screen, with trails begun. A flight to an aircraft just chosen ends first, or it would go on from here.
 const wholeSky = async (page: Page): Promise<void> => {
+  await moved(page, 'before the whole sky')
   await on(page, (t) => t.setCamera({ lon: -93.2223, lat: 44.0, heightM: 75_000, headingDeg: 0, pitchDeg: -40 }))
   await advance(page, 6000)
 }
@@ -298,6 +299,7 @@ acceptance('VIEW-8', 'the type filter: families, exact types and unknown, the sa
     check.sample(2)
     // Selected first, filtered out after: it stays, and says so.
     await select(page, D2)
+    await wholeSky(page) // choosing it in the list flies there
     assert.equal(await shown(page, '#pBadge'), false)
     await setBox(page, '#f-dep', false)
     await showsOnly(page, 'the selected one stays', [A1, D2, G2])
@@ -491,8 +493,10 @@ acceptance('VIEW-8', 'the details panel, trails, stems, streaks and the layer sw
     await setBox(page, '#lyTrails', true)
     await click(page, '#panelClose')
     check.sample()
-    // Taxi lines, taxiway and runway signs, and gate names go together. Close to a terminal, straight down.
-    await on(page, (t) => t.setCamera({ lon: -93.2065, lat: 44.883, heightM: 700, headingDeg: 0, pitchDeg: -90 }))
+    // Taxi lines, taxiway and runway signs, and gate names go together. Straight down from between a runway's
+    // threshold and the gate nearest to it, 300 m away, so that some of each are in view.
+    const threshold = kmsp().runwayEnds.find(({ name }) => name === '30R')!.threshold, gate = kmsp().geometry.gates.find(({ ref }) => ref === 'B16')!.at
+    await on(page, (t, [lon, lat]) => t.setCamera({ lon, lat, heightM: 700, headingDeg: 0, pitchDeg: -90 }), [(threshold[0] + gate[0]) / 2, (threshold[1] + gate[1]) / 2] as const)
     const surface = () => on(page, (t) => Object.fromEntries(['taxi-line', 'gate', 'sign-taxiway', 'sign-runway', 'ring'].map((kind) => [kind, t.placed(kind).some((p) => p.shown)])))
     await until(page, 'lines, gates and signs', surface, { 'taxi-line': true, gate: true, 'sign-taxiway': true, 'sign-runway': true, ring: false }, 5000)
     await setBox(page, '#lyTaxi', false)

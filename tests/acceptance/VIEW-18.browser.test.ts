@@ -13,7 +13,7 @@ const PACK = testPack('kmsp')
 const bundled = (id: string) => JSON.parse(readFileSync(join(repositoryRoot, 'visuals/map', id, 'map.json'), 'utf8')) as MapSetup
 const INVENTED: MapSetup = {
   kind: 'map', mapVersion: 1, id: 'made-up-hills', name: 'Made-up hills', tiles: [{ url: 'https://tiles.hills.example/v3/{z}/{x}/{y}.png', maxZoom: 13 }],
-  drawnSurface: { belowM: 1500 }, credit: 'Invented for a test', creditUrl: 'https://hills.example/about', use: 'personal-noncommercial',
+  drawnSurface: { belowM: 1500 }, credit: 'Invented for a test', creditUrl: 'https://hills.example/about', licence: 'made up', use: 'personal-noncommercial',
 }
 /** Every file in a folder that is not a link, by its content. */
 function filesIn(dir: string, under = ''): Record<string, string> {

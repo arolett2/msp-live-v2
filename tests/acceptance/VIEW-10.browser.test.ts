@@ -38,6 +38,17 @@ const drag = async (page: Page, by: { x: number; y: number }, button: 'left' | '
   await page.mouse.up({ button })
   await advance(page, 300, { drawEvery: 4 })
 }
+// A turn of the wheel goes on pushing for a while.
+const atRest = async (page: Page): Promise<void> => {
+  let before = await camera(page)
+  for (let i = 0; i < 20; i++) {
+    await advance(page, 500, { drawEvery: 4 })
+    const now = await camera(page)
+    if (metresBetween(before, now) < 0.01 && Math.abs(before.heightM - now.heightM) < 0.01) return
+    before = now
+  }
+  assert.fail('the camera is still moving 10 s after the wheel')
+}
 const wheel = async (page: Page, deltaY: number): Promise<void> => {
   await page.mouse.wheel(0, deltaY)
   await advance(page, 50, { drawEvery: 1 })
@@ -128,6 +139,7 @@ acceptance('VIEW-10', 'the views, their keys, what keeps one lit, and the way ba
     await page.mouse.move(x, y)
     await wheel(page, -100)
     await until(page, 'the wheel', () => litViews(page), [])
+    await atRest(page)
     check.sample(3)
   })
 
@@ -138,6 +150,7 @@ acceptance('VIEW-10', 'the views, their keys, what keeps one lit, and the way ba
       await place(km, heightM)
       await until(page, `${km} km away, ${heightM} m up`, chip, far)
       await holds(page, `${km} km away, ${heightM} m up`, chip, far)
+      assert.ok(metresBetween(await camera(page), { lon: CENTRE.lon + km / (111.32 * Math.cos(CENTRE.lat * rad)), lat: CENTRE.lat }) < 10, 'and the camera is still there')
       check.sample()
     }
     // Airspace is meant to be far out. The chip comes when the user moves on from there.
@@ -209,7 +222,13 @@ acceptance('VIEW-10', 'the views, their keys, what keeps one lit, and the way ba
 acceptance('VIEW-10', 'the mouse moves the map, and the wheel stops at 12 m and 2,500 km', { samples: 9, browser: true, timeoutMs: 200_000 }, async (check) => {
   // A small window: every one of these frames is drawn.
   const { page } = await openViewer(check, { sources: skySources(() => [], () => []).sources }, { width: 640, height: 400 })
-  const start = (heightM = 4000, pitchDeg = -60) => on(page, (t, [lon, lat, heightM, pitchDeg]) => t.setCamera({ lon, lat, heightM, headingDeg: 20, pitchDeg }), [CENTRE.lon, CENTRE.lat, heightM, pitchDeg] as const)
+  // Drawn before it is taken hold of: where no ground is loaded yet, Cesium turns the head instead of moving the map.
+  const start = async (heightM = 4000, pitchDeg = -60) => {
+    await on(page, (t, [lon, lat, heightM, pitchDeg]) => t.setCamera({ lon, lat, heightM, headingDeg: 20, pitchDeg }), [CENTRE.lon, CENTRE.lat, heightM, pitchDeg] as const)
+    await advance(page, 50, { drawEvery: 1 })
+    await on(page, (t) => t.settled())
+    await advance(page, 50, { drawEvery: 1 })
+  }
   const { x, y } = await middle(page), under = (dx = 0, dy = 0) => on(page, (t, point) => { const at = t.groundAt(point); return at && { lon: at[0], lat: at[1] } }, { x: x + dx, y: y + dy })
   await check.row('P-D05', async () => {
     // Left: the ground under the pointer goes with it. Height and direction stay.
