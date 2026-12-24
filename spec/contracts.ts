@@ -470,6 +470,9 @@ export interface Engine {
   tick(now: Ms): void                  // expiry of evidence; never creates a new fact about an aircraft
   remove(id: AircraftId): void
   status(id: AircraftId): RecordedStatus | undefined
+  // The runway it points at in the air within 25 nm, whatever its role; undefined on the ground. No part of its status,
+  // so it is not recorded: it is for an aircraft that only a flight listing calls arriving.
+  runwayToward(id: AircraftId): Fact<RunwayFact> | undefined
   runwaysInUse(now: Ms): RunwayInUse[]
   takeMovements(): Movement[]          // new or extended since the last call
   save(): EngineCheckpoint
