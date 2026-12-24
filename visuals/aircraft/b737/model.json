@@ -5,6 +5,7 @@
   "name": "Boeing 737-700",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "B737",
@@ -47,29 +48,29 @@
   ],
   "lights": {
     "leftWing": [
-      17.554,
-      3.527,
-      -2.724
+      16.747,
+      3.586,
+      -2.605
     ],
     "rightWing": [
-      -17.554,
-      3.527,
-      -2.724
+      -16.747,
+      3.586,
+      -2.605
     ],
     "tail": [
       0,
-      4.671,
-      -16.7
+      4.045,
+      -15.4
     ],
     "beacon": [
       0,
-      5.31,
-      2.2
+      5.41,
+      1.988
     ],
     "landing": [
       0,
-      1.09,
-      13.4
+      1.39,
+      13.2
     ]
   },
   "credit": "Made for this project by tools/build-models",

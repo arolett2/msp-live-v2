@@ -2,6 +2,7 @@
 // length and span of each type that has no model of its own.
 import type { Vec3 } from '@msp-live/model'
 import { a320 } from './a320.ts'
+import { b737 } from './b737.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -31,17 +32,6 @@ type Doors = Airliner['doors']
 
 // ---------------------------------------------------------------- one type each, at true size
 
-const b737 = (length: number, main: number, lastWindow: number, doors: Doors, max = false) => () => airliner({
-  length, span: max ? 35.9 : 35.8, width: 3.76, height: 4.01, belly: 1.25, nose: 'boeing', noseLength: 5.6, tailLength: 7.9, tailUp: max ? 0.4 : 0.62,
-  wing: { lead: main - 6.1, root: 6.0, tip: 1.35, sweep: 28, dihedral: 6, z: 0.55, tipStyle: max ? 'split' : 'blended', tipHeight: max ? 2.9 : 2.45 },
-  engines: max ? { x: [4.9], diameter: 2.06, length: 4.6, clear: 0.43, forward: 3.3, flat: 0.08 } : { x: [4.9], diameter: 1.88, length: 4.2, clear: 0.46, forward: 3.0, flat: 0.12 },
-  tail: { lead: length - 9.4, height: 6.6, root: 6.2, tip: 1.9, sweep: 35, dorsal: 3.2, plane: { lead: length - 6.6, z: 0.12 }, planeSpan: 14.35, planeRoot: 3.6, planeTip: 1.2, planeSweep: 30, planeDihedral: 7 },
-  gear: { main, nose: 4.0, track: 5.72, mainR: 0.565, mainWidth: 0.4, noseR: 0.345, noseWidth: 0.23 },
-  doors, windows: { from: 4.8, to: lastWindow, pitch: 0.508, width: 0.25, height: 0.35 },
-})
-const B737: Doors = [[4.4, 0.86, 1.83], [14.1, 0.51, 0.97], [29.9, 0.76, 1.66]]
-const B738: Doors = [[4.4, 0.86, 1.83], [17.2, 0.51, 0.97], [18.0, 0.51, 0.97], [35.8, 0.76, 1.66]]
-const B739: Doors = [[4.4, 0.86, 1.83], [17.2, 0.51, 0.97], [18.0, 0.51, 0.97], [26.3, 0.81, 1.5], [38.4, 0.76, 1.66]]
 
 // Tall main gear with two axles, swept tips.
 const b757 = (length: number, main: number) => () => airliner({
@@ -248,11 +238,11 @@ export const BUNDLED: Bundled[] = [
   { id: 'a321', type: 'A321', build: a320({ length: 44.5, ahead: 4.27, neo: false, exits: [{ station: 13, full: true }, { station: 27.5, full: true }] }) },
   { id: 'a20n', type: 'A20N', relatives: ['A19N'], build: a320({ length: 37.57, ahead: 0, neo: true, exits: [{ station: 15.5 }, { station: 16.3 }] }) },
   { id: 'a21n', type: 'A21N', build: a320({ length: 44.5, ahead: 4.27, neo: true, exits: [{ station: 13, full: true }, { station: 27.5, full: true }] }) },
-  { id: 'b737', type: 'B737', relatives: ['B734'], build: b737(33.6, 16.6, 28.9, B737) },
-  { id: 'b738', type: 'B738', build: b737(39.5, 19.6, 34.8, B738) },
-  { id: 'b739', type: 'B739', build: b737(42.1, 21.2, 37.4, B739) },
-  { id: 'b38m', type: 'B38M', relatives: ['B37M'], build: b737(39.5, 19.6, 34.8, B738, true) },
-  { id: 'b39m', type: 'B39M', relatives: ['B3XM'], build: b737(42.16, 21.2, 37.4, B739, true) },
+  { id: 'b737', type: 'B737', relatives: ['B734'], build: b737({ length: 33.6, main: 16.6, exits: [{ station: 14.7 }] }) },
+  { id: 'b738', type: 'B738', build: b737({ length: 39.5, main: 19.6, exits: [{ station: 17.2 }, { station: 18.2 }] }) },
+  { id: 'b739', type: 'B739', build: b737({ length: 42.1, main: 21.17, exits: [{ station: 18.7 }, { station: 19.7 }, { station: 28.6, middle: true }] }) },
+  { id: 'b38m', type: 'B38M', relatives: ['B37M'], build: b737({ length: 39.5, main: 19.6, max: true, exits: [{ station: 17.2 }, { station: 18.2 }] }) },
+  { id: 'b39m', type: 'B39M', relatives: ['B3XM'], build: b737({ length: 42.16, main: 21.17, max: true, exits: [{ station: 18.7 }, { station: 19.7 }, { station: 28.6, middle: true }] }) },
   { id: 'b752', type: 'B752', build: b757(47.3, 24.7) },
   { id: 'b753', type: 'B753', build: b757(54.4, 29) },
   { id: 'a332', type: 'A332', build: a330(false, false) },

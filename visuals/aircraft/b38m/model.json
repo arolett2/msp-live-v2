@@ -5,6 +5,7 @@
   "name": "Boeing 737 MAX 8",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "B38M",
@@ -47,29 +48,29 @@
   ],
   "lights": {
     "leftWing": [
-      17.632,
-      3.535,
-      -2.815
+      16.775,
+      3.689,
+      -2.669
     ],
     "rightWing": [
-      -17.632,
-      3.535,
-      -2.815
+      -16.775,
+      3.689,
+      -2.669
     ],
     "tail": [
       0,
-      4.229,
-      -19.65
+      4.195,
+      -19.15
     ],
     "beacon": [
       0,
-      5.31,
-      2.15
+      5.51,
+      1.856
     ],
     "landing": [
       0,
-      1.09,
-      16.35
+      1.39,
+      16.15
     ]
   },
   "credit": "Made for this project by tools/build-models",
