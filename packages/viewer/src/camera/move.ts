@@ -143,7 +143,7 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
       if (!view) return
       if (view.kind === 'close-up') return closeUp()
       store.setUi({ following: false, activeView: name, ...(store.state.ui.selected === undefined ? {} : { panelSmall: true }) })
-      if (view.kind === 'look') return look(VIEW_MS, { at: groundPoint(view.target), headingDeg: view.headingDeg, pitchDeg: pitchThere(view), rangeM: view.rangeM })
+      if (view.kind === 'look') return look(VIEW_MS, { at: groundPoint(view.target), headingDeg: view.headingDeg, pitchDeg: view.pitchDeg, rangeM: view.rangeM })
       const { from: [lon, lat], heightM, headingDeg, pitchDeg } = view
       ease({ lon, lat, heightM, headingDeg, pitchDeg, rollDeg: 0 }, VIEW_MS)
     },
@@ -199,11 +199,6 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
 // ---------------------------------------------------------------- places and directions
 
 const groundPoint = ([lon, lat]: readonly [number, number]): Shot['at'] => ({ lon, lat, heightM: 0 })
-/** A view says how the camera tilts. Where it looks at, tens of km away, level is another direction. */
-function pitchThere({ pitchDeg, rangeM }: { pitchDeg: number; rangeM: number }): number {
-  const tilt = toRadians(-pitchDeg), earthM = Ellipsoid.WGS84.maximumRadius
-  return pitchDeg + toDegrees(Math.atan2(rangeM * Math.cos(tilt), earthM + rangeM * Math.sin(tilt)))
-}
 const pointOf = ({ lon, lat, heightM }: LatLon & { heightM: number }): Cartesian3 => Cartesian3.fromDegrees(lon, lat, heightM)
 
 function groundAhead(position: Cartesian3, direction: Cartesian3): number | undefined {

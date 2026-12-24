@@ -1,7 +1,7 @@
 // Browser tests import this as well as index.ts. Always headless, except for verify:perf.
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { AirportReply, Config, Movement, Ms, RecordedFrame, Source } from '@msp-live/model'
 import { DEFAULT_CONFIG, createHistoryStore, createSkippableClock, loadPack, openStorage, start, systemClock } from '@msp-live/server'
@@ -9,6 +9,7 @@ import type { Started } from '@msp-live/server'
 import { chromium } from 'playwright'
 import type { Browser, BrowserContext, Page } from 'playwright'
 import { builtPages, repositoryRoot, temporaryFolder } from './folders.ts'
+import { TESTS } from '../registry.ts'
 import type { DeepPartial } from './test-app.ts'
 
 export interface ServerOptions {
@@ -84,8 +85,10 @@ export interface TestPage {
 // On a Mac the graphics processor draws, also headless: about eight times faster, and several tests at once no longer
 // starve each other. Elsewhere there may be none, so software draws.
 const DRAWING = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+// Speed counts only in a visible window. These tests are run by verify:perf alone.
+const isSpeedTest = TESTS.some(({ id, command }) => command === 'verify:perf' && basename(process.argv[1] ?? '').startsWith(`${id}.`))
 export const launchBrowser = (): Promise<Browser> => chromium.launch({
-  headless: true,
+  headless: !isSpeedTest,
   args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', ...DRAWING, '--ignore-gpu-blocklist'],
 })
 

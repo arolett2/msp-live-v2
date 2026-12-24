@@ -30,9 +30,9 @@ acceptance('RES-3', 'time windows, one second inside and outside each end', { sa
     ['arrival', 'lifted', ['scheduled', 'landed'], undefined],
     ['departure', 'air', ['scheduled', 'boarding', 'departed', 'unknown'], [-0.5, 8]],
     ['departure', 'lifted', ['scheduled', 'boarding', 'departed', 'unknown'], [-1, 8]],
-    ['departure', 'ground', ['scheduled', 'boarding', 'unknown'], [-3, 8]],
-    ['departure', 'ground', ['departed'], undefined],
-    ['departure', 'landed', ['scheduled', 'boarding'], undefined],
+    // C-95: the airport writes 'Departed' at pushback, so an aircraft still taxiing keeps its flight. The old app dropped it.
+    ['departure', 'ground', ['scheduled', 'boarding', 'departed', 'unknown'], [-3, 8]],
+    ['departure', 'landed', ['scheduled', 'boarding', 'departed'], undefined],
   ]
   for (const [direction, situation, states, window] of windows) for (const state of states) {
     const what = `${direction}, ${state}, ${situation}`
@@ -54,6 +54,27 @@ acceptance('RES-3', 'time windows, one second inside and outside each end', { sa
   assert.equal(matched('arrival', 'scheduled', 'air', 0, { estimatedAt: NOW + 20 * HOUR }), true)
   assert.equal(matched('departure', 'boarding', 'ground', -4 * HOUR, { estimatedAt: NOW }), false)
   check.sample(3)
+})
+
+acceptance('RES-3', 'on the ground a departure that has left counts only when nothing else fits', { samples: 8 }, (check) => {
+  const left = listed({ rowId: 'left', direction: 'departure', state: 'departed', flightNumber: 100, scheduledAt: NOW - 0.3 * HOUR })
+  const others = [
+    listed({ rowId: 'other', direction: 'arrival', state: 'at-gate', flightNumber: 100, scheduledAt: NOW - 0.5 * HOUR }),
+    listed({ rowId: 'other', direction: 'arrival', flightNumber: 100, scheduledAt: NOW }),
+    listed({ rowId: 'other', direction: 'departure', flightNumber: 100, scheduledAt: NOW + 2 * HOUR }),
+  ]
+  for (const other of others) for (const rows of [[left, other], [other, left]]) {
+    const match = matchSchedule(indexSchedule(rows), query('ground'), NOW)
+    assert.equal(match.state === 'matched' && match.row.rowId, 'other')
+    check.sample()
+  }
+  // One that is out of its own window does not count as something else.
+  const late = listed({ rowId: 'other', direction: 'departure', flightNumber: 100, scheduledAt: NOW + 4 * HOUR })
+  for (const rows of [[left, late], [late, left]]) {
+    const match = matchSchedule(indexSchedule(rows), query('ground'), NOW)
+    assert.equal(match.state === 'matched' && match.row.rowId, 'left')
+    check.sample()
+  }
 })
 
 acceptance('RES-3', 'cancelled and diverted rows are never matched, in any situation', { samples: 35 }, (check) => {

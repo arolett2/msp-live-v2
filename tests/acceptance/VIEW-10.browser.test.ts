@@ -16,12 +16,13 @@ const rad = Math.PI / 180
 const camera = (page: Page) => on(page, (t) => { const { lon, lat, heightM, headingDeg, pitchDeg } = t.camera(); return { lon, lat, heightM, headingDeg, pitchDeg } })
 const unfocus = (page: Page): Promise<void> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 // Looks at `target` from `rangeM` away.
+// The tilt is that at the target, as in the old app. For the camera, far away, level is another direction: 0.66° in Airspace.
 const looksAt = async (page: Page, what: string, target: { lon: number; lat: number }, headingDeg: number, pitchDeg: number, rangeM: number): Promise<void> => {
   const it = await camera(page), over = move(target, headingDeg + 180, rangeM * Math.cos(pitchDeg * rad))
   assert.ok(metresBetween(it, over) < 0.015 * rangeM, `${what}: over ${it.lat}, ${it.lon}, should be ${over.lat}, ${over.lon}`)
   near(it.heightM, rangeM * Math.sin(-pitchDeg * rad), 0.015 * rangeM, `${what}: height`)
   if (pitchDeg > -89) nearAngle(it.headingDeg, headingDeg, 0.5, `${what}: heading`)
-  near(it.pitchDeg, pitchDeg, 0.5, `${what}: pitch`)
+  near(it.pitchDeg, pitchDeg - (rangeM * Math.cos(pitchDeg * rad)) / 111_320, 0.3, `${what}: pitch`)
 }
 const middle = (page: Page) => on(page, (t) => { const r = t.freeArea(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } })
 // Drags on the map with real mouse events, and lets what is left of the movement run out.
