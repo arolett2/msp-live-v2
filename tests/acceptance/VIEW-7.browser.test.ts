@@ -212,7 +212,7 @@ acceptance('VIEW-7', 'a hostile imported file, recorded names, flight search and
   check.sample()
 })
 
-acceptance('VIEW-7', 'hostile names in the captions of a camera', { samples: 4, browser: true, step: 7 }, async (check) => {
+acceptance('VIEW-7', 'hostile names in the captions of a camera', { samples: 5, browser: true, step: 7 }, async (check) => {
   const pack = testPack('kmsp'), end = landingEnd(pack)
   // 6 nm out, lined up, as the resolver gives it.
   const landing: Flight = resolveFlight(question(pack, START, {
@@ -221,14 +221,17 @@ acceptance('VIEW-7', 'hostile names in the captions of a camera', { samples: 4, 
     route: { state: 'found', source: 'sample-routes', asOf: START, route: { callsign: 'DAL100', airline: 'Air', origin: { iata: 'ORD', city: 'Chicago' }, destination: { iata: 'MSP', city: 'Minneapolis' } } },
   }))
   const flight = poison(landing) as Flight
-  const viewer = await openViewer(check, { sources: skySources(() => [], () => []).sources }, injected([flight])), { page } = viewer
+  // The airport's own names are poisoned too: a runway that the pack does not know would not be filmed (CAM-8).
+  const replies = { ...injected([flight]).replies, '/api/v1/airport': (body: unknown) => poison(body) }
+  const viewer = await openViewer(check, { sources: skySources(() => [], () => []).sources }, { replies }), { page } = viewer
   assert.equal((await rows(page)).length, 1)
   await press(page, 'c')
   for (let i = 0; i < 12 && !(await shown(page, '#ltTitle')); i++) await advance(page, 500, { server: false })
   await says(page, '#ltTitle', evil('DAL100'))
   check.sample()
   await says(page, '#lowerThird', evil('ORD'))
-  check.sample()
+  await says(page, '#lowerThird', evil(end.name))
+  check.sample(2)
   await advance(page, 3000 as Ms, { server: false })
   await harmless(viewer, 'the captions')
   assert.deepEqual(viewer.errors, [])

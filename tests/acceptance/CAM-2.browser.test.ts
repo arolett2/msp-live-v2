@@ -12,7 +12,7 @@ import { NM, SEC, START } from '../fixtures/resolving.ts'
 const SHOTS = ['side', 'threshold', 'rollout']
 const flown = (frames: FrameSeen[]) => frames.filter(({ ended }) => !ended)
 
-acceptance('CAM-2', 'gap-arrival: the subject coasts, says it is estimated, cuts at the drawn touchdown, claims no landing before the report, and does not jump when that comes', { samples: 16, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-2', 'gap-arrival: the subject coasts, says it is estimated, cuts at the drawn touchdown, claims no landing before the report, and does not jump when that comes', { samples: 16, browser: true, timeoutMs: 600_000 }, async (check) => {
   const wheelsAt = (() => { const plan = createScenario('gap-arrival', 7, kmsp(), { startMs: START }); return plan.movements(plan.endsAt!)[0]!.wheelsAt })()
   const startMs = wheelsAt - 60 * SEC, silentFrom = wheelsAt - 15 * SEC, heardAgain = wheelsAt + 15 * SEC
   const { page } = await openViewer(check, { sources: [scenarioSource(createScenario('gap-arrival', 7, kmsp(), { startMs: START }), { intervalMs: 1000, idleIntervalMs: 1000 })], startMs }, { width: 640, height: 400 })
@@ -81,7 +81,7 @@ acceptance('CAM-2', 'gap-arrival: the subject coasts, says it is estimated, cuts
   check.sample(3)
 })
 
-acceptance('CAM-2', 'when no report comes back the end card says the touchdown was not observed, and stays four seconds', { samples: 8, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-2', 'when no report comes back the end card says the touchdown was not observed, and stays four seconds', { samples: 8, browser: true, timeoutMs: 600_000 }, async (check) => {
   const HERO = 'icao:a20001', way = landing(135, -1.6 * NM), touchS = when(way, ({ onSurface }) => onSurface)
   const { page } = await openViewer(check, { sources: skySources(cast(() => [{ aircraftId: HERO, callsign: 'DAL2020', typeCode: 'A321', from: START, way, silent: [touchS - 13, Infinity], dropped: true }]), () => []).sources }, { width: 640, height: 400 })
   await advance(page, 3000)

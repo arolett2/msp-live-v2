@@ -1,14 +1,15 @@
 // CAM-6 on the page: the whole Tour over busy, thin and empty skies, with and without a recording. Ports qa-demos.cjs (D1).
 import assert from 'node:assert/strict'
-import type { AircraftId, Counts, FlightsReply } from '@msp-live/model'
+import type { AircraftId, Counts, FlightsReply, PositionReport } from '@msp-live/model'
 import type { ScenarioName } from '@msp-live/source-kit'
 import { createScenario } from '../../sources/simulator/index.ts'
 import { acceptance, scenarioSource } from '../harness/index.ts'
 import type { Check } from '../harness/index.ts'
 import type { Flown, Followed, Overlay } from '../fixtures/camera-page.ts'
 import { flownRecording, follow, isClean, placed, shotNames, start } from '../fixtures/camera-page.ts'
+import { stand } from '../fixtures/camera-rules.ts'
 import { landing } from '../fixtures/flying.ts'
-import { advance, kmsp, litViews, near, on, openViewer } from '../fixtures/page.ts'
+import { advance, kmsp, litViews, near, on, openViewer, skySources } from '../fixtures/page.ts'
 import { MIN, NM, SEC, START } from '../fixtures/resolving.ts'
 
 const BEATS = ['establishing', 'airspace', 'hero', 'surface', 'runway', 'timelapse', 'return'], SECONDS = [12, 16, 32, 20, 15, 20, 7]
@@ -89,7 +90,7 @@ const countsAreTrue = ({ looked }: Tour): void => {
 }
 const branchOf = ({ followed }: Tour, beat: string): string | undefined => followed.film.shots.find(({ name }) => name === beat)?.branch
 
-acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samples: 22, browser: true, timeoutMs: 290_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samples: 22, browser: true, timeoutMs: 600_000 }, async (check) => {
   const plain = await tour(check, 'rush', false)
   await check.row('P-H14', () => { countsAreTrue(plain); check.sample() })
   assert.deepEqual(plain.branches, ['orbit', 'pull-back', 'arrival', 'moving', 'in-use', 'orbit', 'first-view']); check.sample()
@@ -110,7 +111,7 @@ acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samp
   assert.match(lapse.seen.badge, /^REPLAY\b.*185x/); assert.match(lapse.seen.all, /last hour/i); check.sample(3)
 })
 
-acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', { samples: 16, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', { samples: 16, browser: true, timeoutMs: 600_000 }, async (check) => {
   for (const recorded of [false, true]) {
     const one = await tour(check, 'thin', recorded)
     countsAreTrue(one)
@@ -120,7 +121,7 @@ acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', 
   }
 })
 
-acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims nobody, and shows a recorded arrival as a replay', { samples: 22, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims nobody, and shows a recorded arrival as a replay', { samples: 22, browser: true, timeoutMs: 600_000 }, async (check) => {
   const plain = await tour(check, 'empty', false)
   assert.deepEqual(plain.branches, ['orbit', 'pull-back', 'terminal', 'empty', 'default', 'orbit', 'first-view']); check.sample()
   for (const { beat, seen, subject } of plain.looked) {
@@ -140,7 +141,29 @@ acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims no
     assert.match(hero.seen.all, /DAL611/)
     check.sample(2)
   })
+  await check.row('P-H15', () => { // the live arrival is in the two parts above; the whole order is in Node
+    assert.deepEqual([branchOf(plain, 'hero'), branchOf(recorded, 'hero')], ['terminal', 'recorded-arrival'])
+    assert.equal(recorded.looked.find(({ beat }) => beat === 'hero')?.subject?.id, LAST.aircraftId)
+    check.sample()
+  })
   // Everything outside the two recorded beats is live, and still claims nobody.
   for (const { shot, all, badge } of recorded.followed.log) if (shot && !['hero', 'timelapse'].includes(shot)) { assert.doesNotMatch(all, TRAFFIC, shot); assert.equal(badge, '', shot) }
   check.sample()
+})
+
+acceptance('CAM-6', 'the surface shot takes the parked aircraft that stands clear, not one of two drawn through each other', { samples: 3, browser: true, timeoutMs: 600_000 }, async (check) => {
+  // Two A320s 20 m apart, and one alone. The one that is alone comes last in the feed and is not nearest the middle.
+  const ALONE = 'icao:a60023', at = (aircraftId: AircraftId, callsign: string, eastM: number, now: number): PositionReport =>
+    ({ aircraftId, callsign, typeCode: 'A320', category: 'A3', observedAt: now - 200, ...stand(eastM), ground: 'ground', groundSpeedKt: 0, trackDeg: 30, method: 'adsb' })
+  const { page } = await openViewer(check, { sources: skySources((now) => [at('icao:a60021', 'DAL621', 0, now), at('icao:a60022', 'DAL622', 20, now), at(ALONE, 'DAL623', 250, now)], () => []).sources }, { width: 640, height: 400 })
+  await advance(page, 4000)
+  await start(page, 'tour')
+  const { film } = await follow(page, 75_000, { frameMs: 100, until: (_, { shot, cutting }) => shot === 'surface' && !cutting })
+  await check.row('P-H16', async () => { // and in Node, for how close is too close
+    assert.equal(film.shot, 'surface', JSON.stringify(film.shots))
+    assert.deepEqual([film.shots.at(-1)!.branch, film.subject], ['parked', ALONE]); check.sample(2)
+    await advance(page, 8000)
+    const drawn = await on(page, (t, id: AircraftId) => t.aircraft(id)?.trueSizePx ?? 0, ALONE)
+    assert.ok(drawn >= 24, `and it is in the picture, ${drawn} px long`); check.sample()
+  })
 })

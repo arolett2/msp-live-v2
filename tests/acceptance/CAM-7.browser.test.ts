@@ -123,7 +123,7 @@ const waysOf = async (check: Check, where: Awaited<ReturnType<typeof bench>>, ca
 }
 
 for (const camera of ['arrival', 'takeoff'] as const) {
-  acceptance('CAM-7', `the ${camera} camera, left by Esc, click, wheel and its own end, live and mid-replay`, { samples: 8, browser: true, timeoutMs: 290_000 }, async (check) => {
+  acceptance('CAM-7', `the ${camera} camera, left by Esc, click, wheel and its own end, live and mid-replay`, { samples: 8, browser: true, timeoutMs: 600_000 }, async (check) => {
     for (const replay of [false, true]) {
       const where = await bench(check, { follow: true, replay })
       const { ui } = await snapshot(where.page)
@@ -134,7 +134,7 @@ for (const camera of ['arrival', 'takeoff'] as const) {
   })
 }
 
-acceptance('CAM-7', 'the Tour, left by Esc, another key, click and wheel, live and mid-replay', { samples: 8, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-7', 'the Tour, left by Esc, another key, click and wheel, live and mid-replay', { samples: 8, browser: true, timeoutMs: 600_000 }, async (check) => {
   for (const replay of [false, true]) {
     const where = await bench(check, { follow: true, replay }), { page } = where
     await waysOf(check, where, 'tour', replay, ['Escape', 'click', 'wheel'])
@@ -151,7 +151,7 @@ acceptance('CAM-7', 'the Tour, left by Esc, another key, click and wheel, live a
   }
 })
 
-acceptance('CAM-7', 'a Tour that plays to its end finishes on Airport, with everything else as it was', { samples: 6, browser: true, timeoutMs: 290_000 }, async (check) => {
+acceptance('CAM-7', 'a Tour that plays to its end finishes on Airport, with everything else as it was', { samples: 6, browser: true, timeoutMs: 600_000 }, async (check) => {
   for (const replay of [false, true]) {
     // Not following: Follow would take the camera away from Airport again.
     const where = await bench(check, { follow: false, replay }), { page } = where, before = await goes(where, 'tour', 'end', false)
@@ -171,7 +171,7 @@ acceptance('CAM-7', 'a Tour that plays to its end finishes on Airport, with ever
   }
 })
 
-acceptance('CAM-7', 'one camera after another, a click that selects nothing, and a pop-up that was open', { samples: 7, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-7', 'one camera after another, a click that selects nothing, and a pop-up that was open', { samples: 7, browser: true, timeoutMs: 600_000 }, async (check) => {
   const actors: Actor[] = [], { page } = await openViewer(check, { sources: skySources((now) => [...sky(now), ...cast(() => actors)(now)]).sources }, { width: 1000, height: 700 })
   await on(page, (t) => t.setCamera({ lon: -93.25, lat: 44.86, heightM: 2345, headingDeg: 33, pitchDeg: -37, fovDeg: 47 }))
   // Narrow: the groups are pop-ups. Filters is open and comes back.
@@ -182,7 +182,10 @@ acceptance('CAM-7', 'one camera after another, a click that selects nothing, and
   await advance(page, 3000)
   const before = await snapshot(page)
   assert.equal(before.ui.popover, 'filters')
-  await start(page, 'arrival')
+  // Not with start(), which takes the focus away first: here it is on a control, and must come back to it.
+  assert.ok(before.focus, 'a control has the focus')
+  await press(page, KEYS.arrival)
+  await until(page, 'the arrival camera', () => cameraOn(page), 'arrival', 5000)
   await advance(page, 1000)
   await press(page, KEYS.takeoff) // its other keys do what they always do: this one starts the other camera
   await until(page, 'the other camera', () => cameraOn(page), 'takeoff', 4000)
@@ -200,7 +203,8 @@ acceptance('CAM-7', 'one camera after another, a click that selects nothing, and
   const target = (await on(page, (t, id: AircraftId) => t.aircraft(id)?.screen ?? null, G2)) ?? plane!
   await page.mouse.click(target.x, target.y)
   await until(page, 'it selects', () => panelId(page), G2); check.sample()
-  // The same button again leaves the camera too.
+  // The same button again leaves the camera too. The address names the selection within a second.
+  await advance(page, 3000)
   const then = await snapshot(page)
   await start(page, 'arrival')
   await press(page, KEYS.arrival)

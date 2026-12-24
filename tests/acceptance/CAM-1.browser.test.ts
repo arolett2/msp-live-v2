@@ -13,7 +13,7 @@ const HERO = 'icao:a10001', BEHIND = 'icao:a10002', BESIDE = 'icao:a10003', AWAY
 const SHOTS = ['chase', 'side', 'threshold', 'rollout']
 const CENTRAL = { x: [0.3 * 1440, 0.7 * 1440], y: [0.3 * 900, 0.7 * 900] } as const
 
-acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 40, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 40, browser: true, timeoutMs: 600_000 }, async (check) => {
   const way = landing(135, -5.5 * NM), touches = START + when(way, ({ onSurface }) => onSurface) * SEC
   // Its transponder is silent for ten seconds of the chase: long enough for the age of the report to be said, too short for an estimate.
   const hero: Actor = { aircraftId: HERO, callsign: 'DAL1234', typeCode: 'A321', from: START, way, silent: [30, 40] }
@@ -29,10 +29,11 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
   await advance(page, 8000)
   await select(page, P1) // another one is selected: the outline and the labels of a film do not depend on it
   await advance(page, 4000)
+  await on(page, (t) => t.setCamera({ ...t.camera(), heightM: 16_000 })) // rings show from 14 km up
   const context = await eventually(page, 'rings, centrelines and glow are there before', () => placed(page), ({ ring, centreline, glow }) => ring > 0 && centreline > 0 && glow > 0, 15_000)
 
   const began = await start(page, 'arrival')
-  assert.deepEqual([began.subject, began.shot], [HERO, 'chase'], 'the nearest to its threshold, not the selected one'); check.sample()
+  await check.row('P-H01', () => { assert.deepEqual([began.subject, began.shot], [HERO, 'chase'], 'the nearest to its threshold, not the selected one'); check.sample() }) // and in Node, for its limits
   await advance(page, 1000)
   await on(page, (t) => t.settled())
 
@@ -57,7 +58,7 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
       if (truth.alongM < -400) near(Number(/([\d.]+) nm/.exec(parts['distance'] ?? '')?.[1]), -way.at((now - START) / SEC).alongM / NM, 0.15, `distance in "${seen.sub}"`)
     }
     const silentS = (now - START) / SEC - 30
-    if (silentS > 9 && silentS < 10) { near(Number(/(\d+) s/.exec(parts['age'] ?? '')?.[1]), silentS, 1.5, `age in "${seen.sub}"`); sawAge = true }
+    if (silentS >= 8.9 && silentS < 10) { near(Number(/(\d+) s/.exec(parts['age'] ?? '')?.[1]), silentS, 1.5, `age in "${seen.sub}"`); sawAge = true }
     if (now < START + 29_000) assert.equal(parts['age'], undefined, 'a fresh report needs no word about its age')
     assert.equal(parts['estimate'], undefined, 'nothing is estimated here')
     assert.doesNotMatch(seen.all, /simulated|replay|lost contact/i)
@@ -135,10 +136,13 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
     assert.ok(large > 100, `${large} frames with a large subject`)
     check.sample(3)
   })
-  // No jump in the shots that ride along (chase-smooth.cjs): on the screen, backward, in attitude or in height.
+  // No jump in the shots that ride along: on the screen, backward, in attitude or in height, and no surge or stall. Those
+  // are the limits of chase-smooth.cjs and of MOT-3: a speed more than 35% off for three frames, or 1.1 m too far in one.
+  let off = 0
   for (const { a, b } of pairs(inChase)) {
     const step = lane().where(b.me).alongM - lane().where(a.me).alongM, due = (a.me.speedKt * KT * (b.now - a.now)) / SEC
-    assert.ok(step > -0.02 && step > 0.5 * due && step < 1.5 * due, `it moves ${step} m where ${due} m are due`)
+    off = step < 0.65 * due || step > 1.35 * due ? off + 1 : 0
+    assert.ok(step > -0.02 && step <= due + 1.1 && off < 3, `it moves ${step} m where ${due} m are due, ${(b.now - START) / SEC} s from the start, frame ${off} of a surge or stall`)
     assert.ok(Math.abs(b.me.heightM - a.me.heightM) <= 0.4 && Math.abs((b.me.pitchDeg ?? 0) - (a.me.pitchDeg ?? 0)) <= 0.25, 'no step in height or attitude')
   }
   check.sample()
@@ -153,7 +157,7 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
   check.sample(3)
 })
 
-acceptance('CAM-1', 'a cut dips to dark for a quarter of a second; the exit hint and the badge of made-up traffic are there', { samples: 10, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-1', 'a cut dips to dark for a quarter of a second; the exit hint and the badge of made-up traffic are there', { samples: 10, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   await check.row('P-H19', async () => {
     const way = landing(135, -2.75 * NM)

@@ -33,21 +33,22 @@ acceptance('CAM-3', 'Takeoff Cam ranks what is on the runway and says why it can
     const fast = onRunway({ phase: 'roll' }, { id: idOf(1), speedKt: 60 }), slow = onRunway({ phase: 'roll' }, { id: idOf(2), speedKt: 20, end: '17' })
     for (const order of [[fast, slow], [slow, fast]]) { assert.equal(chooseDeparture(order, pack, NOW, { allowed: everyone })?.aircraftId, idOf(2)); check.sample() }
 
-    const refused: [what: string, flight: Flight, why: string | undefined][] = [
+    const refused: [what: string, flight: Flight, why: string | RegExp | undefined][] = [
       ['left the ground 21 s ago', climbing(left(21), 1.5), undefined],
       ['climbing 3.3 nm out', climbing({ phase: 'climb' }, 4.4), undefined], // from the airport's centre, 1.1 nm past that threshold
       ['heard 16 s ago', onRunway({ phase: 'lineup' }, { ageMs: 16_000 }), 'no recent position report'],
       ['stopped its take-off', onRunway({ phase: 'rejected', why: 'slowed from 90 to 40 kt on the runway' }), 'slowed from 90 to 40 kt on the runway'],
       ['taxiing along the runway', onRunway({ phase: 'none', why: 'taxiing along the runway' }, { speedKt: 15 }), 'taxiing along the runway'],
       ['far from any runway', onRunway({ phase: 'none', why: 'not on a runway' }, { alongM: -900 }), 'not on a runway'],
-      ['an arrival', onFinal(4), 'not taking off from MSP'],
+      ['an arrival', onFinal(4), /^not taking off from (?!.*\bMSP\b)/], // this rule is not told which airport it is (SPEC.md C-28)
     ]
     for (const [what, flight, why] of refused) {
       for (const only of [undefined, flight.aircraftId]) {
         assert.equal(chooseDeparture([flight], pack, NOW, { allowed: everyone, ...(only ? { only } : {}) }), undefined, what)
         check.sample()
       }
-      if (why !== undefined) { assert.equal(whyNotDeparture(flight, NOW), why, what); check.sample() }
+      if (why instanceof RegExp) { assert.match(whyNotDeparture(flight, NOW), why, what); check.sample() }
+      else if (why !== undefined) { assert.equal(whyNotDeparture(flight, NOW), why, what); check.sample() }
     }
     assert.ok(chooseDeparture([onRunway({ phase: 'lineup' }, { ageMs: 14_000 })], pack, NOW, { allowed: everyone }), 'heard 14 s ago'); check.sample()
     assert.ok(chooseDeparture([climbing({ phase: 'climb' }, 3.8)], pack, NOW, { allowed: everyone }), 'climbing 2.7 nm out'); check.sample()
