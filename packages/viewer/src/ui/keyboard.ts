@@ -8,7 +8,7 @@ import { byId } from './elements.ts'
 export interface PageActions {
   openView(name: string): void
   follow(on: boolean): void            // the selected aircraft
-  flyTo(id: AircraftId): void
+  goTo(id: AircraftId): void           // "Fly to": also ends Follow
   tour?(): void                        // each starts, or ends when it runs or waits
   arrival?(): void
   takeoff?(): void
@@ -51,7 +51,7 @@ export function startKeyboard({ store, viewNames, actions }: { store: Store; vie
     const id = row.dataset['id'] as AircraftId
     selectAircraft(store, id)
     if (following) actions.follow(true)
-    else actions.flyTo(id)
+    else actions.goTo(id)
     document.querySelector(`#acList .row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' })
   }
   // One thing for each press: the first that applies.
