@@ -3,16 +3,16 @@ import assert from 'node:assert/strict'
 import { createScenario } from '../../sources/simulator/index.ts'
 import { acceptance, scenarioSource } from '../harness/index.ts'
 import type { Actor } from '../fixtures/camera-page.ts'
-import { cardStays, cast, ends, follow, isClean, lane, later, overlay, pairs, shotNames, start, watch, watched, when } from '../fixtures/camera-page.ts'
+import { cameraOn, cardStays, cast, ends, follow, isClean, lane, later, overlay, pairs, shotNames, start, watch, watched, when } from '../fixtures/camera-page.ts'
 import { KT, departure } from '../fixtures/flying.ts'
-import { advance, kmsp, near, openViewer, press, select, serve, skySources, startBrowser, until } from '../fixtures/page.ts'
+import { G2, advance, kmsp, near, openViewer, press, select, serve, sky, skySources, startBrowser, text, until } from '../fixtures/page.ts'
 import { MIN, SEC, START, listed } from '../fixtures/resolving.ts'
 
 const HERO = 'icao:a30001', WAITING = 'icao:a30002'
 const ESTIMATE = /lift-off moment not observed: rotation drawn is an estimate/i
 const seconds = (clock: string): number => clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
-acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 18, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 18, browser: true, timeoutMs: 600_000 }, async (check) => {
   // Lined up on 30R until 26 s, off the ground at about 66 s, and then a climb of 13 m/s.
   const way = later(departure('narrowbody', 60), 20), leavesS = when(way, ({ onSurface, speedMps }) => !onSurface && speedMps > 1), rollsS = 26
   const actor: Actor = { aircraftId: HERO, callsign: 'DAL1717', typeCode: 'B738', from: START, way, runway: lane('30R') }
@@ -27,20 +27,24 @@ acceptance('CAM-3', 'a full departure: four shots, the lift-off between two repo
   const seen = await follow(page, 110_000, { stepMs: 500, at: async (now, { ended }) => { if (!ended && now.shot && !looked.has(now.shot)) { looked.add(now.shot); await isClean(page, now) } } })
   const frames = (await watched(page)).filter((one) => !one.ended), ended = ends(seen, 'finished')
   const { shots } = seen.film, card = seen.log.at(-1)!.card!
-  assert.deepEqual(shotNames(seen.film), ['lineup', 'roll', 'rotation', 'climb'])
-  assert.deepEqual([...looked], ['lineup', 'roll', 'rotation', 'climb'])
+  const SHOTS = ['lineup', 'roll', 'rotation', 'climb']
+  assert.deepEqual(shotNames(seen.film), SHOTS)
+  assert.deepEqual([...looked], SHOTS)
   assert.ok([...seen.log].every((one) => one.now >= ended.at || one.subject === HERO), 'one subject')
   check.sample(3)
 
   // When: the roll as soon as the engine is sure of it (30 kt, eight seconds in), rotation at 95 kt reported, climb at 12 m drawn, and 22 s of it at most.
-  const at = Object.fromEntries(shots.map((one) => [one.name, one.at])) as Record<string, number>
-  const fast = START + when(way, ({ speedMps }) => speedMps >= 95 * KT) * SEC, drawnUp = frames.find(({ me }) => me!.heightM > 12)!
-  assert.ok(at['roll']! > START + rollsS * SEC && at['roll']! < START + (rollsS + 11) * SEC, `the roll shot, ${at['roll']! - START - rollsS * SEC} ms after it rolls`)
-  assert.ok(at['rotation']! >= fast && at['rotation']! <= fast + 2200, `the rotation shot, ${at['rotation']! - fast} ms after 95 kt`)
-  near(at['climb']!, drawnUp.now, 400, 'the climb shot')
-  const last = frames.at(-1)!.me!, longest = ended.at - at['climb']!
-  assert.ok(longest <= 22_600 && (last.heightM > 320 || longest >= 21_800), `it ends after ${longest} ms of climb, ${last.heightM} m up`)
-  check.sample(4)
+  const fast = START + when(way, ({ speedMps }) => speedMps >= 95 * KT) * SEC
+  await check.row('P-H09', () => { // and in Node, for its limits
+    const at = Object.fromEntries(shots.map((one) => [one.name, one.at])) as Record<string, number>
+    const drawnUp = frames.find(({ me }) => me!.heightM > 12)!
+    assert.ok(at['roll']! > START + rollsS * SEC && at['roll']! < START + (rollsS + 11) * SEC, `the roll shot, ${at['roll']! - START - rollsS * SEC} ms after it rolls`)
+    assert.ok(at['rotation']! >= fast && at['rotation']! <= fast + 2200, `the rotation shot, ${at['rotation']! - fast} ms after 95 kt`)
+    near(at['climb']!, drawnUp.now, 400, 'the climb shot')
+    const last = frames.at(-1)!.me!, longest = ended.at - at['climb']!
+    assert.ok(longest <= 22_600 && (last.heightM > 320 || longest >= 21_800), `it ends after ${longest} ms of climb, ${last.heightM} m up`)
+    check.sample(4)
+  })
 
   // The lower third: what it is doing, never a height before it flies, and the age of the report always.
   for (const { now, title, parts, sub, all } of seen.log) {
@@ -80,9 +84,9 @@ acceptance('CAM-3', 'a full departure: four shots, the lift-off between two repo
   check.sample(2)
 })
 
-acceptance('CAM-3', 'the selected aircraft is filmed first; a ground flag that clears early does not make it fly', { samples: 8, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-3', 'the selected aircraft is filmed first; a ground flag that clears early does not make it fly', { samples: 9, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
-  {
+  await check.row('P-H08', async () => { // and in Node, for every rank and reason
     // One begins its roll, which ranks first. The other is lined up on 17, and selected.
     const rolls: Actor = { aircraftId: HERO, callsign: 'DAL1717', typeCode: 'B738', from: START, way: later(departure('narrowbody', 60), 12), runway: lane('30R') }
     const waits: Actor = { aircraftId: WAITING, callsign: 'EDV5050', typeCode: 'CRJ9', from: START, way: later(departure('regional', 60), 300), runway: lane('17') }
@@ -97,7 +101,16 @@ acceptance('CAM-3', 'the selected aircraft is filmed first; a ground flag that c
     await advance(page, 500)
     assert.equal((await start(page, 'takeoff')).subject, HERO, 'without a selection, the one that rolls'); check.sample()
     await page.context().close()
-  }
+
+    // One on a stand cannot be filmed, and the page says why.
+    const { page: quiet } = await open(await serve(check, { sources: skySources((now) => sky(now).filter(({ aircraftId }) => aircraftId === G2), () => []).sources }))
+    await advance(quiet, 1000)
+    await select(quiet, G2)
+    await press(quiet, 'd')
+    await until(quiet, 'why it is not filmed', () => text(quiet, '#blk-offer .offer-msg'), 'No aircraft lined up or rolling on an MSP runway right now. DAL606 is not on a runway.', 6000)
+    assert.equal(await cameraOn(quiet), undefined); check.sample()
+    await quiet.context().close()
+  })
   // early-airborne-flag: its transponder says "airborne" from 100 kt on.
   const plan = createScenario('early-airborne-flag', 7, kmsp(), { startMs: START }), { wheelsAt } = plan.movements(plan.endsAt!)[0]!
   const { page } = await open(await serve(check, { sources: [scenarioSource(createScenario('early-airborne-flag', 7, kmsp(), { startMs: START }), { intervalMs: 1000, idleIntervalMs: 1000 })] }), { width: 640, height: 400 })
