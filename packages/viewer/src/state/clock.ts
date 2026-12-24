@@ -20,7 +20,7 @@ export interface ServerClock extends Clock {
   advance(ms: number): void
 }
 
-interface Timer { due: Ms; fn: () => void }
+interface Timer { due: Ms; delayMs: number; fn: () => void }
 
 const KEPT = 10                        // messages that say what time it is: the one least delayed on its way is right
 const LONGEST_TIMER_MS = 2 ** 31 - 1
@@ -60,7 +60,7 @@ export function createServerClock(time: BrowserTime): ServerClock {
   return {
     now: read,
     setTimer(fn, delayMs) {
-      const timer = { due: read() + Math.max(0, delayMs), fn }
+      const timer = { due: read() + Math.max(0, delayMs), delayMs, fn }
       timers.add(timer)
       arm()
       return () => { if (timers.delete(timer)) arm() }
@@ -73,7 +73,14 @@ export function createServerClock(time: BrowserTime): ServerClock {
       arm()
     },
     get held() { return stopped },
-    hold(to = read()) { at = to; stopped = true; arm() },
+    hold(to = read()) {
+      // Set back, every timer begins again. A page that starts held has run for some real seconds by then: kept as they
+      // were, its timers would be that much late, and in each run by another amount.
+      if (to < read()) for (const timer of timers) timer.due = to + Math.max(0, timer.delayMs)
+      at = to
+      stopped = true
+      arm()
+    },
     release() {
       if (!stopped) return
       stopped = false; ahead = []; since = time.monotonic()

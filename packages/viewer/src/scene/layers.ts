@@ -75,7 +75,6 @@ function collectionAt(all: PrimitiveCollection, index: number): PrimitiveCollect
 function withOwn(scene: Scene, own: Pick<Scene, 'primitives' | 'groundPrimitives'>): Scene {
   return new Proxy(scene, {
     get: (target, key) => (key in own ? own[key as keyof typeof own] : Reflect.get(target, key, target) as unknown),
-    set: (target, key, value) => Reflect.set(target, key, value, target),
   })
 }
 
