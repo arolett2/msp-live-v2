@@ -35,8 +35,11 @@ import { createStreamClient } from './state/stream.ts'
 import type { OpenStream, Page } from './state/stream.ts'
 import { createTrails } from './state/trails.ts'
 import { startWanted } from './state/wanted.ts'
+import { startClip } from './ui/clip.ts'
 import { startCompass } from './ui/compass.ts'
 import { byId, setText } from './ui/elements.ts'
+import { startFlightSearch } from './ui/flight-search.ts'
+import type { RecordedFlights } from './ui/flight-search.ts'
 import { startHelp } from './ui/help.ts'
 import { startKeyboard } from './ui/keyboard.ts'
 import type { PageActions } from './ui/keyboard.ts'
@@ -166,7 +169,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startTypePicker(parts)
   startHelp({ store, memory })
   const viewNames = viewsOf(pack).map(({ name }) => name)
-  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo, replay: () => void replays.toggle() }
+  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo, replay: () => void replays.toggle(), flightSearch: () => byId('btnFlights').click() }
   startList({
     store, clock, shown, goTo: actions.goTo,
     quietOffer() {
@@ -177,6 +180,9 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
   startToolbar({ store, viewNames, actions })
   startKeyboard({ store, viewNames, actions })
+  const recorded: RecordedFlights = { movements: [] }
+  startFlightSearch({ ...parts, replay, recorded })
+  startClip({ store, clock, shown, recorded })
   startCompass(parts, moves)
   startPicking(parts)
   startAddress({
