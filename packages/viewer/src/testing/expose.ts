@@ -220,7 +220,7 @@ export function expose(parts: TestParts): void {
       frames: frames.count, fps: drawnAt.length, readBacks: cesium.readBacks(), picks, atlasImages: cesium.atlasImages(),
       labelChanges: earlierChanges + (labels().changes ?? 0), modelsInFull: modelsInFull(), ...parts.counts, errors: [...parts.counts.errors],
     }),
-    inventory: () => inventory(widget),
+    inventory: () => inventory(widget, store.state.map.tiles.length),
     placed: (kind) => placed().filter((one) => kind === undefined || one.kind === kind),
     labels: () => labels().labels?.().map((one) => ({ ...one, rect: rectOnPage(one.rect) })) ?? [],
     setLayer(slot, use) {

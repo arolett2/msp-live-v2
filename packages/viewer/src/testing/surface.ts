@@ -140,7 +140,7 @@ export interface SceneReport {
   sunlight: { azimuthDeg: number; elevationDeg: number; warm: boolean; colour: string; intensity: number } // warm: the Tour's evening light. At night it is moonlight
   shadows: boolean; haze: boolean; grading: boolean
   smoothing: 'fxaa' | 'none'; renderScale: number // drawn px per CSS px over the screen's own ratio
-  imagery?: { brightness: number; saturation: number; contrast: number; gamma: number } // of the lowest layer, absent without tiles
+  imagery?: { brightness: number; saturation: number; contrast: number; gamma: number } // of the photo; absent for a map without tiles
   glowOpacity?: number                 // of the runways in use; absent when there is no glow
   imageDetail: number                  // Cesium's screen-space error; larger is coarser
   depthPicking: boolean

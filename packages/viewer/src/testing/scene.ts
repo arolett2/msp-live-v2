@@ -17,7 +17,8 @@ export function sceneReport({ store, widget: { scene }, shown, sky, night }: See
   if (!(light instanceof DirectionalLight)) throw new Error('the scene has no light with a direction')
   const toLocal = Matrix4.inverseTransformation(Transforms.eastNorthUpToFixedFrame(Cartesian3.fromDegrees(center.lon, center.lat)), new Matrix4())
   const { x, y, z } = Matrix4.multiplyByPointAsVector(toLocal, Cartesian3.negate(light.direction, new Cartesian3()), new Cartesian3())
-  const layers = Array.from({ length: globe.imageryLayers.length }, (_, i) => globe.imageryLayers.get(i)), lowest = layers[0]
+  const layers = Array.from({ length: globe.imageryLayers.length }, (_, i) => globe.imageryLayers.get(i))
+    .flatMap((layer) => (layer.imageryProvider instanceof UrlTemplateImageryProvider ? [{ layer, from: layer.imageryProvider }] : [])), photo = layers[0]?.layer
   const glow = leavesOf(scene.primitives.get(LAYER_ORDER.indexOf('ground'))).filter((one) => one instanceof PolylineCollection)
     .flatMap((lines) => Array.from({ length: lines.length }, (_, i) => lines.get(i).material)).find(({ type }) => type === 'PolylineGlow')
   const lights = (group: string) => {
@@ -33,22 +34,24 @@ export function sceneReport({ store, widget: { scene }, shown, sky, night }: See
     shadows: shadowMap.enabled, haze: placed.some(({ kind, shown }) => kind === 'haze' && shown),
     grading: Array.from({ length: postProcessStages.length }, (_, i) => postProcessStages.get(i)).some(({ enabled }) => enabled),
     smoothing: postProcessStages.fxaa.enabled ? 'fxaa' : 'none', renderScale: canvas.width / canvas.clientWidth / devicePixelRatio,
-    ...(lowest ? { imagery: { brightness: lowest.brightness, saturation: lowest.saturation, contrast: lowest.contrast, gamma: lowest.gamma } } : {}),
+    ...(photo ? { imagery: { brightness: photo.brightness, saturation: photo.saturation, contrast: photo.contrast, gamma: photo.gamma } } : {}),
     ...(glow ? { glowOpacity: (glow.uniforms as { color: Color }).color.alpha } : {}),
     imageDetail: globe.maximumScreenSpaceError, depthPicking: scene.useDepthPicking,
     map: {
       id, tilesPending, drawnSurface: placed.some(({ kind, shown }) => kind === 'runway' && shown),
-      tiles: layers.flatMap(({ imageryProvider: from }) => (from instanceof UrlTemplateImageryProvider ? { url: from.url, maxZoom: from.maximumLevel! } : [])),
+      tiles: layers.map(({ from }) => ({ url: from.url, maxZoom: from.maximumLevel! })),
     },
     airportLights: Object.fromEntries(LIGHTS.map((group) => [group, lights(group)])) as SceneReport['airportLights'],
   }
 }
 
-export function inventory({ entities, scene, clock }: TestParts['widget']): SceneInventory {
+/** `mapLayers`: how many layers of pictures the map itself has. */
+export function inventory({ entities, scene, clock }: TestParts['widget'], mapLayers: number): SceneInventory {
   const { primitives, groundPrimitives, postProcessStages, globe, camera } = scene
   const inSlot = (slot: LayerSlot): number => {
     const at = LAYER_ORDER.indexOf(slot), own = leavesOf(primitives.get(at)).length + leavesOf(groundPrimitives.get(at)).length
-    return slot === 'sky' ? own + postProcessStages.length + (globe.material ? 1 : 0) : own // nobody else has any of these
+    // Nobody else has any of these.
+    return own + (slot === 'sky' ? postProcessStages.length + (globe.material ? 1 : 0) : slot === 'ground' ? globe.imageryLayers.length - mapLayers : 0)
   }
   const listeners = (of: object): number => {
     let sum = 0
