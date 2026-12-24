@@ -134,7 +134,7 @@ acceptance('API-1', 'the schema takes the hand-written examples and refuses them
 acceptance('API-1', 'every endpoint with everything on', { samples: 30, timeoutMs: 120_000 }, async (check) => {
   const app = await fullApp(check), viewer = app.viewer()
   await ask(check, app, 'FlightDetail', `/api/v1/flights/${encodeURIComponent(ODD_ID)}`) // so that its route is looked up
-  await app.advance(12 * MIN)
+  await app.advance(17 * MIN)          // longer than a track may be
   const { flights, ...rest } = await ask<FlightsReply>(check, app, 'FlightsReply', '/api/v1/flights')
   assert.ok(flights.length >= 20, `${flights.length} flights`)
   assert.equal(rest.epoch, 'e1')
@@ -144,7 +144,7 @@ acceptance('API-1', 'every endpoint with everything on', { samples: 30, timeoutM
   assert.deepEqual([parked.gate.state, parked.schedule.state, parked.route.state, odd.route.state], ['known', 'known', 'known', 'known'])
   assert.ok(flights.some((f) => f.runway.state === 'known') && flights.some((f) => f.takeoff) && flights.some((f) => f.position.altCorrectedFt !== undefined), 'runways, take-offs and corrected heights')
   const details = await askEachFlight(check, app, flights)
-  assert.ok(details.some((d) => d.track.length > 100), 'and tracks')
+  assert.ok(details.some((d) => d.track.length > 100 && d.track[0]!.t < app.clock.now() - 14 * MIN), 'and tracks, as long as they get')
   for (const { flight, track } of details) {
     // But for the route: asking for a flight is what makes the server look its route up.
     const { route: _, ...listedAs } = flights.find((f) => f.aircraftId === flight.aircraftId)!, { route: _r, ...alone } = flight

@@ -109,6 +109,7 @@ acceptance('API-4', 'only this computer and the names on the list may be the Hos
   for (const host of strangers) {
     for (const target of [...targets, '/api/v1/nothing', '/nothing']) {
       const reply = await ask(app, target, host), what = `Host ${host}, ${target}`
+      assert.equal(reply.status, 403, what)
       assert.equal(refusedWith(reply.status, JSON.parse(String(reply.body)), what), 'forbidden', what)
       assert.ok(!reply.stream, what)
     }
@@ -141,6 +142,7 @@ acceptance('API-4', 'reading only: every other method is refused', { samples: 70
   for (const target of [...ADDRESSES, '/', '/js/main.js']) {
     for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']) {
       const reply = await app.handle({ method, target, headers: { host: 'localhost', origin: 'http://localhost' }, body: '{}' }), what = `${method} ${target}`
+      assert.equal(reply.status, 405, what)
       assert.equal(refusedWith(reply.status, JSON.parse(String(reply.body)), what), 'method', what)
       assert.ok(!reply.stream); check.sample()
     }

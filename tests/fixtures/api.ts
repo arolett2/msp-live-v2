@@ -6,6 +6,7 @@ import { request as httpRequest } from 'node:http'
 import type { ClientRequest, IncomingHttpHeaders, IncomingMessage } from 'node:http'
 import { connect } from 'node:net'
 import { join } from 'node:path'
+import { createGunzip } from 'node:zlib'
 import type { AircraftModel, ApiError, StreamMessage } from '@msp-live/model'
 
 const WAIT_MS = 10_000
@@ -64,17 +65,19 @@ export function readEvents(text: string): { events: Record<string, string>[]; re
 }
 export const messagesIn = (text: string): StreamMessage[] => readEvents(text).events.map((event) => JSON.parse(event['data']!) as StreamMessage)
 
-// GET /api/v1/stream over a real connection. `text` grows as it arrives.
-export async function openHttpStream(port: number): Promise<{ response: IncomingMessage; text(): string; ended(): boolean; hangUp(): void }> {
+// GET /api/v1/stream over a real connection. `text` grows as it arrives, unpacked when `gzip` is asked for.
+export async function openHttpStream(port: number, { gzip = false } = {}): Promise<{ response: IncomingMessage; text(): string; ended(): boolean; hangUp(): void }> {
   let text = '', ended = false, request: ClientRequest
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
-    request = httpRequest({ host: '127.0.0.1', port, path: '/api/v1/stream', headers: { host: `localhost:${port}`, accept: 'text/event-stream' }, agent: false }, resolve)
+    request = httpRequest({ host: '127.0.0.1', port, path: '/api/v1/stream', headers: { host: `localhost:${port}`, accept: 'text/event-stream', ...(gzip ? { 'accept-encoding': 'gzip' } : {}) }, agent: false }, resolve)
     request.setTimeout(WAIT_MS, () => { if (text === '') request.destroy(new assert.AssertionError({ message: 'the stream never opened' })) })
     request.on('error', reject)
     request.end()
   })
-  response.setEncoding('utf8')
-  response.on('data', (chunk: string) => { text += chunk }).on('error', () => {}).on('close', () => { ended = true })
+  const readable = gzip ? response.pipe(createGunzip()) : response
+  readable.setEncoding('utf8')
+  readable.on('data', (chunk: string) => { text += chunk }).on('error', () => {})
+  response.on('error', () => {}).on('close', () => { ended = true })
   return { response, text: () => text, ended: () => ended, hangUp: () => { request.destroy() } }
 }
 
