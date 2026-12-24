@@ -175,11 +175,12 @@ export const resolveFlight = (input: ResolveInput): Flight => {
 
 // A guessed runway is where it would land. It means nothing for an aircraft that is not arriving. One that only the
 // listing calls arriving has the runway it points at: to the engine it was passing, so its status says nothing of it.
+// For an arrival by the engine's own rules the engine's answer counts, also when that is none yet.
 const withRunway = (flight: Flight, { runwayToward }: ResolveInput): Flight => {
   const { runway, role } = flight, arriving = role.value === 'arriving'
   if (runway.state === 'known') return runway.value.relation === 'likely' && !arriving ? { ...flight, runway: unknown('not-applicable') } : flight
   if (!arriving) return flight
-  return { ...flight, runway: runwayToward ? { state: 'known', ...runwayToward } : unknown('pending') }
+  return { ...flight, runway: runwayToward && role.basis === 'reported' ? { state: 'known', ...runwayToward } : unknown('pending') }
 }
 
 export const countRoles = (flights: Iterable<Flight>): Counts => {
