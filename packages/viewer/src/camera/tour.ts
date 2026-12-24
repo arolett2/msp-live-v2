@@ -162,15 +162,15 @@ export interface TourSight {
   live: Traffic | undefined            // of now, also while a beat plays a recording
   pack: AirportPack; now: Ms
   passedMs: number                     // since the beat began
-  name?: string                        // of the subject
+  subject?: { name: string; flight: Flight; pose: DrawnPose | undefined }
   replay?: { at: Ms; simulated: boolean } // what is on screen, while a recording plays
   someSimulated: boolean               // made-up traffic is somewhere in the history
   photo: boolean                       // the ground is a photo
 }
 export interface TourWords {
   caption: string
-  third?: { title: string; parts: string[]; big?: boolean } // absent: the subject's own
-  badge?: { text: string; simulated: boolean }
+  third?: { title: string; sub: string; big?: boolean } // absent: the subject's own
+  badge?: { text: string; simulated: boolean } // absent: the usual one
 }
 
 const COUNT_UP_MS = 2500
@@ -178,73 +178,80 @@ const NEAR_NM = 60
 
 /** Everything is said again as the beat goes on, so it is true of the traffic at that moment. */
 export function tourWords(beat: Beat, sight: TourSight): TourWords {
-  const { live, pack, now, passedMs, name = 'An aircraft', replay, someSimulated, photo } = sight
+  const { live, pack, now, passedMs, subject, replay, someSimulated, photo } = sight
   const { appName, shortName, timeZone, tour: { terminal } } = pack, clock = localTimeWords(now, timeZone, 'clock')
   const inUse = runwaysInUseWords(live?.runwaysInUse.map((runway) => runway.name) ?? []), total = live ? aircraftIn(live.counts) : 0
   const isQuiet = live !== undefined && live.counts.arriving + live.counts.departing === 0
   const adjective = live?.simulated ? 'simulated' : 'live', quiet = isQuiet ? 'quiet right now' : undefined
   const more = !live ? 'waiting for traffic' : total === 0 ? 'quiet skies: no aircraft in range' : isQuiet ? 'quiet right now: no arrivals or departures' : undefined
-  const caption = (first: string, ...rest: (string | undefined)[]): string => [first, ...rest].filter(Boolean).join(' · ')
-  const parts = (...all: (string | undefined)[]): string[] => all.filter((part) => part !== undefined && part !== '') as string[]
-  const badge = (text: string): Pick<TourWords, 'badge'> => (replay ? { badge: { text: `${replay.simulated ? 'SIMULATED ' : ''}REPLAY ${text}`, simulated: replay.simulated } } : {})
+  const joined = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ')
 
   switch (beat.name) {
     case 'establishing': return {
       caption: more === undefined ? '' : sentence(more),
-      third: { title: `${appName} · ${pack.name} · ${clock}`, parts: parts(...(live ? countParts(live.counts, Math.min(1, passedMs / COUNT_UP_MS)) : []), more) },
+      third: { title: `${appName} · ${pack.name} · ${clock}`, sub: joined(...(live ? countParts(live.counts, Math.min(1, passedMs / COUNT_UP_MS)) : []), more) },
     }
     case 'airspace': {
       const { nmFromCenter } = createField(pack.center)
       const near = [...live?.flights.values() ?? []].filter(({ kind, position }) => kind !== 'vehicle' && nmFromCenter(position) <= NEAR_NM).length
       return {
-        caption: caption('Range rings at 5, 10, 20 and 40 nm', quiet),
-        third: { title: live ? `${near} aircraft within ${NEAR_NM} nm` : `The airspace around ${shortName}`, parts: parts(inUse || 'No landings seen in the last 20 minutes', more) },
+        caption: joined('Range rings at 5, 10, 20 and 40 nm', quiet),
+        third: { title: live ? `${near} aircraft within ${NEAR_NM} nm` : `The airspace around ${shortName}`, sub: joined(inUse || 'No landings seen in the last 20 minutes', more) },
       }
     }
     case 'hero': switch (beat.branch) {
-      case 'arrival': return { caption: `${name} on final` }
-      case 'departure': return { caption: `${name} climbing out` }
-      case 'taxiing': return { caption: `${name} taxiing` }
-      case 'recorded-arrival': return { caption: `Replay: ${name}, recorded earlier${beat.simulated ? ' (simulated history)' : ''}`, ...badge(replay ? localTimeWords(replay.at, timeZone, 'clock') : '') }
+      case 'arrival': case 'departure': case 'taxiing': return { caption: doing(beat.branch, subject) }
+      case 'recorded-arrival': return { caption: `Replay: ${subject?.name ?? 'an arrival'}, recorded earlier${beat.simulated ? ' (simulated history)' : ''}` }
       case 'terminal': {
         const said = !live ? 'Waiting for traffic' : total === 0 ? 'Quiet skies right now: no aircraft in range' : `${isQuiet ? 'Quiet right now: ' : ''}${total} aircraft in range`
-        return { caption: said, third: { title: terminal.name, parts: [said] } }
+        return { caption: said, third: { title: terminal.name, sub: said } }
       }
     }
     // falls through: every branch above returns
     case 'surface': switch (beat.branch) {
-      case 'moving': return { caption: `${name} on the move: ${adjective} aircraft trail a short streak` }
-      case 'parked': return { caption: caption(`${sentence(adjective)} aircraft glow${photo ? '; planes in the photo are old' : ''}`, quiet) }
+      case 'moving': return { caption: isLost(subject) || speedOf(subject) < TAXI_KT.slowest ? doing('taxiing', subject) : `${subject!.name} on the move: ${adjective} aircraft trail a short streak` }
+      case 'parked': return { caption: joined(`${sentence(adjective)} aircraft glow${photo ? '; planes in the photo are old' : ''}`, quiet) }
       default: {
         // The filters may hide those that are there.
         const none = live?.counts.ground === 0
         return {
           caption: none ? `${isQuiet ? 'Quiet right now: no' : 'No'} ${adjective} aircraft on the ground` : `The ramp at ${terminal.name}`,
-          third: { title: `The ramp at ${terminal.name}`, parts: parts(quiet && sentence(quiet), photo ? `${sentence(adjective)} aircraft glow and have a ring; planes in the photo are old` : undefined) },
+          third: { title: `The ramp at ${terminal.name}`, sub: joined(quiet && sentence(quiet), photo ? `${sentence(adjective)} aircraft glow and have a ring; planes in the photo are old` : undefined) },
         }
       }
     }
     case 'runway': return {
-      caption: beat.branch === 'in-use' ? `Short final, runway ${beat.runway}` : caption(`Runway ${beat.runway}`, quiet),
-      third: { title: `Runway ${beat.runway}`, parts: parts(inUse || 'No landings seen in the last 20 minutes', beat.branch === 'default' ? quiet : undefined) },
+      caption: beat.branch === 'in-use' ? `Short final, runway ${beat.runway}` : joined(`Runway ${beat.runway}`, quiet),
+      third: { title: `Runway ${beat.runway}`, sub: joined(inUse || 'No landings seen in the last 20 minutes', beat.branch === 'default' ? quiet : undefined) },
     }
     case 'timelapse': {
       if (beat.branch === 'orbit') return {
-        caption: caption(`${shortName} from above`, quiet),
-        third: { title: pack.name, parts: parts(`${pack.geometry.runways.length} runways`, `${pack.geometry.gates.length} gates`, quiet) },
+        caption: joined(`${shortName} from above`, quiet),
+        third: { title: pack.name, sub: joined(`${pack.geometry.runways.length} runways`, `${pack.geometry.gates.length} gates`, quiet) },
       }
       const minutes = Math.round((beat.to - beat.from) / MIN), what = `${minutes >= 55 ? 'Last hour' : `Last ${minutes} minutes`} in 20 seconds`
       return {
         caption: `${what}${beat.simulated ? ' (simulated history)' : someSimulated ? ' (includes simulated history)' : ''}`,
-        third: { title: localTimeWords(replay?.at ?? beat.from, timeZone, 'clock'), parts: [what], big: true },
-        ...badge(`· ${beat.rate}x`),
+        third: { title: localTimeWords(replay?.at ?? beat.from, timeZone, 'clock'), sub: what, big: true },
+        ...(replay ? { badge: { text: `${replay.simulated ? 'SIMULATED ' : ''}REPLAY · ${beat.rate}x`, simulated: replay.simulated } } : {}),
       }
     }
     case 'return': return {
-      caption: caption(live?.simulated ? 'Back to the simulation' : 'Back to live', quiet),
-      third: { title: appName, parts: parts(`${live?.simulated ? 'Simulated traffic at' : 'Live from'} ${pack.name}`, clock, more) },
+      caption: joined(live?.simulated ? 'Back to the simulation' : 'Back to live', quiet),
+      third: { title: appName, sub: joined(`${live?.simulated ? 'Simulated traffic at' : 'Live from'} ${pack.name}`, clock, more) },
     }
   }
+}
+const speedOf = (subject: TourSight['subject']): number => subject?.flight.position.groundSpeedKt ?? 0
+const isLost = (subject: TourSight['subject']): boolean => !subject?.pose
+/** What it does now, which is not always what it did when the beat began. */
+function doing(branch: 'arrival' | 'departure' | 'taxiing', subject: TourSight['subject']): string {
+  if (!subject) return ''
+  const { name, pose, flight } = subject
+  if (!pose) return `Lost contact with ${name}`
+  if (branch === 'departure') return `${name} climbing out`
+  if (branch === 'taxiing') return `${name} ${speedOf(subject) < TAXI_KT.slowest ? 'on the ground' : 'taxiing'}`
+  return `${name} ${flight.landedHere ? 'has landed' : flight.goAround ? 'going around' : pose.onSurface ? 'touching down' : 'on final'}`
 }
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
 const aircraftIn = ({ arriving, departing, ground, passing }: Counts): number => arriving + departing + ground + passing

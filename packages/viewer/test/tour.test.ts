@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { AircraftId, Flight, Ms } from '@msp-live/model'
+import type { DrawnPose } from '@msp-live/motion'
 import { chooseBeat, tourWords } from '@msp-live/viewer'
 import type { Beat, TourSight } from '@msp-live/viewer'
-import { NOW, flight, history, idOf, movement, scene, stand, traffic } from '../../../tests/fixtures/camera-rules.ts'
+import { NOW, drawnAt, flight, history, idOf, movement, onFinal, scene, stand, traffic } from '../../../tests/fixtures/camera-rules.ts'
 import { testPack } from '../../../tests/harness/index.ts'
 
 const MIN = 60_000, pack = testPack('kmsp')
@@ -40,8 +41,9 @@ const sight = (flights: Flight[], more: Partial<TourSight> & { inUse?: string[];
 }
 const all = (beat: Beat, seen: TourSight): string => {
   const { caption, third, badge } = tourWords(beat, seen)
-  return [caption, third?.title, ...third?.parts ?? [], badge?.text].filter(Boolean).join(' | ')
+  return [caption, third?.title, third?.sub, badge?.text].filter(Boolean).join(' | ')
 }
+const subjectOf = (of: Flight, name = 'DAL1', more: Partial<DrawnPose> = {}): NonNullable<TourSight['subject']> => ({ name, flight: of, pose: { ...drawnAt(of), ...more } })
 const busy = [flight({ at: stand(0), role: 'arriving', heightM: 500 }), flight({ id: idOf(2), at: stand(50), role: 'departing', heightM: 500 }), parked(3), flight({ id: idOf(4), at: stand(0), kind: 'vehicle', ground: true })]
 const EVERY: Beat[] = [
   { name: 'establishing', branch: 'orbit' }, { name: 'airspace', branch: 'pull-back' }, { name: 'hero', branch: 'terminal' }, { name: 'surface', branch: 'empty' },
@@ -58,10 +60,10 @@ test('quiet is said when it is quiet, and only then', () => {
 
 test('the counts are those of the traffic, without vehicles, and run up at the start', () => {
   const [establishing, airspace] = EVERY as [Beat, Beat]
-  assert.deepEqual(tourWords(establishing, sight(busy)).third?.parts, ['↓ 1 arriving', '↑ 1 departing', '• 1 on ground', '→ 0 passing'])
-  assert.deepEqual(tourWords(establishing, sight(busy, { passedMs: 0 })).third?.parts[0], '↓ 0 arriving')
+  assert.deepEqual(tourWords(establishing, sight(busy)).third?.sub, '↓ 1 arriving · ↑ 1 departing · • 1 on ground · → 0 passing')
+  assert.match(tourWords(establishing, sight(busy, { passedMs: 0 })).third!.sub, /^↓ 0 arriving/)
   assert.equal(tourWords(airspace, sight(busy, { inUse: ['30L', '30R'] })).third?.title, '3 aircraft within 60 nm')
-  assert.deepEqual(tourWords(airspace, sight(busy, { inUse: ['30L', '30R'] })).third?.parts, ['Landing 30L/30R'])
+  assert.deepEqual(tourWords(airspace, sight(busy, { inUse: ['30L', '30R'] })).third?.sub, 'Landing 30L/30R')
 })
 
 test('aircraft that a filter hides are not said to be missing', () => {
@@ -78,8 +80,7 @@ test('made-up traffic is never called live', () => {
 test('a recording is badged as a replay, and as made up when it is', () => {
   const hero: Beat = { name: 'hero', branch: 'recorded-arrival', subject: idOf(9), at: NOW - 40 * MIN, simulated: false }
   const lapse: Beat = { name: 'timelapse', branch: 'last-hour', from: NOW - 60 * MIN, to: NOW, rate: 185, simulated: false }
-  const words = (beat: Beat, simulated: boolean, more: Partial<TourSight> = {}) => tourWords(beat, sight([], { name: 'DAL909', replay: { at: NOW - 40 * MIN, simulated }, ...more }))
-  assert.match(words(hero, false).badge!.text, /^REPLAY \d\d:\d\d$/)
+  const words = (beat: Beat, simulated: boolean, more: Partial<TourSight> = {}) => tourWords(beat, sight([], { subject: subjectOf(flight({ id: idOf(9), at: stand(0) }), 'DAL909'), replay: { at: NOW - 40 * MIN, simulated }, ...more }))
   assert.deepEqual(words(lapse, false).badge, { text: 'REPLAY · 185x', simulated: false })
   assert.deepEqual(words(lapse, true).badge, { text: 'SIMULATED REPLAY · 185x', simulated: true })
   assert.equal(words(hero, false).caption, 'Replay: DAL909, recorded earlier')
@@ -87,4 +88,20 @@ test('a recording is badged as a replay, and as made up when it is', () => {
   assert.equal(words(lapse, false).caption, 'Last hour in 20 seconds')
   assert.equal(words(lapse, false, { someSimulated: true }).caption, 'Last hour in 20 seconds (includes simulated history)')
   assert.equal(words({ ...lapse, from: NOW - 25 * MIN }, false).caption, 'Last 25 minutes in 20 seconds')
+})
+
+test('the caption says what the aircraft does now, not what it did when it was chosen', () => {
+  const say = (branch: 'arrival' | 'departure' | 'taxiing', of: Flight, more: Partial<DrawnPose> = {}): string =>
+    tourWords({ name: 'hero', branch, subject: of.aircraftId }, sight([of], { subject: subjectOf(of, 'DAL1', more) })).caption
+  const near = onFinal(2)
+  assert.equal(say('arrival', near), 'DAL1 on final')
+  assert.equal(say('arrival', near, { onSurface: true }), 'DAL1 touching down')
+  assert.equal(say('arrival', { ...near, landedHere: true }, { onSurface: true }), 'DAL1 has landed')
+  assert.equal(say('arrival', { ...near, goAround: true }), 'DAL1 going around')
+  assert.equal(say('taxiing', taxiing(1)), 'DAL1 taxiing')
+  assert.equal(say('taxiing', taxiing(1, 0)), 'DAL1 on the ground')
+  const gone = { name: 'DAL1', flight: near, pose: undefined }
+  for (const beat of [{ name: 'hero', branch: 'arrival', subject: idOf(1) }, { name: 'surface', branch: 'moving', subject: idOf(1) }] as Beat[]) {
+    assert.equal(tourWords(beat, sight([], { subject: gone })).caption, 'Lost contact with DAL1')
+  }
 })
