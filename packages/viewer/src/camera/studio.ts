@@ -143,8 +143,10 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       if (location.hash !== snapshot.address) history.replaceState(null, '', snapshot.address || location.pathname + location.search)
       const focus = snapshot.focus === undefined ? undefined : document.getElementById(snapshot.focus)
       if (focus && focus !== document.activeElement) focus.focus({ preventScroll: true })
-      if (toFirstView) moves.openView(firstView)
-      else {
+      if (toFirstView) {
+        moves.openView(firstView)
+        store.setUi({ panelSmall: ui.panelSmall }) // which opening a view makes small
+      } else {
         lensOf(camera).fov = (snapshot.camera.fovDeg * Math.PI) / 180
         if (store.state.ui.following) followFrom = followedFrom.get(snapshot)
         else moves.moveTo(snapshot.camera, durationMs) // the lit view stays lit
