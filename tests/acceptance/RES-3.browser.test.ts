@@ -1,4 +1,5 @@
-// RES-3 on the page: which row of the listing an aircraft gets, seen through its gate. Old board.js:27-74.
+// RES-3 on the page: which row of the listing an aircraft gets, seen through its gate. Old board.js:27-74. An aircraft that
+// got none has no line about the listing at all, as in the old panel (js/flight.js:80-91, js/ui/panel.js:78).
 import assert from 'node:assert/strict'
 import type { AircraftId, Ms, PositionReport, ScheduleRow } from '@msp-live/model'
 import { acceptance } from '../harness/index.ts'
@@ -42,8 +43,9 @@ acceptance('RES-3', 'the page: a gate only from a row inside its time window, an
   await check.row('P-B12', async () => {
     for (const [i, { what, matched }] of CASES.entries()) {
       const it = await detailsOf(page, idOf(i))
-      assert.equal(it['gate'], matched ? `T1K${i + 1}` : 'No gate listed', what)
-      if (!matched) assert.equal(it['schedule'], 'Not on the flight schedule', what)
+      assert.equal(it['gate'], matched ? `T1K${i + 1}` : undefined, what)
+      if (matched) assert.ok(it['schedule']?.includes(`gate T1K${i + 1} · read `), `${what}: ${it['schedule']}`)
+      else assert.equal(it['schedule'], undefined, what)
       check.sample()
     }
     assert.equal((await detailsOf(page, settled))['gate'], 'T1G9')
@@ -54,7 +56,7 @@ acceptance('RES-3', 'the page: a gate only from a row inside its time window, an
   for (const next of ['cancelled', 'boarding', 'diverted', 'boarding'] as const) {
     state = next
     const good = next === 'boarding'
-    await eventually(page, next, () => fields(page), (f) => f['gate'] === (good ? 'T1G7' : 'No gate listed') && (f['schedule'] === 'Not on the flight schedule') === !good, 5000)
+    await eventually(page, next, () => fields(page), (f) => f['gate'] === (good ? 'T1G7' : undefined) && (f['schedule'] !== undefined) === good, 5000)
     assert.equal(((await text(page, '#pRoute')) ?? '').startsWith('MSP → SEA'), good, `${next}: the route line`)
     check.sample()
   }

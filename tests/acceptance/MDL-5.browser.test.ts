@@ -20,10 +20,11 @@ const begin = (stage: Stage, id: AircraftId) => stage.run((t, id) => {
   kept.swap = { frames, stop: t.frames.each((s) => frames.push(slim(s.aircraft[0])), [id]) }
 }, id)
 const end = (stage: Stage) => stage.run(() => { const { swap } = globalThis as unknown as { swap: { frames: Frame[]; stop(): void } }; swap.stop(); return swap.frames })
-/** Steps frame by frame, with the real time that loading needs in between, until the page shows what is wanted. */
+/** Steps frame by frame, with the real time that loading needs in between, until the page shows what is wanted. How many
+ * frames that takes depends on the computer; the two seconds after it are always 120, which the samples count on. */
 async function step(stage: Stage, what: string, is: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 150; i++) {
-    if (await is()) { await stage.advance(500, { drawEvery: 3 }); return }
+    if (await is()) { await stage.advance(2000, { drawEvery: 6 }); return }
     await stage.advance(200, { drawEvery: 4 })
     await pause(20)
   }
@@ -54,7 +55,9 @@ acceptance('MDL-5', 'a file is changed and a folder removed while the aircraft i
   await begin(stage, id)
   const dir = putModel(server.root, 'visuals', first, model)
   await step(stage, 'the new model is drawn', async () => (await drawn())?.model?.id === 'my-a320')
-  neverGone(await end(stage), [bundled, 'my-a320'], 'a model added')
+  const added = await end(stage)
+  neverGone(added, [bundled, 'my-a320'], 'a model added')
+  check.sample(added.length)
 
   // Changed: other bytes under the same name. An old copy from a cache would still have the old size and triangles.
   const models = await openModels(server, stage.browser)
