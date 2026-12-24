@@ -34,6 +34,7 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 25 | Section 8: a simulated history "never touches live traffic" | It is made in steps, so that streams and polls go on. The first request for a rush takes several seconds | Decision 86 | In `simulated-history.ts` |
 | 26 | Section 9: "an unreadable file is skipped with a warning" | A damaged one is. One that the disk does not give now is tried again, and one from the future is left alone | C-68, C-69, decision 93 | In `history.ts` |
 | 27 | Nothing about how far `/dev/clock` and `/dev/outage` may reach | One day at most | Decision 87 | In `api.ts` |
+| 28 | PUB-1: "Nothing found" apart from three allowed names | Seven invented values are allowed as well, each in one test file | Those tests check that such values are refused or removed (decision 95) | In `PUB-1.test.ts` |
 
 ## Considered and not changed
 
