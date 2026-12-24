@@ -33,7 +33,7 @@ const HOUR = 3_600_000, NEAR_NM = 3
 
 // Time windows, hours past the scheduled time: arrival in the air -1.5 to 8 and not yet in; arrival on the ground -1.5
 // to 10, and past -1 unless it is in; departure in the air -0.5 to 8 (-1 when seen lifting off); departure on the ground
-// -3 to 8 and not departed. The estimate does not move a window.
+// -3 to 8. The estimate does not move a window.
 const believable = (row: ScheduleRow, onGround: boolean, liftedOff: boolean, now: Ms): boolean => {
   const past = (now - row.scheduledAt) / HOUR
   if (row.direction === 'arrival') {
@@ -41,7 +41,7 @@ const believable = (row: ScheduleRow, onGround: boolean, liftedOff: boolean, now
     return onGround ? past > (isIn ? -1.5 : -1) && past < 10 : !isIn && past > -1.5 && past < 8
   }
   // Listings often still say "Boarding" ten minutes after lift-off, so in the air the state does not rule a row out.
-  return past < 8 && (onGround ? row.state !== 'departed' && past > -3 : past > (liftedOff ? -1 : -0.5))
+  return past < 8 && past > (onGround ? -3 : liftedOff ? -1 : -0.5)
 }
 
 export const matchSchedule = (index: Pick<ScheduleIndex, 'get'>, query: ScheduleQuery, now: Ms): ScheduleMatch => {
@@ -51,6 +51,9 @@ export const matchSchedule = (index: Pick<ScheduleIndex, 'get'>, query: Schedule
   const liftedOff = query.liftedOffHere && !onGround
   const listed = flight.codes.flatMap((code) => index.get(code + flight.flightNumber) ?? [])
   let rows = listed.filter((row) => believable(row, onGround, liftedOff, now))
+  // "Departed" is written at pushback, so one that taxis may well have it. But another row that fits says more.
+  const present = onGround ? rows.filter((row) => row.direction === 'arrival' || row.state !== 'departed') : []
+  if (present.length) rows = present
   let matchedBy: ScheduleFact['matchedBy'] = 'only'
   // Once it rolls for take-off, its landing belongs to the flight before.
   const seen: Direction | undefined = liftedOff ? 'departure' : query.landedHere && query.role !== 'departing' ? 'arrival' : undefined
