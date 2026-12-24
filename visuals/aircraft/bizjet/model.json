@@ -5,6 +5,7 @@
   "name": "Business jet",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:bizjet",
@@ -18,17 +19,17 @@
   "wheels": [
     {
       "at": [
-        -1.65,
+        -1.85,
         0,
-        -0.6
+        -0.9
       ],
       "main": true
     },
     {
       "at": [
-        1.65,
+        1.85,
         0,
-        -0.6
+        -0.9
       ],
       "main": true
     },
@@ -36,36 +37,36 @@
       "at": [
         0,
         0,
-        7.4
+        6.94
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      9.178,
-      1.278,
-      -2.378
+      9.062,
+      1.522,
+      -1.857
     ],
     "rightWing": [
-      -9.178,
-      1.278,
-      -2.378
+      -9.062,
+      1.522,
+      -1.857
     ],
     "tail": [
       0,
-      2.333,
-      -9.9
+      2.537,
+      -9.4
     ],
     "beacon": [
       0,
-      3,
-      1.4
+      3.371,
+      1.076
     ],
     "landing": [
       0,
-      0.84,
-      8
+      1.22,
+      7.34
     ]
   },
   "credit": "Made for this project by tools/build-models",

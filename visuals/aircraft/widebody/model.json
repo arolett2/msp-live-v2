@@ -5,6 +5,7 @@
   "name": "Two-engined wide airliner",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:widebody",
@@ -20,7 +21,7 @@
       "at": [
         -5.35,
         0,
-        -2.5
+        -0.6
       ],
       "main": true
     },
@@ -28,7 +29,7 @@
       "at": [
         5.35,
         0,
-        -2.5
+        -0.6
       ],
       "main": true
     },
@@ -36,36 +37,36 @@
       "at": [
         0,
         0,
-        23.5
+        25.2
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      30.138,
-      5.954,
-      -11.604
+      29.447,
+      5.906,
+      -9.54
     ],
     "rightWing": [
-      -30.138,
-      5.954,
-      -11.604
+      -29.447,
+      5.906,
+      -9.54
     ],
     "tail": [
       0,
-      6.793,
-      -31.9
+      6.58,
+      -32
     ],
     "beacon": [
       0,
-      8.35,
-      -0.5
+      8.3,
+      2.56
     ],
     "landing": [
       0,
-      1.4,
-      24.1
+      1.74,
+      25.6
     ]
   },
   "credit": "Made for this project by tools/build-models",

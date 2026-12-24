@@ -5,6 +5,7 @@
   "name": "Four-engined wide airliner",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:widebody4",
@@ -20,7 +21,7 @@
       "at": [
         -5.35,
         0,
-        -2.5
+        -0.4
       ],
       "main": true
     },
@@ -28,7 +29,7 @@
       "at": [
         5.35,
         0,
-        -2.5
+        -0.4
       ],
       "main": true
     },
@@ -36,7 +37,7 @@
       "at": [
         0,
         0,
-        -5.5
+        -2.4
       ],
       "main": true
     },
@@ -44,36 +45,36 @@
       "at": [
         0,
         0,
-        25
+        27.2
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      30.23,
-      6.064,
-      -10.703
+      30.447,
+      6.002,
+      -9.989
     ],
     "rightWing": [
-      -30.23,
-      6.064,
-      -10.703
+      -30.447,
+      6.002,
+      -9.989
     ],
     "tail": [
       0,
-      6.893,
-      -33.9
+      6.58,
+      -34
     ],
     "beacon": [
       0,
-      8.45,
-      -0.5
+      8.3,
+      2.72
     ],
     "landing": [
       0,
-      1.4,
-      25.6
+      1.74,
+      27.6
     ]
   },
   "credit": "Made for this project by tools/build-models",

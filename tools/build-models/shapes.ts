@@ -8,6 +8,7 @@ import { FIRST_TIPS, WIDE_TIPS, e175 } from './ejet.ts'
 import { a220 } from './a220.ts'
 import { b757 } from './b757.ts'
 import { a330 } from './a330.ts'
+import { bizjet, narrowbody, regional, widebody, widebody3, widebody4 } from './generic.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -50,54 +51,6 @@ const b744 = () => airliner({
 
 // ---------------------------------------------------------------- generic shapes
 
-const narrowbody = () => airliner({
-  length: 38, span: 35.8, width: 3.9, height: 4.0, belly: 1.6, nose: 'airbus', noseLength: 5.2, tailLength: 7.6, tailUp: 0.55,
-  wing: { lead: 13.2, root: 6.2, tip: 1.5, sweep: 27, dihedral: 5.5, z: 0.6 },
-  engines: { x: [5.7], diameter: 2.1, length: 4.4, clear: 0.5, forward: 2.6 },
-  tail: { lead: 29.6, height: 6.0, root: 5.6, tip: 2.0, sweep: 35, plane: { lead: 31.8 }, planeSpan: 12.8, planeRoot: 3.3, planeTip: 1.3, planeSweep: 30 },
-  gear: { main: 19.4, nose: 5.5, track: 7.0, mainR: 0.57, mainWidth: 0.4, noseR: 0.37, noseWidth: 0.24 },
-  doors: [[5.4, 0.81, 1.85], [33.5, 0.81, 1.85]], windows: { from: 7, to: 32, pitch: 0.53, width: 0.24, height: 0.33 },
-})
-const widebody = () => airliner({
-  length: 64, span: 61, width: 5.9, height: 6.1, belly: 2.2, nose: 'wide', noseLength: 8.2, tailLength: 13, tailUp: 0.42,
-  wing: { lead: 24.5, root: 11.5, tip: 2.9, sweep: 33, dihedral: 6, z: 0.8, tipStyle: 'sharklet', tipHeight: 3.2 },
-  engines: { x: [9.9], diameter: 3.4, length: 6.6, clear: 0.8, forward: 4.2 },
-  tail: { lead: 50, height: 9.2, root: 10.0, tip: 3.2, sweep: 43, plane: { lead: 53.5 }, planeSpan: 20.0, planeRoot: 5.6, planeTip: 2.0, planeSweep: 35 },
-  gear: { main: 34.5, nose: 8.5, track: 10.7, wheels: 4, mainR: 0.63, mainWidth: 0.46, noseR: 0.5, noseWidth: 0.34 },
-  doors: [[8.2, 1.07, 1.93], [20.5, 1.07, 1.93], [40.0, 1.07, 1.93], [57.5, 1.07, 1.93]], windows: { from: 9.8, to: 56, pitch: 0.53, width: 0.27, height: 0.4 },
-})
-const widebody4 = () => airliner({
-  length: 68, span: 63, width: 5.9, height: 6.1, belly: 2.3, nose: 'wide', noseLength: 8.2, tailLength: 13.5, tailUp: 0.42,
-  wing: { lead: 25.5, root: 12, tip: 3.0, sweep: 33, dihedral: 6, z: 0.8, tipStyle: 'canted', tipHeight: 2.2 },
-  engines: { x: [10.5, 19.5], diameter: 2.6, length: 5.8, clear: 1.3, forward: 3.6 },
-  tail: { lead: 53.5, height: 9.4, root: 10.0, tip: 3.2, sweep: 43, plane: { lead: 57 }, planeSpan: 21.0, planeRoot: 5.8, planeTip: 2.0, planeSweep: 35 },
-  gear: { main: 36.5, nose: 9.0, track: 10.7, wheels: 4, mainR: 0.63, mainWidth: 0.46, noseR: 0.5, noseWidth: 0.34, body: [[0, 39.5, 4]] },
-  doors: [[8.2, 1.07, 1.93], [21.0, 1.07, 1.93], [42.0, 1.07, 1.93], [60.5, 1.07, 1.93]], windows: { from: 9.8, to: 59, pitch: 0.53, width: 0.27, height: 0.4 },
-})
-const widebody3 = () => airliner({
-  length: 60, span: 50, width: 6.0, height: 6.0, belly: 2.2, nose: 'wide', noseLength: 8.0, tailLength: 12, tailUp: 0.35,
-  wing: { lead: 22.5, root: 10.5, tip: 2.6, sweep: 35, dihedral: 6, z: 0.8, tipStyle: 'fence' },
-  engines: { x: [8.8], diameter: 2.9, length: 6.0, clear: 0.8, forward: 3.8, inTail: true },
-  tail: { lead: 49, height: 8.5, root: 8.5, tip: 3.0, sweep: 42, plane: { lead: 51 }, planeSpan: 18.0, planeRoot: 5.0, planeTip: 1.8, planeSweep: 35 },
-  gear: { main: 31.5, nose: 7.5, track: 10.6, wheels: 4, mainR: 0.63, mainWidth: 0.46, noseR: 0.5, noseWidth: 0.34, body: [[0, 33.5, 2]] },
-  doors: [[8.0, 1.07, 1.93], [19.5, 1.07, 1.93], [37.5, 1.07, 1.93], [51.5, 1.07, 1.93]], windows: { from: 9.5, to: 50, pitch: 0.53, width: 0.27, height: 0.4 },
-})
-const regional = () => airliner({
-  length: 29.9, span: 20.0, width: 2.28, height: 2.28, belly: 0.85, nose: 'crj', noseLength: 4.6, tailLength: 5.8, tailUp: 0.45,
-  wing: { lead: 12.6, root: 3.9, tip: 1.0, sweep: 23, dihedral: 3, z: 0.25, tipStyle: 'canted', tipHeight: 0.9 },
-  engines: { station: 20.6, diameter: 1.35, length: 3.6, z: 0.4, gap: 0.4 },
-  tail: { lead: 23.6, height: 3.8, root: 4.2, tip: 2.8, sweep: 40, statusFrom: 0.3, plane: 'on top', planeSpan: 7.6, planeRoot: 2.1, planeTip: 1.0, planeSweep: 28 },
-  gear: { main: 16.6, nose: 3.2, track: 4.1, mainR: 0.42, mainWidth: 0.28, noseR: 0.3, noseWidth: 0.18 },
-  doors: [[3.2, 0.86, 1.7], [22.5, 0.6, 1.2]], windows: { from: 4.3, to: 21.5, pitch: 0.52, width: 0.24, height: 0.3 },
-})
-const bizjet = () => airliner({
-  length: 20, span: 19.5, width: 2.4, height: 2.4, belly: 0.55, nose: 'crj', noseLength: 3.6, tailLength: 4.6, tailUp: 0.4,
-  wing: { lead: 7.6, root: 3.6, tip: 1.1, sweep: 28, dihedral: 3, z: 0.25, tipStyle: 'canted', tipHeight: 1.0 },
-  engines: { station: 13.0, diameter: 1.1, length: 2.9, z: 0.4, gap: 0.3 },
-  tail: { lead: 15.0, height: 3.0, root: 3.3, tip: 2.2, sweep: 40, statusFrom: 0.3, plane: 'on top', planeSpan: 6.8, planeRoot: 1.7, planeTip: 0.9, planeSweep: 30 },
-  gear: { main: 10.6, nose: 2.6, track: 3.3, mainR: 0.33, mainWidth: 0.2, noseR: 0.22, noseWidth: 0.14 },
-  doors: [[2.6, 0.8, 1.5]], windows: { from: 4.2, to: 11.5, pitch: 0.85, width: 0.42, height: 0.34 },
-})
 
 // The simple fuselage of the turboprop and the light aircraft, with its cockpit glazing.
 function fuselage(m: Mesh, length: number, r: number, zc: number, { nose, tail, up, droop }: { nose: number; tail: number; up: number; droop: number }): void {

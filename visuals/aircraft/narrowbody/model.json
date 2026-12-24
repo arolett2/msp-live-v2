@@ -5,6 +5,7 @@
   "name": "Two-engined airliner",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:narrowbody",
@@ -20,7 +21,7 @@
       "at": [
         -3.5,
         0,
-        -0.4
+        0.8
       ],
       "main": true
     },
@@ -28,7 +29,7 @@
       "at": [
         3.5,
         0,
-        -0.4
+        0.8
       ],
       "main": true
     },
@@ -36,36 +37,36 @@
       "at": [
         0,
         0,
-        13.5
+        14.1
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      17.9,
-      3.814,
-      -3.076
+      17.083,
+      3.762,
+      -2.336
     ],
     "rightWing": [
-      -17.9,
-      3.814,
-      -3.076
+      -17.083,
+      3.762,
+      -2.336
     ],
     "tail": [
       0,
-      4.872,
-      -18.9
+      4.57,
+      -19
     ],
     "beacon": [
       0,
-      5.65,
-      1.6
+      5.75,
+      1.52
     ],
     "landing": [
       0,
-      1.14,
-      14.1
+      1.44,
+      14.5
     ]
   },
   "credit": "Made for this project by tools/build-models",

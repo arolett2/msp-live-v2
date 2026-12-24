@@ -5,6 +5,7 @@
   "name": "Rear-engined regional jet",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:regional",
@@ -18,7 +19,7 @@
   "wheels": [
     {
       "at": [
-        -2.05,
+        -1.85,
         0,
         -1.65
       ],
@@ -26,7 +27,7 @@
     },
     {
       "at": [
-        2.05,
+        1.85,
         0,
         -1.65
       ],
@@ -36,36 +37,36 @@
       "at": [
         0,
         0,
-        11.75
+        12.026
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      9.485,
-      1.596,
-      -1.665
+      9.398,
+      1.537,
+      -2.778
     ],
     "rightWing": [
-      -9.485,
-      1.596,
-      -1.665
+      -9.398,
+      1.537,
+      -2.778
     ],
     "tail": [
       0,
-      2.601,
-      -14.85
+      2.463,
+      -14.35
     ],
     "beacon": [
       0,
-      3.18,
-      0.35
+      3.263,
+      1.472
     ],
     "landing": [
       0,
-      1,
-      12.35
+      1.22,
+      12.426
     ]
   },
   "credit": "Made for this project by tools/build-models",
