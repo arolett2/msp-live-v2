@@ -73,6 +73,17 @@ test('an ID passes only when every due part passed and nothing else went wrong',
   assert.equal(line([run([part({})]), run([], { planned: [{ ...planned[0]!, due: false }] })], { noChromium: true }), 'PASS 1 samples')
 })
 
+test('a pass says what was not looked at', () => {
+  const note = (claim: string): string => judge(entry('PUB-1'), { runs: [run([part({ id: 'PUB-1', claim }), part({ id: 'PUB-1', claim: 'all of it (really)' })])] }).note
+  assert.equal(note('no key and the private patterns'), '2 samples')
+  // The words of the tests themselves: with other words this would show nothing.
+  for (const [id, name] of [['PUB-1', 'ABSENT'], ['PUB-2', 'NOT_COMPARED']] as const) {
+    const words = new RegExp(`^const ${name} = '(.+)'$`, 'm').exec(read(`tests/acceptance/${id}.test.ts`))?.[1]
+    assert.ok(words, id)
+    assert.equal(note(`no key (${words})`), `2 samples; ${words}`)
+  }
+})
+
 test('a fault is caught only by an assertion', () => {
   const status = (parts: PartResult[], more: Partial<FileRun> = {}): string => caught([run(parts, more)]).status
   assert.equal(status([part({}), part({ outcome: 'assertion' })]), 'CAUGHT')
