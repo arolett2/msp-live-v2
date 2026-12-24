@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/models.ts b/packages/viewer/src/scene/models.ts
+index e874a3d..4dd073c 100644
+--- a/packages/viewer/src/scene/models.ts
++++ b/packages/viewer/src/scene/models.ts
+@@ -76,7 +76,7 @@ export function createModels(into: PrimitiveCollection): Models {
+   // The old one is drawn until the new one can be. Cesium says so after the frame in which it was made ready.
+   function swap(craft: Craft): void {
+     const { loading } = craft
+-    if (!loading?.look?.model.ready) return
++    if (!loading?.look) return
+     undraw(craft)
+     craft.drawn = { look: loading.look, url: loading.url, full: loading.full }
+     delete craft.loading

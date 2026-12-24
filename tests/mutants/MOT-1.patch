@@ -1,0 +1,13 @@
+diff --git a/packages/motion/src/motion.ts b/packages/motion/src/motion.ts
+index f8e8886..81bdbef 100644
+--- a/packages/motion/src/motion.ts
++++ b/packages/motion/src/motion.ts
+@@ -187,7 +187,7 @@ function leavesRunway(field: Field, pack: Pack, state: State, position: Accepted
+   if (up > 1.5 && speedKt > 80 || up >= 2.54) return 'climbing'
+   if (heightM !== undefined) {
+     if (state.lowest?.geometric !== geometric || heightM < state.lowest.heightM) state.lowest = { heightM, geometric }
+-    if (heightM >= state.lowest.heightM + 18.288) return 'climbing'
++    if (heightM >= 18.288) return 'climbing'
+   }
+   if (speedKt <= 60 || position.trackDeg === undefined) return undefined
+   const here = predict(position, 0, true, 0, Math.min(8, lagOf(position)))
