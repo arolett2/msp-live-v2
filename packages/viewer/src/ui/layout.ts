@@ -47,14 +47,13 @@ export function startLayout({ store }: { store: Store }): void {
 const controlsAway = (): boolean => document.body.classList.contains('hud-hidden') || document.body.classList.contains('film')
 const isShown = (element: HTMLElement): boolean => !element.closest('[hidden]')
 
-/** Where the map can be seen: between the rail and the right column, below the banner, above the bars at the
- * bottom. The whole window while the controls are away. The view is aimed at its middle. The chips are not counted: they
- * come and go, and the whole picture would slide each time. */
+/** Where the map can be seen: between the rail and the right column, below the chips and the banner, above the bars at
+ * the bottom. The whole window while the controls are away. The view is aimed at its middle. */
 export function freeArea(): Rect {
   if (controlsAway()) return { x: 0, y: 0, width: innerWidth, height: innerHeight }
   const box = (id: string): DOMRect => byId(id).getBoundingClientRect(), stage = box('stage')
-  const banner = box('banner'), top = banner.height > 0 ? Math.max(stage.top, banner.bottom) : stage.top
-  const foot = ['clip', 'timeline'].find((id) => !byId(id).hidden) ?? 'stageFoot'
+  const above = ['chips', 'banner'].map(box).filter(({ height }) => height > 0).map(({ bottom }) => bottom)
+  const top = Math.max(stage.top, ...above), foot = ['clip', 'timeline'].find((id) => !byId(id).hidden) ?? 'stageFoot'
   return { x: stage.left, y: top, width: stage.width, height: Math.max(40, box(foot).top - top) }
 }
 

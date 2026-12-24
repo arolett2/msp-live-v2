@@ -176,3 +176,5 @@ What a builder or test author found out and a later lane needs.
 | 7B | The end card says "took off from 30R" and "between HH:MM:SS and HH:MM:SS". A take-off phase of `none` with "no report for 20 s" ends the camera as lost, not abandoned |
 | 7A, 7B | The lower third says "lined up" and "take-off roll". The age shows once an arrival's report is over 8 s old, and always for a take-off |
 | 7C | The Tour keeps the old captions, and its time-lapse badge starts with REPLAY and has its speed. It obeys the filters: `TourScene` gets `allowed(flight): boolean`. A Tour started with Follow that plays to its end finishes on Airport, without Follow; stopped early, it gives Follow back |
+| 5B1 | What several parts need is in `Parts` (`src/parts.ts`). `coveredByPanels` and `freeArea()` measure the page at each call: once a frame, not once per label. A server clock has to `observe` a reply before its first timer is set |
+| 5D | MOT-1 "every type stands on its lowest wheel" wants 20,000 samples, and the type table gives 20,088: taking types away can make it fail on the count alone |

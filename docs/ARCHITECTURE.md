@@ -7,8 +7,7 @@ Where things go, and the agreements the code cannot show. [`SPEC.md`](../SPEC.md
 
 **Frozen on 2026-12-23**, after two reviews. [`TASKS.md`](TASKS.md) divides the work.
 
-The types in each package's `src/` are final; the bodies say `notBuilt(...)` until their builder replaces them. If a
-type and this file differ, the type wins. A builder may add functions to a module. Changing an exported type needs the
+The types in each package's `src/` are final. If a type and this file differ, the type wins. A builder may add functions to a module. Changing an exported type needs the
 lead, because tests are written against it.
 
 "Ports" names files in the old app at commit d10f0ca. `js/` means `public/js/`.
