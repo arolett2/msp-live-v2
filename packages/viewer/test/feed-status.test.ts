@@ -86,6 +86,13 @@ test('the schedule is missed when it is switched on and has no copy under 15 min
   assert.equal(feedStatus(stateWith([source('North'), { ...listing, state: 'failing' }], { simulated: true }), NOW).text, 'Simulated · updated 0.0s ago')
 })
 
+test('the tooltip of the line has what is wrong with a source, also while another one works', () => {
+  const tooltip = (...sources: SourceHealth[]) => feedStatus(stateWith(sources), NOW).tooltip
+  assert.equal(tooltip(source('North')), 'Flight data feed status')
+  assert.equal(tooltip(source('North', { clockSuspect: true }), failed('South')), 'Last error: South timed out · the clock of North seems wrong')
+  assert.equal(tooltip(source('North', { lastError: 'timeout' })), 'Flight data feed status', 'an error that is over')
+})
+
 test('a replay is never failing', () => {
   const state = { ...stateWith([failed('North')]), replay: {} } as StoreState
   assert.deepEqual(feedStatus(state, NOW + 5 * MIN), { level: 'replay', text: 'Replay · recorded traffic, not live', tooltip: 'Flight data feed status', failing: false })
