@@ -58,19 +58,27 @@ test('it goes with the aircraft at once and with its turns slowly, the same at a
   assert.ok(places[0]![1]! < -10 && places[0]![1]! > -80, `part of the way after 0.4 s: ${places[0]}`)
   assert.ok(Math.abs(places[0]![1]! - places[1]![1]!) < 15, `${places[0]} and ${places[1]}`)
 })
-test('the fixed camera stays, and its lens is eased to the length asked for, within its limits', () => {
+test('the fixed camera stays; its lens is right from the cut on, then follows slowly, within its limits', () => {
   const { shots, from, fovDeg } = newCamera(), place = { ...field.offset(HOME, 180, 400), heightM: 6 }
   let far = 1000
   shots.stop()
   shots.fixedTrack(place, () => ({ pose: at(field.offset(HOME, 180, 400 - far)), lengthM: LENGTH }), { fill: 0.2, minFovDeg: 12 })
   shots.step(16)
-  assert.ok(fovDeg() > 55, 'no jump')
-  for (let i = 0; i < 100; i++) shots.step(100)
+  assert.equal(Math.round(fovDeg()), 12, 'no zoom to be seen after the cut')
   near(from(6), [0, -400, 0])
   assert.equal(Math.round(fovDeg()), 12, `at ${far} m`) // 200 m high at 1,000 m: 11.4 degrees
   far = 300
+  shots.step(16)
+  assert.ok(fovDeg() < 13, 'no jump')
   for (let i = 0; i < 100; i++) shots.step(100)
   assert.ok(Math.abs(fovDeg() - 26.6) < 1, `at ${far} m and 294 m up: ${fovDeg()}`)
+})
+test('from where the camera is there is no cut, so the lens has no jump either', () => {
+  const { shots, fovDeg } = newCamera()
+  shots.stop()
+  shots.fixedTrack('camera', () => ({ pose: at(field.offset(HOME, 90, 1500)), lengthM: LENGTH }), { fill: 0.2, minFovDeg: 5 })
+  shots.step(16)
+  assert.ok(fovDeg() > 55)
 })
 test('riding beside a runway the camera stays down when the aircraft climbs', () => {
   const { shots, from } = newCamera()

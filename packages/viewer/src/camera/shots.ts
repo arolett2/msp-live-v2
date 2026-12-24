@@ -100,11 +100,14 @@ export function createShots(camera: Camera, field: Field): Shots {
     },
     fixedTrack(from, who, { fill, minFovDeg }) {
       const spring = createSpring(6), here = from === 'camera' ? clone(camera.positionWC) : pointOf(from)
+      let isCut = from !== 'camera'    // then nobody saw the last lens: it need not zoom from there
       begin((dt) => {
         const subject = who()
         if (!subject) return
         const at = placeOf(subject.pose)
         lens = clamp(2 * Math.atan(subject.lengthM / fill / 2 / Math.max(1, distance(here, at))), toRadians(minFovDeg), NORMAL_LENS)
+        if (isCut) lensOf(camera).fov = lens
+        isCut = false
         look(here, spring(at, dt))
       })
     },

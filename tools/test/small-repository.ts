@@ -14,7 +14,7 @@ export function smallRepository(
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  for (const path of ['tools/dev', 'tools/verify.ts', 'tools/verify-rules.ts', 'tools/mutants.ts', 'tools/acceptance-run.ts',
+  for (const path of ['tools/dev', 'tools/verify.ts', 'tools/verify-rules.ts', 'tools/mutants.ts', 'tools/acceptance-run.ts', 'tools/clean-clone.ts',
     'tests/harness/acceptance.ts', 'tests/harness/no-network.ts', 'tsconfig.json', '.gitignore']) {
     cpSync(join(repositoryRoot, path), join(root, path), { recursive: true })
   }

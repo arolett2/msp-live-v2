@@ -222,8 +222,13 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
         if (first) dip = { passedMs: DIP_MS / 2 }
         change()
       },
-      caption: captions.caption,
-      badge(next: Badge | undefined) { badge = next; drawBadge() },
+      // The overlay may be another film's by now.
+      caption(text: string) { if (!self.over) captions.caption(text) },
+      badge(next: Badge | undefined) {
+        if (self.over) return
+        badge = next
+        drawBadge()
+      },
       openReplay(options: OpenReplay) {
         ownReplay = true
         return replay.open(options)
