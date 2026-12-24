@@ -25,7 +25,7 @@ try {
     fetch: () => Promise.reject(new Error('the demo asks nobody')), visuals: [{ dir: join(root, 'visuals'), origin: 'public' }],
   })
   const history = app.history!, to: Ms = Math.floor(clock.now() / 1000) * 1000 // history is on unless the settings say otherwise
-  recordScenario(history, { pack, createScenario, name: 'round-trip', from: to - HISTORY_MS, to, everyMs: 1000, warmMs: 0 })
+  await recordScenario(history, { pack, createScenario, name: 'round-trip', from: to - HISTORY_MS, to, everyMs: 1000, warmMs: 0 })
   const { url } = await app.listen()
   log(`Two recorded flights of one aircraft, all made up. No live traffic. ${url}`)
   for (const movement of history.movements().reverse()) log(`${recordedMovementWords(movement).text.padEnd(9)}  ${url}/${writeLink({ flight: movement.id })}`)

@@ -6,7 +6,7 @@ import type { StoreState } from '@msp-live/viewer'
 import { createPageClock, until } from '../src/testing/time.ts'
 
 const NOW = 1_768_500_000_000
-const time = { monotonic: () => performance.now(), setTimer(fn: () => void, ms: number) { const timer = setTimeout(fn, ms); return () => clearTimeout(timer) } }
+const time = { monotonic: () => performance.now(), date: () => Date.now(), setTimer(fn: () => void, ms: number) { const timer = setTimeout(fn, ms); return () => clearTimeout(timer) } }
 
 // A server whose messages reach the page 20 ms after the reply that tells of them.
 function make({ held = true, movable = true, state = 'open' as StoreState['connection']['state'], arrives = true } = {}) {

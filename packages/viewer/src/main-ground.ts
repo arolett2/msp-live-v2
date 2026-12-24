@@ -33,6 +33,7 @@ const PLANE = 'M0 -76L17 -17 66 17 66 30 14 19 10 51 26 67 26 74 0 65 -26 74 -26
 
 const time: BrowserTime = {
   monotonic: () => performance.now(),
+  date: () => Date.now(),
   setTimer(fn, delayMs) { const timer = setTimeout(fn, delayMs); return () => clearTimeout(timer) },
 }
 const askFor: typeof fetch = (input, init) => fetch(input, init)

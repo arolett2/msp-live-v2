@@ -10,12 +10,15 @@ import type { Page, ServerClock, Store } from '@msp-live/viewer'
 
 function browser(at = 1000) {
   const timers = new Set<{ due: number; fn: () => void }>()
+  let asleep = 0
   return {
     time: {
       monotonic: () => at,
+      date: () => 1_700_000_000_000 + at + asleep,
       setTimer(fn: () => void, delayMs: number) { const timer = { due: at + delayMs, fn }; timers.add(timer); return () => { timers.delete(timer) } },
     },
     timers,
+    sleep(ms: number) { asleep += ms }, // the browser's own time stands still, the computer's date goes on
     pass(ms: number) {
       const until = at + ms
       for (;;) {
@@ -62,6 +65,36 @@ test('a server that went back in time is reached by going slower, not by going b
     last = clock.now()
   }
   assert.ok(Math.abs(last - (NOW + 37_000)) < 60, `${last - NOW - 37_000} ms off`)
+})
+
+test('time that the browser slept through counts, before any message says so', () => {
+  const { b, clock } = running(), seen: number[] = []
+  clock.setTimer(() => seen.push(clock.now() - NOW), 20_000)
+  b.pass(10_000)
+  b.sleep(45_000)
+  assert.equal(clock.now(), NOW + 55_000)
+  b.pass(10_000)
+  assert.deepEqual([clock.now() - NOW, seen], [65_000, [65_000]])
+  clock.observe(NOW + 65_100)          // and the message that comes then is believed
+  assert.equal(clock.now(), NOW + 65_100)
+  b.pass(1000)
+  assert.equal(clock.now(), NOW + 66_100)
+})
+
+test('a computer whose date is put right has not slept: the next message sets the page back, and its timers go on', () => {
+  const { b, clock } = running(), seen: number[] = []
+  b.sleep(3_600_000)                   // put forward by an hour
+  clock.setTimer(() => seen.push(clock.now() - NOW), 5000)
+  assert.equal(clock.now(), NOW + 3_600_000)
+  b.pass(1000)
+  clock.observe(NOW + 1000)
+  assert.equal(clock.now(), NOW + 1000)
+  b.pass(5000)
+  assert.deepEqual(seen, [6000])
+  b.sleep(-3_600_000)                  // and back
+  assert.equal(clock.now(), NOW + 6000)
+  b.pass(1000)
+  assert.equal(clock.now(), NOW + 7000)
 })
 
 test('timers run in order at the time they are due, and can be cancelled', () => {

@@ -50,7 +50,7 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 | `schedule.ts` | Matching a callsign to the listing | js/board.js:21-74; js/schedule.js:39-65 |
 | `route.ts` | When the route database is overruled | js/routelabel.js |
 | `resolve.ts` | `resolveFlight`: one `Flight` from status and claims; counts | js/flight.js:58-129; js/flightview.js:18-49 |
-| `catalog.ts`, `type-filter.ts`, `size-sort.ts`, `flight-search.ts` | Pure helpers the viewer may use, through `shared.ts` | js/types.js; js/typefilter.js; js/plane-size.js; js/flightbook.js:1-39 |
+| `catalog.ts`, `type-filter.ts`, `size-sort.ts`, `flight-search.ts` | Pure helpers the viewer may use, through `shared.ts`; `directionWords(movement)` is among them | js/types.js; js/typefilter.js; js/plane-size.js; js/flightbook.js:1-39 |
 
 ### packages/server
 

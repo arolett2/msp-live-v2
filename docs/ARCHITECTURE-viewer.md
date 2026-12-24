@@ -120,13 +120,16 @@ history ─> store.replayed ─┘
   `state.replayed`. The stream goes on filling `state.live`, so Live is instant. Opening, closing and seeking call
   `motion.reset()` and `trails.reset()`, and set `jump`. After a seek, the last two minutes are applied before the first
   frame is shown, so that is also the most a trail holds then.
+- A clip opens at the first frame that has its aircraft, from 90 or 33 s before the event on. The recorded movement has the
+  times of reports, which lie between frames.
 - A replay opens at 30x, a clip at 1x, a camera's own replay at 1x, the simulated rush at 10x.
 - In a replay the counts are counted from the recorded roles, with no filter, and are marked by the badge.
 - Selecting an aircraft asks `GET /flights/{id}` at once and every 30 s. During a replay it does not: a recorded aircraft
   must cause no lookup. A camera's subject counts as selected.
 - The clock is the server's: `serverNow` plus time passed since. Every timer in the page (`setTimer`), every fade and
   every shot uses it. `Date.now`, `performance.now` and `setTimeout` appear only in the three `main` files. A snapshot with
-  `clockHeld` stops the page's clock at its `serverNow`: the one time it may step back.
+  `clockHeld` stops the page's clock at its `serverNow`; then it may step back. If the computer's date moved on by over 1 s more
+  than the browser's time, the device slept and the clock moves on by the difference; the next message puts it right.
 - The tab hidden: the stream closes. Visible again within 5 s: it opens and aircraft glide. Later: the first snapshot is
   drawn with `jump`.
 
@@ -362,7 +365,7 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#linkRows [data-link=ID]` | One per link; `#blk-links` group is hidden if there are none | `data-opens` = `popup` or `tab`; link detail in `small` |
 | `#chips` | Holds the chips below while they show | |
 | `#simChip` | "SIMULATED TRAFFIC" | No close button. Hidden only in a replay, which has its own badge |
-| `#quietChip` | Quiet offer | `data-offer` = `busy-hour` `simulated-rush`; button "Replay T–T (N movements)" or "Simulated rush (synthetic)" |
+| `#quietChip` | Quiet offer; "Preparing the replay…" while one is opening | `data-offer` = `busy-hour` `simulated-rush`; button "Replay T–T (N movements)" or "Simulated rush (synthetic)" |
 | `#replayBadge` | `role=status` | "REPLAY · T · 30x" or "· paused", then "· end of recording"; "SIMULATED REPLAY · …"; `data-simulated` |
 | `#typeChip` | "Type filter: … · N of M shown", with a Clear button | |
 | `#backChip`, `#btnBack` | "← Back to MSP" | |
@@ -446,7 +449,8 @@ finished 4 s; lost 2.5 s; rejected 4 s; abandoned or holding 3.5 s; departed 4.5
 | `#detail a.follow` | "Follow in 3D ↗" | `/#sel=<aircraftId>&follow=1` |
 | `#messages details[data-channel=arrival\|departure\|combined]` | Broadcasts | `data-code`; `summary` "Arrivals · Information B · T"; the notice in `[data-notice]`. None: "No recent broadcast available." |
 | `#links a[data-link=ID]` | Links; caution in `small` | |
-| `footer [data-credit]` | As on the main page | with "Not for navigation" |
+| `#radioNote`, `#audioNote` | Shown only when there is an audio link | |
+| `footer [data-credit]` | As on the main page, in `#credits` | with "Not for navigation" |
 
 ### `/models.html`
 

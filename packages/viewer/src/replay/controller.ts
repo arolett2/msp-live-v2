@@ -1,7 +1,7 @@
 // A replay is a second source for the same store. This is the only writer of `state.replay` and `state.replayed`.
 // Frames become flights through decodeHistoryFrame in packages/model.
 import { clipBounds } from '@msp-live/engine/shared'
-import type { Counts, HistoryIndex, HistoryRange, Movement, Ms } from '@msp-live/model'
+import type { AircraftId, Counts, HistoryIndex, HistoryRange, Movement, Ms } from '@msp-live/model'
 import { decodeHistoryFrame, frameIndexAt } from '@msp-live/model'
 import type { Api, Simulation } from '../api.ts'
 import type { ReplayClock } from '../state/clock.ts'
@@ -31,9 +31,9 @@ export const RUSH: OpenReplay = { simulation: 'rush', rate: 10 }
 export interface ReplayPlace { simulation?: Simulation; flight?: Movement; at: Ms; rate: number; playing: boolean }
 
 export interface Replay {
-  /** False: nothing is recorded there, or something newer was asked for meanwhile. Rejects when the server cannot be
-   * asked. In both cases what is on screen stays. */
-  open(options?: OpenReplay): Promise<boolean>
+  /** False: nothing is recorded there. Undefined: something newer was asked for meanwhile, which is no failure. Rejects
+   * when the server cannot be asked. In all three cases what is on screen stays. */
+  open(options?: OpenReplay): Promise<boolean | undefined>
   seek(at: Ms, playing?: boolean): Promise<void>
   setRate(rate: number): void
   setPlaying(playing: boolean): void   // playing again at the end starts 30 min back
@@ -96,9 +96,22 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
     }
     return undefined
   }
-  function trafficOf(found: Found | undefined, at: Ms, { simulation }: Recording): Traffic {
+  /** From `at` on, the first moment at which the recording has this aircraft. It is not at the first report itself: that is
+   * between two frames, or is written down with a delay. */
+  async function firstWith(id: AircraftId, from: Recording, at: Ms, until: Ms): Promise<Ms | undefined> {
+    const isIn = (found: Found | undefined): boolean => found !== undefined && decodeHistoryFrame(found.range, found.index).flights.some(({ aircraftId }) => aircraftId === id)
+    await loadAll(from, [at - BEFORE_MS, at])
+    if (isIn(find(from, at))) return at
+    for (let start = pieceOf(at); start <= until; start += PIECE_MS) {
+      await load(from, start)
+      const range = from.pieces.get(start)?.range, index = range?.frames.findIndex(({ t }, index) => t > at && t <= until && isIn({ range, index })) ?? -1
+      if (range && index >= 0) return range.frames[index]!.t
+    }
+    return undefined
+  }
+  function trafficOf(found: Found | undefined, at: Ms, from: Recording): Traffic {
     const counts: Counts = { arriving: 0, departing: 0, ground: 0, passing: 0, vehicle: 0 }, frame = isOf(found)
-    if (!found || !frame) return { kind: 'replay', simulated: simulation !== undefined, at, flights: new Map(), counts, runwaysInUse: [] }
+    if (!found || !frame) return { kind: 'replay', simulated: isMadeUp(from), at, flights: new Map(), counts, runwaysInUse: [] }
     const { flights, runwaysInUse } = decodeHistoryFrame(found.range, found.index)
     for (const { role } of flights) counts[role.value]++
     return { kind: 'replay', simulated: frame.simulated, at: frame.t, flights: new Map(flights.map((flight) => [flight.aircraftId, flight])), counts, runwaysInUse }
@@ -144,14 +157,22 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
   return {
     async open({ simulation, flight, rate = flight ? 1 : 30, playing = true, at } = {}) {
       const mine = ++opens, index = await api.historyIndex(simulation), { from, to } = index
-      if (mine !== opens || index.frames === 0 || from === undefined || to === undefined) return false
+      if (mine !== opens) return undefined
+      if (index.frames === 0 || from === undefined || to === undefined) return false
       if (flight && (flight.t < from || flight.t > to)) return false
       const next: Recording = { index, from, to, pieces: new Map(), ...(simulation ? { simulation } : {}) }
-      const clip = flight ? clipBounds(flight) : { from, to }, first = Math.max(from, clip.from), last = Math.min(to, clip.to)
+      const clip = flight ? clipBounds(flight) : { from, to }, last = Math.min(to, clip.to)
+      let first = Math.max(from, clip.from)
+      if (flight) {
+        const wanted = Math.max(from, clipStart(flight)), found = await firstWith(flight.aircraftId, next, wanted, last)
+        if (mine !== opens) return undefined
+        if (found === undefined) return false
+        if (found > wanted) first = found // nothing to see before it, for a seek either
+      }
       const { live } = store.state, quietNow = !live || live.counts.arriving + live.counts.departing === 0
       const start = clamped(at ?? (flight ? clipStart(flight) : simulation ? from : startOf(index, quietNow)), first, last)
       await loadAll(next, [start - BEFORE_MS, start])
-      if (mine !== opens) return false
+      if (mine !== opens) return undefined
       show(next, { index, from: first, to: last, at: start, rate, playing, atEnd: false, loading: false, ...(simulation ? { simulation } : {}), ...(flight ? { flight } : {}) })
       return true
     },
@@ -201,6 +222,11 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
 }
 
 // ---- rules, tested alone
+
+/** Whether the traffic of a replay is made up. While there is no frame, the recording says it: made-up traffic must not be
+ * called real for that moment either. */
+export const isMadeUp = ({ simulation, index }: Pick<ReplayState, 'simulation' | 'index'>, frame?: { simulated: boolean }): boolean =>
+  simulation !== undefined || (frame ? frame.simulated : index.simulatedFrames > 0)
 
 export interface BusyHour { from: Ms; to: Ms; movements: number }
 /** The busiest hour in the last three, or undefined when nothing moved. */
