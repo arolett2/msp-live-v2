@@ -40,7 +40,7 @@ export function expose(parts: TestParts): void {
   function frame(draw: boolean): void {
     if (draw) { widget.resize(); widget.render() } else cesium.frameWithoutDrawing(frames.run)
   }
-  const pageClock = createPageClock({ ...parts, frame, stream: () => store.state })
+  const pageClock = createPageClock({ ...parts, frame, drawingEnds: cesium.drawingEnds, stream: () => store.state })
   // Things load only while frames are drawn. The clock may stand still meanwhile; nobody records those frames.
   async function settle(waiting: () => string | undefined): Promise<void> {
     let quiet = 0                      // drawn in a row with nothing on its way
@@ -58,6 +58,10 @@ export function expose(parts: TestParts): void {
     if (store.state.connection.state === 'connecting') return 'the first message of the stream'
     if (!globe.tilesLoaded) return `${tilesPending} map tiles`
     if (parts.moving()) return 'a move of the camera'
+    for (const id of motion.drawn.keys()) {
+      const { modelLoading } = layers.instance('aircraft').report?.(id) as Partial<DrawnAircraft> | undefined ?? {}
+      if (modelLoading !== undefined) return `the model ${modelLoading}`
+    }
     for (const wait of parts.waits) { const what = wait(); if (what !== undefined) return what }
     return undefined
   }
