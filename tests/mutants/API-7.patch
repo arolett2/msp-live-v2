@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/config.ts b/packages/server/src/config.ts
+index a9af18c..d3ca5fa 100644
+--- a/packages/server/src/config.ts
++++ b/packages/server/src/config.ts
+@@ -101,7 +101,7 @@ export function loadConfig(fileText: string | undefined, env: Env): LoadedConfig
+   config.server.port = read('PORT', 'a whole number from 0 to 65535', (value) => /^\d+$/.test(value) && isPort(Number(value)) ? Number(value) : undefined) ?? config.server.port
+   config.server.bind = read('BIND', 'an address', same) ?? config.server.bind
+   config.server.allowedHosts = read('ALLOWED_HOSTS', 'names', (value) => value.split(',').map((host) => host.trim()).filter(Boolean)) ?? config.server.allowedHosts
+-  config.history.enabled = onOff('HISTORY') ?? config.history.enabled
++  if (onOff('HISTORY') === false) config.history.enabled = false
+   config.history.dir = read('HISTORY_DIR', 'a folder', same) ?? config.history.dir
+   config.history.maxMb = read('HISTORY_MAX_MB', 'a number above 0', (value) => /^\d*\.?\d+$/.test(value) && Number(value) > 0 ? Number(value) : undefined) ?? config.history.maxMb
+   config.history.recordWhenIdle = onOff('RECORD') ?? config.history.recordWhenIdle

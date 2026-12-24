@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/history.ts b/packages/server/src/history.ts
+index aac36f1..26e050b 100644
+--- a/packages/server/src/history.ts
++++ b/packages/server/src/history.ts
+@@ -261,7 +261,7 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
+         return bucket
+       }
+       for (const { t, aircraft } of frames) { const bucket = bucketOf(t); bucket.aircraft = Math.max(bucket.aircraft ?? 0, aircraft) }
+-      const confirmed = store.movements().filter((m) => !m.partial), latest = confirmed.filter((m) => m.t > recent)
++      const confirmed = store.movements(), latest = confirmed.filter((m) => m.t > recent)
+       for (const m of confirmed) bucketOf(m.t)[m.direction === 'arrival' ? 'arrivals' : 'departures']++
+       const playable = (direction: Movement['direction']) => latest.find((m) => m.direction === direction && isPlayable(m))
+       const lastPlayableArrival = playable('arrival'), lastPlayableDeparture = playable('departure')

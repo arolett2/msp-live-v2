@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/http.ts b/packages/server/src/http.ts
+index 51d6786..44e35a8 100644
+--- a/packages/server/src/http.ts
++++ b/packages/server/src/http.ts
+@@ -116,7 +116,7 @@ export function listen(handle: Handle, options: { port: number; bind: string }):
+     const headers: OutgoingHttpHeaders = { ...reply.headers }
+     // What api.ts marks 'no-store' differs each time; all else is a file, and its content names its version.
+     const isFile = reply.status === 200 && !/no-store/.test(reply.headers['cache-control'] ?? '')
+-    const etag = isFile ? `W/"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` : undefined
++    const etag = isFile ? `W/"${createHash('sha256').update(String(body.length)).digest('base64url').slice(0, 22)}"` : undefined
+     if (etag) headers['etag'] = etag
+     const type = reply.headers['content-type'] ?? ''
+     if (COMPRESSIBLE.test(type)) headers['vary'] = 'accept-encoding'

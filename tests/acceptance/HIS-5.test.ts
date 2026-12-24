@@ -131,6 +131,30 @@ acceptance('HIS-5', 'traffic goes on through a restart: no flight twice, none lo
   }
 })
 
+acceptance('HIS-5', 'a restart in the seconds around a landing or lift-off leaves one flight with one link', { samples: 24, timeoutMs: 120_000 }, async (check) => {
+  // From history alone the engine has seen only the frames, one each 6 s, and may come to its conclusion a second time.
+  const pack = testPack('testfield')
+  for (const name of ['arrival', 'departure'] as const) {
+    const traffic = scenarios([[name, 7]], pack, START), steps = 12
+    let t = START, event: Ms | undefined
+    while (event === undefined) { t += SEC; assert.ok(t < START + 10 * MIN, `no ${name} in ten minutes`); event = traffic.truth(t)[0]?.wheelsAt }
+    for (let step = 0; step < steps; step++) {
+      const own = scenarios([[name, 7]], pack, START)
+      const app = await createTestApp({ startMs: START, sources: [feed((now) => own.rows(now), steady).source] })
+      await app.advance(event - 4 * SEC + step * 2 * SEC - START)
+      const before = (await flightsOf(app)).flights
+      await app.close()
+      const again = await app.restart({ storage: historyAlone(app.storage) })
+      check.after(() => again.close())
+      await again.advance(90 * SEC)
+      const { flights } = await flightsOf(again), what = `${name}, stopped ${step * 2 - 4} s after it`
+      assert.deepEqual(flights.map((m) => [m.direction, m.partial]), [[name, false]], what)
+      if (before[0]) assert.equal(flights[0]!.id, before[0].id, `${what}: another link`)
+      check.sample()
+    }
+  }
+})
+
 acceptance('HIS-5', 'a link to a flight of more than 24 hours ago: gone, and the page can tell why', { samples: 6 }, async (check) => {
   // Three arrivals, at about 5, 10 and 16 minutes. A day later the first has expired and the second only just has not.
   const pack = testPack('testfield'), traffic = scenarios([['arrival', 7]], pack, START)

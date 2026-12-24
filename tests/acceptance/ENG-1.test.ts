@@ -10,6 +10,7 @@ import type { AircraftId, Ms, RecordedStatus, Role } from '@msp-live/model'
 import { acceptance, testPack } from '../harness/index.ts'
 import { JET, NM, finalApproach, follow, inputOf, placeIn, roleOf, rollout, statusOf, takeOff, takeoffOf } from './support/engine-tracks.ts'
 import type { Point, Report, Who } from './support/engine-tracks.ts'
+import { FINALS, FIRST_REPORTS, NEAR_FIELDS, STORIES, finalFrom, nearFieldFrom, seenFrom } from './support/classifier-cases.ts'
 
 const T0 = Date.parse('2026-01-15T18:00:00Z'), MIN = 60_000
 const kmsp = () => { const pack = testPack('kmsp'); return { pack, place: placeIn(pack), field: createField(pack.center) } }
@@ -136,6 +137,34 @@ acceptance('ENG-1', 'one verdict a report, held for 10 s, sticky, within 45 nm',
     // A departure that levels off, or turns back level, is still departing.
     assert.deepEqual(new Set(run([flying(0, 9, 6000, 280, 2200, 180), ...seconds(1, 120, (t) => flying(t, 9 + t * 0.07, 6000, 280, 0, t < 60 ? 180 : 0))])), new Set(['departing']))
   })
+  check.sample()
+})
+
+acceptance('ENG-1', 'the classifier\'s limits are the old ones, and what it remembers of a flight', { samples: FIRST_REPORTS.length + FINALS.length + NEAR_FIELDS.length + STORIES.length + 1 }, (check) => {
+  const { pack } = kmsp(), classifier = createClassifier(pack)
+  const first = [...FIRST_REPORTS.map(([what, seen, role]) => [what, seenFrom(pack, T0, seen), role] as const),
+    ...FINALS.map(([what, seen, role]) => [`on final, ${what}`, finalFrom(pack, T0, seen), role] as const),
+    ...NEAR_FIELDS.map(([what, seen, role]) => [`another field: ${what}`, nearFieldFrom(pack, T0, seen), role] as const)]
+  for (const [what, sample, role] of first) {
+    assert.equal(classifier.step(classifier.start(), sample).role, role, what)
+    check.sample()
+  }
+  for (const { what, reports, goAround } of STORIES) {
+    let state = classifier.start()
+    for (const [at, seen, role] of reports) {
+      state = classifier.step(state, seenFrom(pack, T0 + at * 1000, seen))
+      assert.equal(state.role, role, `${what}: at ${at} s`)
+    }
+    assert.equal(state.goAround, goAround === true, `${what}: go-around`)
+    check.sample()
+  }
+  // On its base leg an arrival of ours passes low over another field, and is not landing there.
+  let state = classifier.step(classifier.start(), seenFrom(pack, T0, { nm: 21, off: 0, heightFt: 7000, kt: 250, fpm: -1500 }))
+  const past = { field: 'FCM', bearing: 150, aboveFt: 2100, kt: 200, fpm: -900 }
+  for (const [s, out] of [[200, 5], [215, 4.5], [230, 4], [245, 6.5], [260, 7]] as const) {
+    state = classifier.step(state, nearFieldFrom(pack, T0 + s * 1000, { ...past, out }))
+    assert.equal(state.role, 'arriving', `passing another field, at ${s} s`)
+  }
   check.sample()
 })
 
@@ -513,6 +542,70 @@ acceptance('ENG-1', 'a report that does not say whether it is on the ground prov
   assert.notEqual(follow(lift, JET, [ground(0), ground(5), up(10, 'air'), up(15, 'unknown'), up(20, 'air')]).role.value, 'ground'); check.sample()
 })
 
+acceptance('ENG-1', 'after a landing and a stop it departs: nothing of the landing is said any more', { samples: 3 }, (check) => {
+  const { pack, place } = kmsp(), engine = createEngine(pack), approach = finalApproach(place, '30L', T0, { fromNm: 8, toNm: 0.1 }), contact = approach.at(-1)!.t + 5000
+  const landed = follow(engine, JET, [...approach, ...rollout(place, '30L', contact)])
+  assert.ok(landed.landedHere && landed.runway.state === 'known' && landed.runway.value.name === '30L'); check.sample()
+  const parked = Array.from({ length: 60 }, (_, i): Report => ({ t: contact + 60_000 + i * 5000, ...place.center, ground: 'ground', kt: 0 }))
+  follow(engine, JET, parked)
+  const { reports, climbSeen: seen } = takeOff(place, '17', parked.at(-1)!.t + 5000)
+  let rolls = 0
+  const up = follow(engine, JET, reports.filter((r) => r.t <= seen + 15_000), (status, r) => {
+    if (takeoffOf(status) !== 'roll') return
+    rolls++
+    assert.ok(status.runway.state === 'known' && status.runway.value.name === '17', `${(r.t - seen) / 1000} s: ${JSON.stringify(status.runway)}`)
+    assert.equal(status.landedHere, false)
+  })
+  assert.ok(rolls >= 5, `${rolls} reports of the roll`); check.sample()
+  assert.deepEqual([up.role.value, up.liftedOffHere, up.landedHere], ['departing', true, false]); check.sample()
+})
+
+acceptance('ENG-1', 'one report on the ground at speed does not make it an aircraft that lifted off here', { samples: 1 }, (check) => {
+  const { pack, place } = kmsp(), engine = createEngine(pack), approach = finalApproach(place, '12L', T0, { fromNm: 6, toNm: 0.3 })
+  const odd = approach.length - 4
+  follow(engine, JET, approach.map(({ altFt, ...r }, i): Report => (i === odd ? { ...r, ground: 'ground', fpm: 0 } : { ...r, altFt: altFt! })), (status, _, i) => {
+    assert.equal(status.liftedOffHere, false, `report ${i - odd} from the odd one`)
+  })
+  check.sample()
+})
+
+acceptance('ENG-1', 'a landing within 2.5 nm of the centre is ours, one farther out is not', { samples: 2 }, (check) => {
+  const { pack, place } = kmsp()
+  for (const [nm, ours] of [[2.4, true], [2.6, false]] as const) {
+    const engine = createEngine(pack), at = (i: number, off: number): Point => place.out(place.center, 20, nm + (5 - i) * off)
+    const reports = Array.from({ length: 10 }, (_, i): Report => (i < 5
+      ? { t: T0 + i * 5000, ...at(i, 0.15), ground: 'air', altFt: place.altFt(100 + (5 - i) * 60), kt: 110, track: 200, fpm: -720 }
+      : { t: T0 + i * 5000, ...at(5, 0), ground: 'ground', kt: 40 - 4 * i, track: 200 }))
+    follow(engine, JET, reports)
+    assert.deepEqual(engine.takeMovements().map((m) => m.direction), ours ? ['arrival'] : [], `${nm} nm`)
+    check.sample()
+  }
+})
+
+// The old LEG rule: renamed on the ground, what follows is the next flight, however short the stop.
+acceptance('ENG-1', 'a new callsign on the ground begins the next flight at once', { samples: 2 }, (check) => {
+  const { pack, place } = kmsp(), approach = finalApproach(place, '30L', T0, { fromNm: 6, toNm: 0.1 }), contact = approach.at(-1)!.t + 5000
+  const down = [...approach, ...rollout(place, '30L', contact)], stop = Array.from({ length: 20 }, (_, i): Report => ({ t: contact + 40_000 + i * 5000, ...place.center, ground: 'ground', kt: 0 }))
+  const { reports } = takeOff(place, '17', stop.at(-1)!.t + 5000)
+  for (const callsign of ['TST202', JET.callsign!]) {
+    const engine = createEngine(pack), next = { ...JET, callsign }
+    follow(engine, JET, down); follow(engine, next, [...stop, ...reports])
+    const found = engine.takeMovements().find((m) => m.direction === 'departure')!, renamed = callsign !== JET.callsign
+    assert.deepEqual(found.aliases, [callsign])
+    assert.equal(found.since, renamed ? stop[0]!.t : T0, renamed ? 'renamed' : 'the same callsign, 2.5 minutes after the landing')
+    check.sample()
+  }
+})
+
+acceptance('ENG-1', 'faster after more than 12 s says nothing about acceleration', { samples: 2 }, (check) => {
+  const { pack, place } = kmsp(), track = place.end('17').trueBearingDeg
+  for (const [seconds, phase] of [[12, 'roll'], [13, 'lineup']] as const) {
+    const engine = createEngine(pack), on = (t: Ms, along: number, kt: number): Report => ({ t, ...place.onRunway('17', along), ground: 'ground', kt, track, heading: track })
+    assert.equal(takeoffOf(follow(engine, JET, [on(T0, 60, 6), on(T0 + 5000, 80, 10), on(T0 + (5 + seconds) * 1000, 250, 45)])), phase, `${seconds} s`)
+    check.sample()
+  }
+})
+
 // ---------------------------------------------------------------- flights and callsigns (legs, identity)
 
 const movementSample = (r: Report, callsign: string): MovementSample => ({
@@ -536,7 +629,7 @@ const outAndBack = (t0: Ms, awayMin: number, callsign = 'TST123') => {
 }
 const LEG_ID: AircraftId = 'icao:d00001'
 
-acceptance('ENG-1', 'a day of reports is cut into the flights the old app found', { samples: 14 }, (check) => {
+acceptance('ENG-1', 'a day of reports is cut into the flights the old app found', { samples: 16 }, (check) => {
   const { pack } = kmsp(), cut = (reports: MovementSample[]): Leg[] => splitLegs(LEG_ID, reports, pack), liftoff = (leg: Leg) => leg.liftoffs.find((e) => e.here)?.t, landing = (leg: Leg) => leg.landings.find((e) => e.here)?.t
   const is = (ok: boolean, name: string, legs: Leg[]): void => { assert.ok(ok, `${name}: ${JSON.stringify(legs)}`); check.sample() }
   // Twin of the recorded round trip: away for 2.5 hours, back under the same flight number.
@@ -556,6 +649,13 @@ acceptance('ENG-1', 'a day of reports is cut into the flights the old app found'
   is(guessed.length === 2 && landing(guessed[0]!) !== undefined && liftoff(guessed[1]!) !== undefined && guessed[1]!.start > T0 + 20 * MIN && guessed[1]!.start < T0 + 60 * MIN && guessed[1]!.uncertain.boundary, 'cut in the stop, as a guess', guessed)
   const renamed = cut(turn.map((o) => ({ ...o, callsign: o.t >= T0 + 50 * MIN ? 'TST456' : 'TST123' })))
   is(renamed.length === 2 && renamed[1]!.start === T0 + 50 * MIN && !renamed[1]!.uncertain.boundary && renamed[1]!.callsign === 'TST456', 'cut at the new callsign', renamed)
+
+  // Two holes in the stop: the longer one is where it most likely turned around, though it comes first.
+  const holes = cut([...descending(T0, 15, 'TST123'), ...ground(T0 + 15 * MIN, 5, 'TST123', STRIP, 20), ...ground(T0 + 41 * MIN, 5, 'TST123'), ...ground(T0 + 54 * MIN, 10, 'TST123', STRIP, 15), ...climbing(T0 + 64 * MIN, 10, 'TST123')])
+  is(holes.length === 2 && holes[1]!.start === T0 + 41 * MIN && holes[1]!.uncertain.boundary, 'cut at the longest hole', holes)
+  // Ten minutes under each callsign: the later one names it.
+  const tie = cut([...circling(T0, 10, 'TIE1'), ...circling(T0 + 10 * MIN, 10, 'TIE2'), ...circling(T0 + 20 * MIN, 1 / 12, 'TIE2')])
+  is(tie.length === 1 && tie[0]!.callsign === 'TIE2', 'the later of two callsigns held equally long', tie)
 
   // What does not end a flight.
   const gap3 = cut([...circling(T0, 10, 'GAP1'), ...circling(T0 + 13 * MIN, 10, 'GAP1')]), gap20 = cut([...circling(T0, 10, 'GAP2'), ...circling(T0 + 30 * MIN, 10, 'GAP2')])

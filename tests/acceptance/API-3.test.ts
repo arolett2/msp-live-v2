@@ -83,7 +83,7 @@ acceptance('API-3', 'a rush: each fact says where it comes from, how it is known
   const viewer = app.viewer()
   const known = { since: START - MIN, sources: ['traffic', LISTING, 'routes'] }
   const established = new Map<string, string>(), byGate = new Map(rows.map((row) => [row.rowId, row]))
-  let gates = 0, routed = 0
+  let gates = 0, routed = 0, overruled = 0
   for (let second = 0; second <= 120; second += 4) {
     if (second > 0) await app.advance(4 * SEC)
     const { flights, counts, runwaysInUse } = (await app.get<FlightsReply>('/api/v1/flights')).body, now = app.clock.now()
@@ -111,9 +111,11 @@ acceptance('API-3', 'a rush: each fact says where it comes from, how it is known
         gates++
       }
       if (flight.route.state === 'known' && flight.route.source === 'routes') { assert.ok(routes[flight.callsign!.value], 'a route nobody gave'); routed++ }
+      // A route that what the aircraft does proves wrong is the engine's conclusion, not the database's word.
+      if (flight.route.state === 'known' && flight.route.value.shows !== 'route') { assert.deepEqual([flight.route.source, flight.route.basis], ['engine', 'inferred'], `${flight.aircraftId} route`); overruled++ }
     }
-    // Someone looks at a few of them.
-    for (const { aircraftId } of flights.slice(second % 60, second % 60 + 3)) {
+    // Someone looks at a few of them, and at those that have just left: their routes all end here, which is wrong.
+    for (const { aircraftId } of [...flights.slice(second % 60, second % 60 + 3), ...flights.filter((f) => f.liftedOffHere)]) {
       const { status, body } = await app.get<FlightDetail>(`/api/v1/flights/${encodeURIComponent(aircraftId)}`)
       assert.equal(status, 200)
       assert.ok(body.track.length >= 1 && body.track.every((p) => p.t <= now))
@@ -134,7 +136,7 @@ acceptance('API-3', 'a rush: each fact says where it comes from, how it is known
     }
   }
   assert.ok(again >= 1000, `${again} facts seen again`)
-  assert.ok(gates >= 300 && routed >= 30, `${gates} gates and ${routed} routes seen`)
+  assert.ok(gates >= 300 && routed >= 30 && overruled >= 5, `${gates} gates, ${routed} routes and ${overruled} routes proved wrong seen`)
   const { flights } = (await app.get<FlightsReply>('/api/v1/flights')).body
   const low = flights.filter((f) => f.position.altBaroFt !== undefined && f.position.ground === 'air' && f.position.altBaroFt < 18_000)
   assert.ok(low.length >= 10 && low.every((f) => f.position.altCorrectedFt !== undefined), 'the weather reached the heights')
@@ -238,7 +240,8 @@ acceptance('API-3', 'weather and broadcasts carry their source and age too, and 
   assert.ok(early.weather.state === 'known' && early.weather.source === 'weather' && early.weather.basis === 'reported'); check.sample()
   await app.advance(11 * MIN)          // the broadcast is now 91 min old
   const later = await info()
-  assert.deepEqual([later.bulletins, later.bulletinsState, later.weather.state], [[], 'none-current', 'known']); check.sample()
+  assert.deepEqual([later.bulletins, later.bulletinsState, later.weather.state], [[], 'none-current', 'known'])
+  assert.deepEqual(later.weather, early.weather, 'the same report read again is not a newer one'); check.sample()
   await app.advance(78 * MIN)
   assert.equal((await info()).weather.state, 'known', '89 min old'); check.sample()
   await app.advance(2 * MIN)
