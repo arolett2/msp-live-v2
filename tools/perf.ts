@@ -64,6 +64,7 @@ export const waitForCalm = async (measure: () => Promise<number>, tries = CALM_W
   for (let i = 0; i < tries; i++) if ((share = await measure()) <= BUSY) return share
   throw new Error(`This computer is busy: ${percent(share)} of its processors are in use, and the limit is ${percent(BUSY)}. Stop the other work and start again.`)
 }
+const distinct = (errors: string[]): string => [...new Set(errors)].join('\n')
 const percent = (share: number): string => `${Math.round(share * 100)}%`
 
 // ---------------------------------------------------------------- one feed for both apps
@@ -212,14 +213,15 @@ const measureTurn = async ({ app, run, size }: Turn, { headless, views, pack, re
   report.userAgent[app] = what.userAgent
   report.renderer[app] = what.renderer
   for (const [i, view] of views.entries()) {
+    const wrong = (text: string): void => { report.errors.push(`${app}, ${view}, ${size.width}x${size.height}, run ${run}: ${text}`) }
     await sleep(Math.max(0, feed.startedAt + LEAD_MS + i * EVERY_MS - Date.now()), undefined, { signal: stopped })
     // From the page's own button, without a mouse: a pointer over the scene would make either page look for an aircraft under it.
     await page.locator(`#viewButtons button[${ask.button}="${view}"]`).evaluate((button: HTMLButtonElement) => button.click())
     await sleep(SETTLE_MS, undefined, { signal: stopped })
-    await page.waitForFunction(ask.mapLoaded, null, { timeout: MAP_LATE_MS }).catch(() => { report.errors.push(`${app}: the map was still loading when ${view} was measured`) })
+    await page.waitForFunction(ask.mapLoaded, null, { timeout: MAP_LATE_MS }).catch(() => { wrong('the map was still loading when it was measured') })
     // Both pages say which view they are in; Close-up is a Follow. Otherwise this would measure the view before it.
     const inView = view === 'Close-up' ? '#btnFollow' : `#viewButtons button[${ask.button}="${view}"]`
-    if (await page.locator(inView).getAttribute('aria-pressed') !== 'true') report.errors.push(`${app}: was not in the view ${view} when it was measured`)
+    if (await page.locator(inView).getAttribute('aria-pressed') !== 'true') wrong('the page was not in this view when it was measured')
     const aircraft = await page.evaluate(ask.aircraft), frames = await page.evaluate(measureFrames, VIEW_MS)
     report.runs.push({ app, run, size: what.size, view, ...frames, trafficMs: frames.startedAt - feed.startedAt, aircraft })
   }
@@ -236,6 +238,8 @@ const measureAll = async (asked: Asked): Promise<void> => {
     const share = headless ? await load() : await waitForCalm(load) // nothing of ours runs at this moment
     stopped.throwIfAborted()
     try { await measureTurn(turn, asked, pluginsDir, picture) } finally { await opened.close() }
+    // PERF-1 would refuse the report: better now than at the end of the hour.
+    if (!headless && asked.report.errors.length > 0) throw new Error(`Stopped, and nothing was written:\n${distinct(asked.report.errors)}`)
     console.log(`${i + 1} of ${all.length}: ${turn.app} app, ${turn.size.width}x${turn.size.height}, run ${turn.run}; ${percent(share)} of the processors were in use before it`)
   }
 }
@@ -275,7 +279,7 @@ const main = async (): Promise<void> => {
   try { await measureAll({ headless, views, pack, report, opened, stopped: stop.signal }) } catch (error) { throw stop.signal.aborted ? stop.signal.reason : error }
   writeFileSync(out, JSON.stringify(report))
   console.log(compareSpeed(report, views).lines.join('\n'))
-  if (report.errors.length > 0) console.log(`Errors, which PERF-1 does not allow:\n${[...new Set(report.errors)].join('\n')}`)
+  if (report.errors.length > 0) console.log(`Errors, which PERF-1 does not allow:\n${distinct(report.errors)}`)
   console.log(`Wrote ${report.runs.length} measurements to ${out}`)
 }
 
