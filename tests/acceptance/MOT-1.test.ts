@@ -16,14 +16,14 @@ const near = (actual: number, expected: number, within: number, what: string) =>
   assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual}, expected ${expected} within ${within}`)
 
 const WINGED = ['widebody', 'widebody3', 'widebody4', 'narrowbody', 'regional', 'bizjet', 'turboprop', 'light'] as const
-const ALL = [...WINGED, 'heli', 'vehicle'] as const
+const ALL = [...WINGED, 'heli', 'vehicle', 'emergency'] as const
 type Flyer = { generic: string; kind: Shape['kind'] }
 const flyer = (generic: string): Flyer => ({ generic, kind: kindOf(generic) })
 const byGeneric = () => {
   const shapes = bundledShapes(), groups = new Map<string, Shape[]>(ALL.map((generic) => [generic, []]))
   for (const shape of shapes) {
     const group = groups.get(shape.generic)
-    assert.ok(group, `${shape.type}: ${shape.generic} is one of the ten generic shapes`)
+    assert.ok(group, `${shape.type}: ${shape.generic} is one of the eleven generic shapes`)
     group.push(shape)
   }
   for (const [generic, group] of groups) assert.ok(group.length, `there is a model for a ${generic}`)

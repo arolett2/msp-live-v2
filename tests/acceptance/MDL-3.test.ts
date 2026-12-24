@@ -1,4 +1,4 @@
-// The 33 bundled models: size, wheels, lights, gear and moving parts, measured in the .glb itself with a reader of the
+// The 34 bundled models: size, wheels, lights, gear and moving parts, measured in the .glb itself with a reader of the
 // tests' own. Sizes and which type has which model are the old app's catalog (js/types.js, commit d10f0ca). The rows on
 // what the page draws (P-C06, P-C09) are proved in MDL-3.browser.test.ts.
 import assert from 'node:assert/strict'
@@ -26,16 +26,16 @@ const OWN: Record<string, [length: number, span: number]> = {
 const RELATIVE: Record<string, string> = {
   A318: 'A319', A19N: 'A20N', B734: 'B737', B37M: 'B38M', B3XM: 'B39M', CRJ1: 'CRJ7', CRJ2: 'CRJ7', CRJX: 'CRJ9', E170: 'E75S', E190: 'E75L', E195: 'E75L', E290: 'E75L', E295: 'E75L', B748: 'B744',
 }
-const GENERIC = ['narrowbody', 'widebody', 'widebody3', 'widebody4', 'regional', 'bizjet', 'turboprop', 'light', 'heli', 'vehicle']
-const FIXED_GEAR = ['light', 'heli', 'vehicle'] // scripts/build-models.mjs, gearFixed
+const GENERIC = ['narrowbody', 'widebody', 'widebody3', 'widebody4', 'regional', 'bizjet', 'turboprop', 'light', 'heli', 'vehicle', 'emergency']
+const FIXED_GEAR = ['light', 'heli', 'vehicle', 'emergency'] // scripts/build-models.mjs, gearFixed
 
 const folderOf = (id: string) => join(repositoryRoot, 'visuals/aircraft', id)
 const fileOf = (model: AircraftModel) => readFileSync(join(folderOf(model.id), model.file))
 const genericOf = (model: AircraftModel) => model.draws.find((d) => d.type.startsWith('generic:'))?.type.slice('generic:'.length)
 
-acceptance('MDL-3', '23 models of one type each and 10 generic shapes, all usable', { samples: 33 + 14 }, (check) => {
+acceptance('MDL-3', '23 models of one type each and 11 generic shapes, all usable', { samples: 34 + 14 }, (check) => {
   const models = bundledModels()
-  assert.equal(models.length, 33)
+  assert.equal(models.length, 34)
   const exact = new Map<string, string>(), scaled = new Map<string, string>()
   for (const model of models) {
     assert.equal(existsSync(folderOf(model.id)), true, `${model.id} is the name of its folder`)
@@ -58,7 +58,7 @@ acceptance('MDL-3', '23 models of one type each and 10 generic shapes, all usabl
   for (const model of models) assert.ok(found.models.some((m) => m.id === model.id), `the app finds ${model.id}`)
 })
 
-acceptance('MDL-3', 'each model is its true size and stands on its wheels', { samples: 33 }, (check) => {
+acceptance('MDL-3', 'each model is its true size and stands on its wheels', { samples: 34 }, (check) => {
   const catalog = createCatalog(), wrong: string[] = []
   // The wing tips count with their winglets, as a published span does. All wrong sizes are told at once.
   const within = (actual: number, expected: number, share: number, what: string) => {
@@ -91,13 +91,13 @@ acceptance('MDL-3', 'each model is its true size and stands on its wheels', { sa
       assert.ok(rubber, `${name}: something touches the ground at the wheel ${at}`)
     }
     // It faces forward: the top of the fin is behind the middle, as is the tail light.
-    if (model.draws.every((d) => d.type !== 'generic:vehicle')) assert.ok(points.reduce((a, b) => (b[1] > a[1] ? b : a))[2] < 0, `${name}: its highest point is at the back`)
+    if (model.draws.every((d) => d.type !== 'generic:vehicle' && d.type !== 'generic:emergency')) assert.ok(points.reduce((a, b) => (b[1] > a[1] ? b : a))[2] < 0, `${name}: its highest point is at the back`)
     check.sample()
   }
   assert.deepEqual(wrong, [], 'sizes that are wrong')
 })
 
-acceptance('MDL-3', 'lights, status colour, gear and rotor are where they belong', { samples: 33 }, (check) => {
+acceptance('MDL-3', 'lights, status colour, gear and rotor are where they belong', { samples: 34 }, (check) => {
   for (const model of bundledModels()) {
     const name = model.id, generic = genericOf(model), { pieces, nodes, nodeAxes } = openGlb(fileOf(model))
     const inAircraft = (list: typeof pieces) => list.flatMap((piece) => piece.corners.map((p) => toAircraft(model, p)))
@@ -115,7 +115,7 @@ acceptance('MDL-3', 'lights, status colour, gear and rotor are where they belong
 
     const painted = inAircraft(pieces.filter((piece) => piece.material === (model.statusPart ?? 'status')))
     assert.ok(painted.length >= 3, `${name}: something shows the status colour`)
-    if (generic !== 'vehicle') assert.ok(boxOf(painted).max[2] < 0, `${name}: that is on the tail`)
+    if (generic !== 'vehicle' && generic !== 'emergency') assert.ok(boxOf(painted).max[2] < 0, `${name}: that is on the tail`)
 
     // With the gear part hidden no wheel is left: nothing reaches down to within 0.1 m of the ground.
     const gear = model.gearPart ?? 'gear'
@@ -146,7 +146,7 @@ acceptance('MDL-3', 'lights, status colour, gear and rotor are where they belong
   }
 })
 
-acceptance('MDL-3', 'the app\'s own reader measures the same', { samples: 33 }, (check) => {
+acceptance('MDL-3', 'the app\'s own reader measures the same', { samples: 34 }, (check) => {
   const found = findVisuals([{ dir: join(repositoryRoot, 'visuals'), origin: 'public' }]).models
   for (const model of bundledModels()) {
     const file = fileOf(model), facts = readGlb(file), { pieces, nodes, materials } = openGlb(file), box = boxOf(pieces.flatMap((p) => p.corners))
@@ -209,7 +209,7 @@ acceptance('MDL-3', 'the catalog is complete, and every type gets a shape with t
   assert.equal(shapeOf({ type: 'CRJ9', kind: 'jet' }, without('CRJ9')), 'regional', 'without its own model a CRJ9 is a regional jet')
   assert.equal(shapeOf({ type: 'B744', category: 'A5', kind: 'jet' }, without('B744')), 'widebody4', 'a 747 never has two engines')
   assert.equal(shapeOf({ type: 'EC35', category: 'A7', kind: 'heli' }), 'heli'); assert.equal(shapeOf({ category: 'A7', kind: 'heli' }), 'heli')
-  assert.equal(shapeOf({ category: 'C1', kind: 'vehicle' }), 'vehicle'); assert.equal(shapeOf({ category: 'A5', kind: 'jet' }), 'widebody')
+  assert.equal(shapeOf({ category: 'C1', kind: 'vehicle' }), 'emergency'); assert.equal(shapeOf({ category: 'A5', kind: 'jet' }), 'widebody')
   assert.equal(shapeOf({ category: 'A1', kind: 'light' }), 'light'); assert.equal(shapeOf({ kind: 'jet' }), 'narrowbody')
 })
 

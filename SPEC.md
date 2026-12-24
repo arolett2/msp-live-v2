@@ -167,6 +167,7 @@ ENG-6P does not excuse them.
 | C-129 | The Tour opens a recorded arrival 100 s before the landing even if the aircraft is not in the recording yet, and then gives up | Not before the aircraft is in it, plus 5 s | The recording was there and was not shown | Unit test `tour.test.ts` |
 | C-139 | Night is meant to dim labels and signs, but each keeps the colours it was made with, so those made by day stay as bright by night | All are dimmed: text to 0.82, dark pills to 0.55, coloured ones to 0.85 so that signs stay readable | Labels glared against a dark scene | VIEW-13 for the text; the pills looked at |
 | C-140 | The icon fades out while the model is already drawn, so for a stretch of the zoom both are seen | One or the other, never both. They change where they are equally large, and going away a little later, so nothing flickers | It looked like two aircraft | VIEW-5; unit test `lod.test.ts` |
+| C-141 | Every ground vehicle is the same yellow box, and its panel says only "Airport ground vehicle" | An emergency vehicle is a fire truck and any other a pickup, as the reported category has it, and the panel says which. What kind of truck it really is, nobody reports | The owner asked for it | MDL-3; unit tests `choose.test.ts` |
 
 ### Design changes
 
@@ -584,7 +585,7 @@ Everything else is optional and improves the result:
 
 **Which model is drawn:** right airline and exact type; exact type; airline and scaled; scaled; the generic shape for
 the type; the generic shape for its size. When two are equal, `plugins/visuals/aircraft/` wins, then the higher
-`priority`, then the folder name in alphabetical order. The 33 bundled models have priority -100 and a new one has 0, so a
+`priority`, then the folder name in alphabetical order. The 34 bundled models have priority -100 and a new one has 0, so a
 new model replaces the bundled one without any setting. A type filter or label never depends on which model is drawn.
 
 **Keeping it fast.** A model may be up to 100,000 triangles and 10 MB. Anything over 10,000 triangles is drawn only for
@@ -597,7 +598,7 @@ one is drawn. It never stops the server or the page.
 light points, a gear switch, and the model it would replace. In development mode, saving a file updates this page and
 the live view without a restart.
 
-The 33 old models are ported in this form. Their generator moves to `tools/build-models` and writes these folders, so
+The 33 old models are ported in this form, and a 34th draws emergency vehicles. Their generator moves to `tools/build-models` and writes these folders, so
 they use no private route of their own.
 
 ### Room for other visuals later

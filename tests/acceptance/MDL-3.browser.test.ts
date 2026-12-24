@@ -90,11 +90,11 @@ acceptance('MDL-3', 'gear up in cruise, and rotors turn', { browser: true, sampl
   await stage.clean()
 })
 
-acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each', { browser: true, samples: 33, timeoutMs: 200_000 }, async (check) => {
+acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each', { browser: true, samples: 34, timeoutMs: 200_000 }, async (check) => {
   const stage = await openStage(check, { sources: [fleet(PACK, () => []).source] }, { width: 640, height: 480 })
   const page = await openModels(stage.server, stage.browser), bundled = [...modelsIn(join(repositoryRoot, 'visuals/aircraft')).values()].filter((model) => model.priority === -100)
-  assert.equal(bundled.length, 33)
-  assert.equal(await page.page.locator('#models button[data-model]').count(), 33, 'all of them are offered')
+  assert.equal(bundled.length, 34)
+  assert.equal(await page.page.locator('#models button[data-model]').count(), 34, 'all of them are offered')
   const number = (text: string | undefined, what: string): number => { const value = Number(text); assert.ok(text !== undefined && text !== '' && Number.isFinite(value), `${what}: "${text}" is a number`); return value }
   for (const model of bundled) {
     await page.choose(model.id)

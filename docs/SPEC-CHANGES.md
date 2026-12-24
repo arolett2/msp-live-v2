@@ -66,6 +66,7 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 57 | CAM-2: the position is marked as estimated until reports are back | The mark may go up to 250 ms early | The held server runs ahead of the page in steps of that size | In the test |
 | 58 | The build ends with a local repository without a remote (section 13) | The owner had it published on GitHub before PERF-1 had run | The owner's decision | Done |
 | 59 | P-C05: the icon fades from 40 to 26 px while the model is drawn from 22 px | One or the other, never both (C-140) | The owner saw both at once | Done |
+| 60 | Section 6: 33 bundled models, one of them for all ground vehicles | 34: emergency vehicles have their own (C-141, decision 126) | The owner asked for better vehicles | Done |
 
 ## Considered and not changed
 
