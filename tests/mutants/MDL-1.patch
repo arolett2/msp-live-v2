@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/visuals/choose.ts b/packages/viewer/src/visuals/choose.ts
+index 60e8de2..1f6b1bb 100644
+--- a/packages/viewer/src/visuals/choose.ts
++++ b/packages/viewer/src/visuals/choose.ts
+@@ -25,7 +25,7 @@ export function chooseModels(models: readonly UsableModel[], need: ModelNeed, ca
+   const shapesOfSize = need.kind === 'vehicle' || need.kind === 'heli' ? [need.kind] : [byCategory, need.kind === 'light' ? 'light' : 'narrowbody']
+ 
+   const steps: [ModelChoice['step'], (use: UsableModel['draws'][number]) => boolean][] = [
+-    ['airline-exact', (use) => use.type === type && use.fit === 'exact' && use.airline !== undefined],
++    ['airline-exact', (use) => use.type === type && use.fit === 'exact'],
+     ['exact', (use) => use.type === type && use.fit === 'exact'],
+     ['airline-scaled', (use) => use.type === type && use.airline !== undefined],
+     ['scaled', (use) => use.type === type],

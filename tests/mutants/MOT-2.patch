@@ -1,0 +1,13 @@
+diff --git a/packages/motion/src/predict.ts b/packages/motion/src/predict.ts
+index 14b0982..969477e 100644
+--- a/packages/motion/src/predict.ts
++++ b/packages/motion/src/predict.ts
+@@ -12,7 +12,7 @@ export function predictionS(ageS: number, onSurface: boolean, lagS: number, grou
+   // The delay is added so that the limit counts from the report's arrival. Counted from the report itself, a slow source
+   // ran into it before its next report, and the aircraft stopped and then leapt. Taxiing gets less because a reported
+   // track is often old in a turn: 6 s of it drew aircraft up to 95 m off the taxiway.
+-  const limitS = !onSurface ? 10 : groundSpeedKt < 30 ? 4 : 6
++  const limitS = groundSpeedKt < 30 ? 4 : onSurface ? 6 : 10
+   return Math.min(ageS, limitS + Math.min(8, Math.max(0, lagS)))
+ }
+ 

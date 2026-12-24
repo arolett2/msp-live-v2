@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/replay/controller.ts b/packages/viewer/src/replay/controller.ts
+index 2237c69..0d51f6a 100644
+--- a/packages/viewer/src/replay/controller.ts
++++ b/packages/viewer/src/replay/controller.ts
+@@ -77,7 +77,7 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
+   }
+   // Failing is no harm yet. It is tried again a minute later on the playhead's clock, and at the latest when it gets there.
+   function loadAhead(from: Recording, at: Ms): void {
+-    const times = [at + PIECE_MS]
++    const times = [pieceOf(at) + PIECE_MS - 1]
+     // The server forgets made-up traffic after half an hour, and would then make other traffic.
+     if (from.simulation) for (let t = from.from; t < from.to + PIECE_MS; t += PIECE_MS) times.push(t)
+     loadAll(from, times).catch(() => {})

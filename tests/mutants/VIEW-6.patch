@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/declutter.ts b/packages/viewer/src/scene/declutter.ts
+index 35d3e70..b28db6b 100644
+--- a/packages/viewer/src/scene/declutter.ts
++++ b/packages/viewer/src/scene/declutter.ts
+@@ -55,7 +55,7 @@ export function createDeclutter(): Declutter {
+       }
+       for (const [key, label] of labels) {
+         const asked = free.get(key), wanted = asked !== undefined
+-        if (wanted === label.shown) label.agreed = 0
++        if (wanted === label.shown) continue
+         // Goes at once, so that two are never drawn over each other.
+         else if (!wanted || asked) turn(key, label, now)
+         else if (now - label.changedAt >= AWAY_MS && ++label.agreed >= AGREEING) turn(key, label, now)

@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/sky.ts b/packages/viewer/src/scene/sky.ts
+index 854ee57..cb78e6a 100644
+--- a/packages/viewer/src/scene/sky.ts
++++ b/packages/viewer/src/scene/sky.ts
+@@ -109,7 +109,7 @@ export const skyLayer: SceneLayer = {
+         globe.shadows = day.shadows
+         globe.material = undefined
+         haze.destroy()
+-        postProcessStages.remove(grading)
++        grading.enabled = false
+       },
+     }
+   },

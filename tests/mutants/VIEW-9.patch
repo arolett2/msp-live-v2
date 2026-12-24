@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/state/links.ts b/packages/viewer/src/state/links.ts
+index 5866b92..2703244 100644
+--- a/packages/viewer/src/state/links.ts
++++ b/packages/viewer/src/state/links.ts
+@@ -5,7 +5,7 @@ import type { Store } from './store.ts'
+ 
+ export interface PageLink { view?: string; select?: string; follow?: boolean; flight?: string }
+ 
+-const normal = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, '')
++const normal = (text: string): string => text.toLowerCase().replace(/[\s_-]+/, '')
+ 
+ export function readLink(hash: string): PageLink {
+   const parts = new URLSearchParams(hash.replace(/^#/, '')), view = parts.get('view'), select = parts.get('sel'), flight = parts.get('flight')

@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/ui/toolbar.ts b/packages/viewer/src/ui/toolbar.ts
+index 0aec3bc..33dac5d 100644
+--- a/packages/viewer/src/ui/toolbar.ts
++++ b/packages/viewer/src/ui/toolbar.ts
+@@ -111,7 +111,7 @@ function startCredits(store: Store): void {
+     drawn = key
+     line.textContent = credits.map(({ text }) => ` · ${text}`).join('')
+     rows.replaceChildren(...credits.map(({ id, what, text, url }) => {
+-      const row = make('div', '', `${what}: `), safe = url !== undefined && isSafeLink(url), words = make(safe ? 'a' : 'span', '', text)
++      const row = make('div', '', `${what}: `), safe = url !== undefined, words = make(safe ? 'a' : 'span', '', text)
+       row.dataset['credit'] = id
+       if (safe && words instanceof HTMLAnchorElement) Object.assign(words, { href: url, target: '_blank', rel: 'noopener noreferrer' })
+       row.append(words)

@@ -1,0 +1,12 @@
+diff --git a/packages/viewer/src/scene/models.ts b/packages/viewer/src/scene/models.ts
+index e874a3d..7de12a4 100644
+--- a/packages/viewer/src/scene/models.ts
++++ b/packages/viewer/src/scene/models.ts
+@@ -110,6 +110,7 @@ export function createModels(into: PrimitiveCollection): Models {
+       if (craft.loading.look && craft.loading.look.size !== craft.size) stretch(craft.loading.look, craft.size, craft)
+     } else if (near || drawn) {
+       cancel(craft)
++      undraw(craft)
+       load(id, craft, choice, file, url)
+     }
+   }
