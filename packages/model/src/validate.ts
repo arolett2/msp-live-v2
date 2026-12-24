@@ -1,6 +1,6 @@
 // Checks for everything that comes from outside: plugins, packs, model and map folders. Pure; reads no file.
 import type {
-  AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, ScheduleRow, VisualItem, VisualKind,
+  AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, RouteInfo, ScheduleRow, VisualItem, VisualKind,
 } from '../../../spec/contracts.ts'
 import { angleBetweenDeg, createField, latLon, M_PER_DEG } from './geometry.ts'
 
@@ -119,6 +119,16 @@ export const checkBatch = (batch: unknown, provides: Kind[]): Batch => {
   }
   if (count > 0) out.rejected = { count, sample }
   return out as Batch
+}
+
+const end: Read = (v) => { const read = place(v) as object; return Object.keys(read).length > 0 ? read : undefined }
+const routeRow = row({ callsign: text } satisfies Needed<RouteInfo, Read>, { airline: text, origin: end, destination: end } satisfies Extra<RouteInfo, Read>)
+
+// The answer of a lookup, by the same rules: only known fields, and what is empty or unusable is left out.
+export const checkRoute = (route: unknown): RouteInfo => {
+  const got = routeRow(route)
+  if ('bad' in got) throw new BadPayload(`the route: ${got.bad}`)
+  return got.value as RouteInfo
 }
 
 // ---------------------------------------------------------------- packs, models and maps

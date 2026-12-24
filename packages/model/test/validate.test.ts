@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BadPayload, checkBatch, checkMap, checkModel, checkVisualItem, isAircraftId, isLookupCallsign, isSafeLink } from '@msp-live/model'
+import { BadPayload, checkBatch, checkMap, checkModel, checkRoute, checkVisualItem, isAircraftId, isLookupCallsign, isSafeLink } from '@msp-live/model'
 import type { Kind } from '@msp-live/model'
 import { fullModel, ownerMap, publicMap, simplestModel } from '../../../spec/contracts.examples.ts'
 
@@ -56,6 +56,13 @@ test('kinds the source does not provide are dropped and counted, on top of the p
   const batch = checkBatch({ providerNow: T, readAt: 'soon', positions: [good, good], weather: { observedAt: T }, rejected: { count: 3, sample: 'its own' } }, ['links'])
   assert.deepEqual(batch, { providerNow: T, rejected: { count: 6, sample: 'its own' } })
   assert.deepEqual(checkBatch({ rejected: { count: 'many' } }, ['links']), {})
+})
+
+test('a route keeps its known fields, and nothing that is empty, unusable or a stranger', () => {
+  assert.deepEqual(checkRoute({ callsign: 'TST100', airline: null, origin: { iata: 'ORD', name: null, city: ' ', note: 'http://10.0.0.5/x?key=SECRET' }, destination: 5, raw: 'x' }), { callsign: 'TST100', origin: { iata: 'ORD' } })
+  const whole = { callsign: 'TST100', airline: 'Test Air', origin: { iata: 'ORD', icao: 'KORD', name: 'O', city: 'C' }, destination: { icao: 'KDEN' } }
+  assert.deepEqual(checkRoute(whole), whole)
+  for (const bad of [{}, { callsign: '' }, 'TST100', []]) assert.throws(() => checkRoute(bad), BadPayload)
 })
 
 test('schedule, weather, bulletins and links', () => {

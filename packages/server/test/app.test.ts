@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { PollSource } from '@msp-live/model'
+import type { AircraftId, PollSource } from '@msp-live/model'
 import { createMemoryStorage } from '@msp-live/server'
 import type { Storage, StreamSink } from '@msp-live/server'
 import { createFakeFetch } from '../../../tests/harness/fake-fetch.ts'
 import { controlledSource, report } from '../../../tests/harness/sources.ts'
 import { createTestApp, testPack } from '../../../tests/harness/test-app.ts'
 
+const HOUR = 3_600_000
 const sink = (): StreamSink & { closed: number } => ({ closed: 0, send() {}, behindBytes: () => 0, close() { this.closed++ } })
 const feed = () => controlledSource(() => ({ positions: [] }), { intervalMs: 1000, idleIntervalMs: 20_000 })
 
@@ -115,6 +116,25 @@ test('with history off nothing is kept, on disk or in memory; made-up traffic is
   await app.close()
   assert.deepEqual([app.storage.list(), app.history!.range(0, app.clock.now()).every((frame) => frame.simulated), app.flights()[0]!.schedule], [[], true, { state: 'unknown', reason: 'simulated' }])
   assert.ok(app.history!.index().frames > 5)
+})
+
+test('without recording nothing is asked while nobody looks, and a page opened an hour later shows nobody from before', async () => {
+  let ids: AircraftId[] = ['icao:aaaaaa', 'icao:bbbbbb']
+  const { source, polls } = controlledSource((now) => ({ positions: ids.map((id) => report({ aircraftId: id, observedAt: now })) }), { intervalMs: 2000, idleIntervalMs: 10_000 })
+  const app = await createTestApp({ sources: [source], settings: { history: { recordWhenIdle: false } } }), end = app.openStream(sink())
+  await app.advance(60_000)
+  assert.equal(app.flights().length, 2)
+  end()
+  await app.advance(HOUR)
+  ids = ['icao:cccccc']
+  const before = polls.length, sent: string[] = []
+  app.openStream({ ...sink(), send: (text) => { sent.push(text) } })
+  assert.match(sent[0]!, /"type":"snapshot"/)
+  assert.doesNotMatch(sent[0]!, /icao:/)
+  await app.advance(2000)
+  assert.ok(polls.length > before)
+  assert.deepEqual(app.flights().map((flight) => flight.aircraftId), ids)
+  await app.close()
 })
 
 test('an unrecordable source feeds the page and never sets off a frame', async () => {

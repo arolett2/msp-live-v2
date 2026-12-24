@@ -77,6 +77,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
   const known = new Map<AircraftId, Known>()
   const shown = new Map<AircraftId, Track>()
   let working = new Map<string, SourceStanding>() // positions sources only
+  const answeredAt = new Map<string, Ms>() // by poll sources, the last good answer
   let countedTo: Ms | undefined
 
   const newVoice = (): Voice => ({ listed: true, silentMs: Infinity, heardAt: -Infinity, direct: false, goodSince: 0, newsAt: -Infinity, said: {} })
@@ -206,7 +207,9 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
   // 'listed': a working poll source has it. 'missing': one that may say so does not, and the countdown runs. 'held':
   // nobody who works can tell. A partial source or a stream does not see everything, so it decides only about aircraft
   // of its own: those that no source which is down now had reported within a minute of the last report of one that works.
-  const situation = (aircraft: Known): 'listed' | 'missing' | 'held' => {
+  // While nobody looks and nothing is recorded, nothing is asked. What the last answer listed is then as old as any other
+  // report: over a minute, and it counts as absent. Otherwise a page opened an hour later would show aircraft long gone.
+  const situation = (aircraft: Known, now: Ms): 'listed' | 'missing' | 'held' => {
     let byWorking = -Infinity, byOthers = -Infinity
     for (const [source, { heardAt }] of aircraft.voices) {
       if (working.has(source)) byWorking = Math.max(byWorking, heardAt)
@@ -215,7 +218,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     let someoneCanTell = byWorking - byOthers >= ITS_OWN_MS // false when none that works ever had it
     for (const standing of working.values()) {
       if (standing.mode !== 'poll') continue
-      if (aircraft.voices.get(standing.id)?.listed) return 'listed'
+      if (aircraft.voices.get(standing.id)?.listed && now - (answeredAt.get(standing.id) ?? now) <= OLDEST_MS) return 'listed'
       if (!standing.partial) someoneCanTell = true
     }
     return someoneCanTell ? 'missing' : 'held'
@@ -227,7 +230,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     countedTo = now
     if (passed === 0) return
     for (const aircraft of known.values()) {
-      const state = situation(aircraft)
+      const state = situation(aircraft, now)
       for (const [source, voice] of aircraft.voices) if (state !== 'held' || working.has(source)) voice.silentMs += passed
       if (state === 'missing') aircraft.missingMs += passed
       if (state === 'held' && working.size > 0) aircraft.heldMs += passed
@@ -242,7 +245,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
         if (now - aircraft.mentionedAt > OLDEST_MS) known.delete(aircraftId)
         continue
       }
-      const state = situation(aircraft)
+      const state = situation(aircraft, now)
       if (state !== 'held') aircraft.heldMs = 0
       const inStream = [...aircraft.voices].some(([source, voice]) => working.get(source)?.mode === 'stream' && voice.silentMs < STREAM_SILENCE_MS)
       if ((state === 'missing' && aircraft.missingMs >= limits.removeAfterMs && !inStream) || aircraft.heldMs >= limits.holdMaxMs) {
@@ -273,6 +276,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
         }
         // A successful poll is a complete picture. Missing from a stream's batch means nothing.
         if (mode === 'poll') {
+          answeredAt.set(source, receivedAt)
           for (const [aircraftId, { voices }] of known) {
             const voice = voices.get(source)
             if (voice && !heard.has(aircraftId)) voice.listed = false

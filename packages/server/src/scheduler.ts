@@ -1,6 +1,6 @@
 // Runs the plugins: when to poll, limits, time-outs, back-off, standby, containment. Ports server/feeds.mjs.
 // It knows nothing about what a batch means.
-import { BadPayload, checkBatch } from '@msp-live/model'
+import { BadPayload, checkBatch, checkRoute } from '@msp-live/model'
 import type { AirportPack, Batch, Clock, ConfigValues, DevOutageRequest, Kind, Ms, RouteInfo, SourceContext, SourceHealth } from '@msp-live/model'
 import type { ConfiguredSource } from './plugins.ts'
 import { RequestFailed, createRequests } from './requests.ts'
@@ -435,7 +435,7 @@ function whyFailed(error: unknown, { failure }: Attempt): RequestFailed {
 
 function checkAnswer(value: unknown): LookupOutcome {
   const { found, unknown } = (value ?? {}) as { found?: unknown; unknown?: unknown }
-  if (typeof found === 'object' && found !== null) return { found: found as RouteInfo }
+  if (typeof found === 'object' && found !== null) return { found: checkRoute(found) }
   if (unknown === true) return { unknown: true }
   throw new BadPayload('the answer is neither found nor unknown')
 }
