@@ -38,3 +38,22 @@ test('an aircraft that changes its role or is selected takes its own colour alon
   assert.deepEqual(colours(), before)
   assert.throws(() => Color.clone(Color.RED, ROLE_COLOURS.ground), 'nobody can paint over a colour that all share')
 })
+
+test('while a camera runs no trail is drawn, except those of the replay in the time-lapse of the Tour', () => {
+  const [id] = ids as [AircraftId], point = (t: number) => ({ t, lon: -93 + t / 1e7, lat: 45, heightM: 900, onSurface: false })
+  const state = { ui: { layers: { trails: true, stems: false }, hudHidden: false }, film: undefined as object | undefined, replay: undefined as object | undefined }
+  const store = {
+    state, isShown: () => true, trails: new Map([[id, [point(1000), point(60_000)]]]), shown: { flights: new Map([[id, { role: { value: 'arriving' } }]]) },
+    drawn: new Map([[id, { lon: -93, lat: 45, onSurface: false, groundSpeedKt: 200, trackingHeightM: 900 }]]),
+  }
+  const scene = { primitives: { add: (it: unknown) => it }, camera: { positionWC: Cartesian3.fromDegrees(-93, 45, 500) } } as unknown as Scene
+  const layer = trailsLayer.create(scene, store as never, {} as never) as ReturnType<typeof trailsLayer.create> & { report(id: AircraftId): { trail?: unknown } }
+  const isDrawn = (film: object | undefined, replay: object | undefined): boolean => {
+    Object.assign(state, { film, replay })
+    layer.update({ now: 61_000, elapsedMs: 16, realNow: 61_000, realElapsedMs: 16, night: 0 })
+    return layer.report(id).trail !== undefined
+  }
+  assert.deepEqual([isDrawn(undefined, undefined), isDrawn(undefined, {})], [true, true])
+  assert.deepEqual([isDrawn({ camera: 'arrival', shot: 'chase' }, undefined), isDrawn({ camera: 'tour', shot: 'hero' }, {})], [false, false])
+  assert.deepEqual([isDrawn({ camera: 'tour', shot: 'timelapse' }, {}), isDrawn({ camera: 'tour', shot: 'timelapse' }, undefined)], [true, false])
+})

@@ -1,0 +1,13 @@
+diff --git a/packages/motion/src/motion.ts b/packages/motion/src/motion.ts
+index f8e8886..c7110bc 100644
+--- a/packages/motion/src/motion.ts
++++ b/packages/motion/src/motion.ts
+@@ -281,7 +281,7 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film:
+   const mode = coast ? 'coasting' : hold ? 'holding' : 'predicted', { rate, offset } = state
+   // At the 180th meridian: the turn of longitude nearest to where it is drawn.
+   const next: Place = { lat: target.lat, lon: target.lon - 360 * Math.round((target.lon - state.at.lon) / 360), heightM }
+-  if (there || mode === 'holding' || (frame.easeFast && state.mode !== 'coasting')) state.offset = NOTHING
++  if (there || mode === 'holding' || (frame.easeFast && state.mode === 'coasting')) state.offset = NOTHING
+   else if (state.handover || state.mode !== mode) {
+     const carried = (key: keyof Place): number => offset[key] + state.target[key] + rate[key] * elapsedS - next[key]
+     state.offset = { lat: carried('lat'), lon: carried('lon'), heightM: carried('heightM') }

@@ -24,9 +24,10 @@ const RINGS_TURN_DEG = [20, 30] as const // from where the orbit left off, and t
 export function runTour(film: Film, { store, shown, motion, widget }: StudioParts): Runner {
   const { pack, map } = store.state, field = createField(pack.center), { camera } = widget.scene
   const terminal = latLon(pack.tour.terminal.at), view = pack.views[0]! // checkPack wants one
-  let startedAt: Ms | undefined, now: Ms = 0
+  let now: Ms = 0
+  let passedMs: Ms | undefined         // of the Tour, as far as it was seen: a hidden tab draws no frames, and no beat may pass in it
   let next = 0, nextAt = 0             // the beat to come, and when, since the start
-  let beat: Beat | undefined, beatAt: Ms = 0 // the one on screen
+  let beat: Beat | undefined, beatAt: Ms = 0 // the one on screen, and since when, like `nextAt`
   let leaving = false                  // on the way into the dark: what is said stays true of the old picture
   let said: LowerThird | undefined
   let opening: { beat: Beat; since: Ms; open: boolean } | undefined
@@ -47,7 +48,7 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
     if (store.state.replay) return film.closeReplay()
     const chosen = choose(BEATS[next]!.name)
     if (chosen.branch !== 'recorded-arrival' && chosen.branch !== 'last-hour') return cutTo(chosen)
-    const mine: NonNullable<typeof opening> = opening = { beat: chosen, since: now, open: false }
+    const mine: NonNullable<typeof opening> = opening = { beat: chosen, since: passedMs!, open: false }
     const give = (came: boolean | undefined): void => {
       if (opening !== mine) return
       if (came) mine.open = true
@@ -65,7 +66,7 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
     const flight = open && 'subject' in chosen ? store.shown?.flights.get(chosen.subject) : undefined
     if (flight && !allowed(flight)) return giveUp()
     if (flight && motion.drawn.has(flight.aircraftId)) return cutTo(chosen)
-    if (now - since >= COMES_WITHIN_MS) giveUp()
+    if (passedMs! - since >= COMES_WITHIN_MS) giveUp()
   }
   function cutTo(chosen: Beat): void {
     const { name, branch } = chosen, goesOn = name === 'airspace' || name === 'return'
@@ -78,7 +79,7 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
     film.cut({ name, branch, close: name === 'hero' || name === 'surface' || name === 'runway', ...(goesOn ? { noDip: true } : {}) }, () => {
       leaving = false
       beat = chosen
-      beatAt = now
+      beatAt = passedMs!
       place(chosen)
     })
   }
@@ -130,24 +131,24 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
   }
 
   return {
-    step({ serverNow }: FrameInfo) {
+    step({ serverNow, realElapsedMs }: FrameInfo) {
       now = serverNow
-      startedAt ??= now
-      const passedMs = now - startedAt
+      passedMs = passedMs === undefined ? 0 : passedMs + realElapsedMs
       if (passedMs >= TOTAL_MS) return film.finish('finished', '', 0) // no end card: it is back on the first view already
       if (passedMs >= TOTAL_MS - BARS_OPEN_MS) document.body.classList.remove('letterbox')
       if (opening) whenOpen(opening)
       else if (next < BEATS.length && passedMs >= nextAt && !film.cutting) begin()
-      else if ((beat?.branch === 'arrival' || beat?.branch === 'recorded-arrival') && !leaving && !fromSide && now - beatAt >= FROM_SIDE_AFTER_MS) {
-        fromSide = true                // straight, without a dip: Film.cut would begin another beat in the record
-        film.shots.side(only(beat.subject), 7, { sideSign: 1 })
+      else if ((beat?.branch === 'arrival' || beat?.branch === 'recorded-arrival') && !leaving && !fromSide && passedMs - beatAt >= FROM_SIDE_AFTER_MS) {
+        fromSide = true
+        const who = only(beat.subject)
+        film.dip(() => film.shots.side(who, 7, { sideSign: 1 }))
       }
     },
     words() {
       if (!beat || leaving) return said
-      const { live, history, replay } = store.state, { subject } = film
+      const { live, history, replay, ui: { layers: { trails } } } = store.state, { subject } = film
       const { caption, third, badge } = tourWords(beat, {
-        live, pack, now, passedMs: now - beatAt, someSimulated: (history?.simulatedFrames ?? 0) > 0, photo: map.tiles.length > 0,
+        live, pack, now, passedMs: passedMs! - beatAt, someSimulated: (history?.simulatedFrames ?? 0) > 0, photo: map.tiles.length > 0, trails,
         ...(subject ? { subject } : {}), ...(replay ? { replay: { at: shown.now(), simulated: store.shown?.simulated === true } } : {}),
       })
       film.caption(caption)

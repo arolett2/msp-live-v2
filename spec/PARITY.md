@@ -195,7 +195,7 @@ VIEW-10.
 | P-H17 | Tour time-lapse of the last hour when 20 min or more is recorded, else an orbit | js/demo/director.js:73-80; js/demo/tour.js:209-250 | CAM-6 | |
 | P-H18 | Any key, click or wheel ends the Tour, except `U` and shortcuts with Ctrl, Alt or Cmd; when it plays to its end it finishes on Airport | js/demo/tour.js:259-308 | CAM-7 | |
 | P-H19 | Cuts dip to dark for 250 ms; exit hint and mode badge shown | js/demo/shots.js:70-160; js/demo/captions.js:1-60 | CAM-1 | |
-| P-H20 | While a camera runs: no trails or stems; the subject has no outline, does not dim while it coasts, and loses its label once it covers over 90 px; other labels only on airborne arrivals and departures, and in close shots only if drawn as a model | js/declutter.js:32-40; js/motion.js:276,312-331 | CAM-1 | |
+| P-H20 | While a camera runs: no trails (except the replay's in the Tour's time-lapse) or stems; the subject has no outline, does not dim while it coasts, and loses its label once it covers over 90 px; other labels only on airborne arrivals and departures, and in close shots only if drawn as a model | js/declutter.js:32-40; js/motion.js:276,312-331 | CAM-1 | |
 
 ## I. Ground map
 
