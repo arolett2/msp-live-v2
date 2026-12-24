@@ -137,15 +137,18 @@ export interface TestFrames {
 
 export interface SceneReport {
   sunElevationDeg: number; night: number; lighting: LightingMode
-  sunlight: { azimuthDeg: number; elevationDeg: number; warm: boolean } // warm: the Tour's evening light
+  sunlight: { azimuthDeg: number; elevationDeg: number; warm: boolean; colour: string; intensity: number } // warm: the Tour's evening light. At night it is moonlight
   shadows: boolean; haze: boolean; grading: boolean
   smoothing: 'fxaa' | 'none'; renderScale: number // drawn px per CSS px over the screen's own ratio
+  imagery?: { brightness: number; saturation: number; contrast: number; gamma: number } // of the lowest layer, absent without tiles
+  glowOpacity?: number                 // of the runways in use; absent when there is no glow
   imageDetail: number                  // Cesium's screen-space error; larger is coarser
   depthPicking: boolean
   map: { id: string; tiles: { url: string; maxZoom: number }[]; tilesPending: number; drawnSurface: boolean }
   airportLights: Record<'edge' | 'centre' | 'threshold' | 'approach' | 'running' | 'taxiway', { count: number; lit: number }>
 }
-/** Everything in the scene by kind, and who put it there. A layer that is gone must own nothing. */
+/** Everything in the scene by kind, and who put it there. A layer that is gone must own nothing. A collection of lines,
+ * icons or labels is one thing; collections that only hold others are not counted. */
 export interface SceneInventory {
   bySlot: Record<LayerSlot, number>
   primitives: number; imageryLayers: number; postStages: number; entities: number
