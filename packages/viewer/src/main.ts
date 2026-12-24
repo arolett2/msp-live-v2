@@ -143,7 +143,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const viewNames: string[] = []
   const actions: PageActions = {
     openView() {},
-    follow: (following) => store.setUi({ following }),
+    follow: (on) => store.setUi({ following: on && 'normal' }),
     goTo: (id) => selectAircraft(store, id),
   }
   startList({ store, clock, shown, goTo: actions.goTo })
