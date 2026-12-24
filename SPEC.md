@@ -86,7 +86,7 @@ ENG-6P does not excuse them.
 | C-48 | Simulated rush: a new departure could start on top of one already waiting | The regular flow starts after the first three have had their turn | Two aircraft in one place | Unit test `scenario.test.ts` |
 | C-49 | Simulated rush: a landed aircraft could follow a taxiway back onto a runway and park there | Only stretches of taxiway clear of every runway are used | The same | Unit test `scenario.test.ts` |
 | C-50 | A feed's reply without a usable clock is stamped with the server's own time | It is refused as unusable | Its age is unknown, and it looked fresh | Unit test `reading.test.ts` |
-| C-51 | Any 200 reply from adsbdb without a route means "unknown callsign", kept for 6 h | Only its words for that, or a 404, do. Anything else is an error, kept for 60 s | "Could not answer" is not "unknown" | SRC-1; unit test `adsbdb.test.ts` |
+| C-51 | Any 200 reply from adsbdb without a route means "unknown callsign", kept for 6 h | Only its words for that, a 404, or a 400, by which it refuses a callsign, do. Anything else is an error, kept for 60 s | "Could not answer" is not "unknown" | SRC-1; unit test `adsbdb.test.ts` |
 | C-52 | A Retry-After of `0x10` or `1e3` is read as seconds, a date without a zone as local time, and a date by our clock alone | Only plain seconds and real dates, without a zone as UTC, and also by the provider's own clock | A misread wait means asking too early | SRC-3; unit test `scheduler.test.ts` |
 | C-53 | Redirects are followed | They are not; the source shows an error | Each was a request nobody counted | Unit test `scheduler.test.ts` |
 | C-54 | A report up to 500 ms older than the last one is accepted | Never an older one | An aircraft could step back | MRG-2; unit test `merge.test.ts` |
@@ -166,6 +166,7 @@ ENG-6P does not excuse them.
 | C-128 | The Tour picks a parked aircraft that the filters hide | It obeys them | Section 9: automatic choices obey the filters | Unit test `tour.test.ts` |
 | C-129 | The Tour opens a recorded arrival 100 s before the landing even if the aircraft is not in the recording yet, and then gives up | Not before the aircraft is in it, plus 5 s | The recording was there and was not shown | Unit test `tour.test.ts` |
 | C-139 | Night is meant to dim labels and signs, but each keeps the colours it was made with, so those made by day stay as bright by night | All are dimmed: text to 0.82, dark pills to 0.55, coloured ones to 0.85 so that signs stay readable | Labels glared against a dark scene | VIEW-13 for the text; the pills looked at |
+| C-140 | The icon fades out while the model is already drawn, so for a stretch of the zoom both are seen | One or the other, never both. They change where they are equally large, and going away a little later, so nothing flickers | It looked like two aircraft | VIEW-5; unit test `lod.test.ts` |
 
 ### Design changes
 
