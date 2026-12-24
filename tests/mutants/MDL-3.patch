@@ -1,0 +1,31 @@
+diff --git a/visuals/aircraft/crj9/model.json b/visuals/aircraft/crj9/model.json
+index 299c74c..06a1def 100644
+--- a/visuals/aircraft/crj9/model.json
++++ b/visuals/aircraft/crj9/model.json
+@@ -23,7 +23,7 @@
+     {
+       "at": [
+         -2,
+-        0,
++        0.5,
+         -2.5
+       ],
+       "main": true
+@@ -31,7 +31,7 @@
+     {
+       "at": [
+         2,
+-        0,
++        0.5,
+         -2.5
+       ],
+       "main": true
+@@ -39,7 +39,7 @@
+     {
+       "at": [
+         0,
+-        0,
++        0.25,
+         14.8
+       ],
+       "main": false

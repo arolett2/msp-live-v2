@@ -37,6 +37,8 @@ export interface CameraSession {
   begin(film: FilmState, options: { letterbox: boolean }): Promise<SessionHandle>
   /** Asked by the key, click and wheel handlers. True: it ended a camera, and the event must do nothing else. */
   handleInput(input: SessionInput): boolean
+  /** When nothing is being put back any more. Until then the traffic on screen may be the last film's. */
+  settled(): Promise<void>
 }
 export type SessionInput =
   | { kind: 'key'; key: string; withModifier: boolean }
@@ -61,11 +63,13 @@ export function createCameraSession(parts: SessionParts): CameraSession {
       .finally(() => { if (restoring === mine) restoring = undefined })
     return restoring = mine
   }
+  const settled = async (): Promise<void> => { while (restoring) await restoring.catch(() => {}) }
   return {
     get active() { return running?.film },
+    settled,
     async begin(film, look) {
       // Begun while the last one is still being put back, it would remember a place on the way.
-      while (restoring) await restoring.catch(() => {})
+      await settled()
       if (running) running.ended = true
       before ??= parts.capture()
       const mine: Running = running = { film, ended: false }

@@ -1,0 +1,12 @@
+diff --git a/packages/server/src/plugins.ts b/packages/server/src/plugins.ts
+index 96e4ee8..002666c 100644
+--- a/packages/server/src/plugins.ts
++++ b/packages/server/src/plugins.ts
+@@ -19,7 +19,6 @@ export interface FoundSource {
+ export async function findSources(dirs: string[]): Promise<FoundSource[]> {
+   const found: FoundSource[] = []
+   for (const dir of dirs) {
+-    if (!existsSync(dir)) continue
+     for (const name of readdirSync(dir).sort()) {
+       const folder = join(dir, name), file = join(folder, 'index.ts')
+       if (!existsSync(file)) continue

@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/arrival.ts b/packages/viewer/src/camera/arrival.ts
+index 6edabc0..8831525 100644
+--- a/packages/viewer/src/camera/arrival.ts
++++ b/packages/viewer/src/camera/arrival.ts
+@@ -20,7 +20,7 @@ export function chooseArrival(
+   const field = createField(pack.center)
+   let best: ArrivalChoice | undefined
+   for (const flight of flights) {
+-    const { aircraftId, position, role, runway } = flight, { name } = runway.state === 'known' ? runway.value : {}
++    const { aircraftId, position, role, runway } = flight, { name } = runway.state === 'known' ? runway.value : { name: pack.tour.defaultRunway }
+     const end = pack.runwayEnds.find((one) => one.name === name)
+     if (!end || (only === undefined ? !allowed(flight) : aircraftId !== only)) continue
+     if (position.ground === 'ground' || now - position.observedAt > FRESH_MS || field.nmFromCenter(position) > OF_CENTRE_NM) continue

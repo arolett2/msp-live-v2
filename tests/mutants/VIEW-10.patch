@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/ui/keyboard.ts b/packages/viewer/src/ui/keyboard.ts
+index 30cf33b..0e96244 100644
+--- a/packages/viewer/src/ui/keyboard.ts
++++ b/packages/viewer/src/ui/keyboard.ts
+@@ -35,7 +35,7 @@ export const cycleLighting = (store: Store): void => store.setUi({ lighting: NEX
+ 
+ const NOT_TEXT = ['checkbox', 'radio', 'button', 'submit', 'range', 'file']
+ const isTyping = (element: Element | null): boolean => element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable)
+-  || (element instanceof HTMLInputElement && !NOT_TEXT.includes(element.type))
++  || (element instanceof HTMLInputElement && element.type === 'text')
+ // A dialog has keys of its own. Shortcuts with these three belong to the browser.
+ const isOurs = (event: KeyboardEvent): boolean => !event.metaKey && !event.ctrlKey && !event.altKey && !document.querySelector('dialog[open]')
+ const OPENS_CONTROLS = ['Escape', '?', '/', 'h', 'c', 'd', 'r'] // so they bring hidden controls back first

@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/arrival.ts b/packages/viewer/src/camera/arrival.ts
+index 6edabc0..a9ae172 100644
+--- a/packages/viewer/src/camera/arrival.ts
++++ b/packages/viewer/src/camera/arrival.ts
+@@ -45,7 +45,7 @@ const WAITS_FOR_REPORT_MS = 30_000     // the 10 s that prediction covers, and 2
+ const GONE_BY_NM = 2                   // past the threshold and still flying, it does not land
+ 
+ export function firstArrivalShot(distanceM: number, onSurface: boolean): ArrivalShot {
+-  return onSurface ? 'rollout' : distanceM <= THRESHOLD_NM * NM_M ? 'threshold' : distanceM <= SIDE_NM * NM_M ? 'side' : 'chase'
++  return onSurface ? 'rollout' : distanceM <= SIDE_NM * NM_M ? 'side' : distanceM <= THRESHOLD_NM * NM_M ? 'threshold' : 'chase'
+ }
+ export function nextArrivalStep({ shot, distanceM, pose, flight, reportAgeMs }: ArrivalProgress): ArrivalStep {
+   const { onSurface, estimate, coastEnded, groundSpeedKt } = pose, touchdownReported = flight?.landedHere === true

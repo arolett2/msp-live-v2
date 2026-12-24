@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/replay/messages.ts b/packages/viewer/src/replay/messages.ts
+index e795b02..8009b4a 100644
+--- a/packages/viewer/src/replay/messages.ts
++++ b/packages/viewer/src/replay/messages.ts
+@@ -27,7 +27,7 @@ function readRow(row: unknown): Message {
+ export function messagesFor(messages: readonly Message[], flight: Movement, all: readonly Movement[]): Message[] {
+   const fits = ({ t, aircraftId, callsign }: Message, movement: Movement): boolean => {
+     const { from, to } = clipBounds(movement)
+-    return !movement.simulated && t >= from && t <= to && (!aircraftId || aircraftId === movement.aircraftId) && (!callsign || movement.aliases.includes(callsign))
++    return !movement.simulated && t >= from && t <= to && (aircraftId === movement.aircraftId || (callsign !== undefined && movement.aliases.includes(callsign)))
+   }
+   return messages.filter((message) => fits(message, flight) && !all.some((other) => other.id !== flight.id && fits(message, other)))
+ }

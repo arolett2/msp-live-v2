@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/aircraft.ts b/packages/viewer/src/scene/aircraft.ts
+index 92b6843..44d0be9 100644
+--- a/packages/viewer/src/scene/aircraft.ts
++++ b/packages/viewer/src/scene/aircraft.ts
+@@ -77,7 +77,7 @@ function create(scene: Scene, store: SceneStore) {
+     const x = from && to ? to.x - from.x : 0, y = from && to ? to.y - from.y : 0
+     if (Math.hypot(x, y) > 0.1) {
+       icon.alignedAxis = Cartesian3.ZERO
+-      icon.rotation = -Math.atan2(x, -y)
++      icon.rotation = camera.heading - CesiumMath.toRadians(headingDeg)
+     } else {
+       icon.alignedAxis = Cartesian3.UNIT_Z
+       icon.rotation = -CesiumMath.toRadians(headingDeg)

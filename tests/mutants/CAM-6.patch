@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/tour.ts b/packages/viewer/src/camera/tour.ts
+index cad1233..7fd15a3 100644
+--- a/packages/viewer/src/camera/tour.ts
++++ b/packages/viewer/src/camera/tour.ts
+@@ -128,7 +128,7 @@ function movingOf(scene: TourScene): AircraftId | undefined {
+   return bestOf(scene, (flight) => {
+     const { position, phase } = flight, speed = position.groundSpeedKt ?? 0
+     if (!isFresh(flight, scene.now) || position.ground !== 'ground' || speed < TAXI_KT.slowest || speed > TAXI_KT.fastest) return undefined
+-    if (phase.value === 'on-runway' || phase.value === 'takeoff-roll' || nmFromCenter(position) > FIELD_NM) return undefined
++    if (phase.value === 'takeoff-roll' || nmFromCenter(position) > FIELD_NM) return undefined
+     return (speed >= TAXI_KT.likedFrom && speed <= TAXI_KT.likedTo ? 100 : 0) - Math.abs(speed - TAXI_KT.best)
+   })
+ }
