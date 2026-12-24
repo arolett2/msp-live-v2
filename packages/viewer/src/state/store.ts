@@ -105,7 +105,7 @@ export interface Store {
 
 const START_UI: UiState = {
   following: false, filters: START_FILTERS, layers: { labels: true, trails: true, stems: true, surface: true }, lighting: 'auto',
-  search: '', sort: 'group', groundOnly: false, panelSmall: false, hudHidden: false, openGroups: [],
+  search: '', sort: 'group', groundOnly: true, panelSmall: false, hudHidden: false, openGroups: [],
 }
 /** What `on` calls a change of each part. 'info' is all that is asked for apart from the stream. */
 const TOPIC: Record<Exclude<keyof StoreState, 'pack' | 'map'>, Topic> = {

@@ -2,7 +2,7 @@
 import type { Catalog, PlaneSize } from '@msp-live/engine/shared'
 import { planeSize, sortBySize, typeFilterActive, typeFilterWords } from '@msp-live/engine/shared'
 import type { AircraftId, AirportPack, Flight, Ms, Role } from '@msp-live/model'
-import { createField, notBuilt } from '@msp-live/model'
+import { createField } from '@msp-live/model'
 import { hiddenBy, typedOf } from './filters.ts'
 import type { HiddenBy } from './filters.ts'
 import type { Traffic, UiState } from './store.ts'
@@ -65,10 +65,6 @@ export function listRows(traffic: Traffic, ui: UiState, pack: AirportPack, catal
   return rows.sort((a, b) => order(a) - order(b) || distance.get(a)! - distance.get(b)!)
 }
 
-export function listMessage(rows: readonly ListRow[], traffic: Traffic | undefined, ui: UiState, state: { failing: boolean; quietOffer?: string }): ListMessage | undefined {
-  return notBuilt('listMessage')
-}
-
 export interface ListFacts {
   pack: Pick<AirportPack, 'shortName'>
   catalog: Catalog
@@ -76,7 +72,7 @@ export interface ListFacts {
   quietOffer?: string                  // the words of its button, when something is on offer
 }
 /** What the list says instead of, or above, its rows. A selected aircraft that a filter hides does not count as a row. */
-export function emptyListMessage(rows: readonly ListRow[], traffic: Traffic | undefined, ui: UiState, { pack, catalog, waiting, quietOffer }: ListFacts): ListMessage | undefined {
+export function listMessage(rows: readonly ListRow[], traffic: Traffic | undefined, ui: UiState, { pack, catalog, waiting, quietOffer }: ListFacts): ListMessage | undefined {
   const first = rows.find((row) => !row.hiddenBy), search = searchOf(ui)
   // Unknown sizes and old reports come last, so when the first row is one of them all are.
   if (first) return ui.sort !== 'group' && (first.stale || !sizeOf(first.flight, catalog)) ? { text: 'No current planes with known lengths.' } : undefined

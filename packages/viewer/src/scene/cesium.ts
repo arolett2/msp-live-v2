@@ -42,6 +42,9 @@ export function openWidget(container: HTMLElement, pack: AirportPack, map: MapSe
   globe.baseColor = Color.fromCssColorString('#20272e')
   hand.minimumZoomDistance = 12
   hand.maximumZoomDistance = 2.5e6
+  // The ground is the ellipsoid. Asked for the ground itself, Cesium answers with the flat triangles of whatever coarse
+  // tile is there, kilometres below it, and a drag would throw the map away.
+  hand.minimumPickingTerrainHeight = 0
 
   // A little less colour and more contrast: the photo's own parked aircraft recede and live traffic stands out.
   for (const { url, maxZoom } of map.tiles) {

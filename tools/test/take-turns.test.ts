@@ -13,7 +13,7 @@ const run = (root: string, log: string): Promise<string> => new Promise((resolve
   const program = `const { takeTurn } = await import(${JSON.stringify(module)}); const { appendFileSync } = await import('node:fs')
     await takeTurn(${JSON.stringify(root)}, console.log, 20)
     appendFileSync(${JSON.stringify(log)}, 'begin\\n'); await new Promise((r) => setTimeout(r, 300)); appendFileSync(${JSON.stringify(log)}, 'end\\n')`
-  const child = spawn(process.execPath, ['--input-type=module', '-e', program], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const child = spawn(process.execPath, ['--input-type=module', '-e', program], { stdio: ['ignore', 'pipe', 'inherit'], timeout: 60_000 })
   let said = ''
   child.stdout.on('data', (data: Buffer) => { said += data })
   child.on('error', reject)
@@ -39,11 +39,12 @@ test('outside a git repository nobody waits', async (t) => {
   assert.equal(await run(root, join(root, 'log')), '')
 })
 
-test('a folder inside a repository does not wait: a full run whose unit tests make a small one would wait for itself', { timeout: 20_000 }, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'take-turns-')), inside = join(root, 'test-results/tmp/repository-1')
+// The tests of verify run it on small folders inside the worktree, while the full run that runs them holds the turn.
+test('a folder inside a repository, but not a worktree of it, does not wait', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'take-turns-')), inside = join(root, 'inside')
   t.after(() => rmSync(root, { recursive: true, force: true }))
   execFileSync('git', ['init', '-q', root])
-  mkdirSync(inside, { recursive: true })
-  writeFileSync(join(root, '.git/verify-turn'), String(process.pid)) // the run that this one is a part of
+  mkdirSync(inside)
+  writeFileSync(join(root, '.git/verify-turn'), String(process.pid))
   assert.equal(await run(inside, join(root, 'log')), '')
 })

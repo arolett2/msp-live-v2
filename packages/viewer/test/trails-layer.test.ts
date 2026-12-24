@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Cartesian3, Color } from 'cesium'
+import type { Scene } from 'cesium'
+import type { AircraftId, Role } from '@msp-live/model'
+import { ROLE_COLOURS, SELECTED_COLOUR, hexOf } from '../src/scene/colours.ts'
+import { trailsLayer } from '../src/scene/trails.ts'
+
+// Cesium asks of what kind each value of a material is; these kinds exist only in a browser.
+for (const name of ['HTMLCanvasElement', 'HTMLImageElement', 'ImageBitmap', 'OffscreenCanvas']) (globalThis as Record<string, unknown>)[name] ??= class {}
+
+const ids = ['icao:a00001', 'icao:a00002'] as AircraftId[]
+
+test('an aircraft that changes its role or is selected takes its own colour along, and leaves everyone else theirs', () => {
+  const roles: Role[] = ['ground', 'ground'], ui: { layers: object; hudHidden: boolean; selected?: AircraftId } = { layers: { trails: true, stems: true }, hudHidden: false }
+  const pose = { lon: -93, lat: 45, onSurface: true, groundSpeedKt: 15, trackingHeightM: 3 }
+  const drawn = new Map(ids.map((id) => [id, { ...pose }]))
+  const store = {
+    state: { ui }, drawn, trails: new Map(), isShown: () => true,
+    get shown() { return { flights: new Map(ids.map((id, i) => [id, { role: { value: roles[i] } }])) } },
+  }
+  const scene = { primitives: { add: (it: unknown) => it }, camera: { positionWC: Cartesian3.fromDegrees(-93, 45, 500) } } as unknown as Scene
+  const layer = trailsLayer.create(scene, store as never, {} as never)
+  let now = 0
+  const frame = (): void => {
+    now += 500
+    for (const one of drawn.values()) one.lon += 0.0001
+    layer.update({ now, elapsedMs: 500, realNow: now, realElapsedMs: 500, night: 0 })
+  }
+  const colours = (): string[] => [...Object.values(ROLE_COLOURS), SELECTED_COLOUR].map(hexOf), before = colours()
+  frame(); frame()
+  roles[0] = 'departing'
+  frame(); frame()
+  ui.selected = ids[1]!
+  frame(); frame()
+  delete ui.selected
+  frame(); frame()
+  assert.deepEqual(colours(), before)
+  assert.throws(() => Color.clone(Color.RED, ROLE_COLOURS.ground), 'nobody can paint over a colour that all share')
+})

@@ -60,6 +60,7 @@ interface Place extends LatLon { heightM: number }
 const FILM_S = 45                      // how long the filmed aircraft is kept, and may coast, after its last report
 const APPROACH_BELOW_M = 160           // no aircraft higher than this is drawn onto the standard approach
 const DELAYS_KEPT = 10
+const SINKS_S = 0.2                    // time constant of the height after a ground report, twice in a row
 const NOTHING: Place = { lat: 0, lon: 0, heightM: 0 }
 
 interface State {
@@ -290,11 +291,12 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film: 
   }
   state.target = next; state.mode = mode; state.handover = false
   const fades = Math.exp(-dt / 2)
-  // On the ground the last metres of height go in about a second.
-  state.offset = { lat: state.offset.lat * fades, lon: state.offset.lon * fades, heightM: state.offset.heightM * (onSurface ? Math.exp(-dt / 0.7) : fades) }
+  // On the ground the last metres of height go in about a second: a landing short of the drawn touchdown is told while
+  // the wheels are still up to 4 m high.
+  state.offset = { lat: state.offset.lat * fades, lon: state.offset.lon * fades, heightM: state.offset.heightM * (onSurface ? Math.exp(-dt / SINKS_S) : fades) }
   const k = part(0.45)
   state.at = { lat: state.at.lat + (next.lat + state.offset.lat - state.at.lat) * k, lon: state.at.lon + (next.lon + state.offset.lon - state.at.lon) * k }
-  state.wheelHeightM = Math.max(0, state.wheelHeightM + (heightM + state.offset.heightM - state.wheelHeightM) * k)
+  state.wheelHeightM = Math.max(0, state.wheelHeightM + (heightM + state.offset.heightM - state.wheelHeightM) * (onSurface ? part(SINKS_S) : k))
   // The wheels reach the runway, often seconds before the first ground report. It then stays down: see leavesRunway.
   if (approaching && !leaving && state.wheelHeightM < 0.03 && heightM < 0.03) { state.contact = true; state.touchdownAt = now }
 

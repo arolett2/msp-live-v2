@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { AcceptedPosition, RunwayEnd } from '@msp-live/model'
 import { createField } from '@msp-live/model'
-import { approachEnd, coastAt, flareDescent, nightFactor, planCoast, predict, rotationSpeedKt, sunElevationDeg } from '@msp-live/motion'
+import { approachEnd, coastAt, flareDescent, nightFactor, nightStep, planCoast, predict, rotationSpeedKt, sunElevationDeg } from '@msp-live/motion'
 import type { CoastStart } from '@msp-live/motion'
 
 const near = (actual: number, expected: number, within: number, what = '') => assert.ok(Math.abs(actual - expected) <= within, `${what} ${actual}, expected ${expected}`)
@@ -26,6 +26,14 @@ test('the sun: overhead at an equinox noon, at the tilt of the axis at midsummer
   near(sunElevationDeg(Date.UTC(2026, 5, 22, 0, 2), 60, 0), 60 + 23.44 - 90, 0.1)
   near(sunElevationDeg(Date.UTC(2026, 5, 21, 18, 2), 60, -90), 90 - 60 + 23.44, 0.1, 'a quarter of the way round, six hours later')
   assert.deepEqual([10, 0, -3, -6, -40].map(nightFactor), [0, 0, 0.5, 1, 1])
+})
+
+test('the dusk goes in small steps, and reaches day and night', () => {
+  let drawn = 0, changes = 0
+  for (let i = 0; i <= 10_000; i++) { const next = nightStep(drawn, i / 10_000); if (next !== drawn) changes++; assert.ok(Math.abs(next - i / 10_000) <= 0.004); drawn = next }
+  assert.ok(changes > 200 && changes < 260, `${changes} changes`)
+  assert.equal(drawn, 1)
+  assert.deepEqual([nightStep(0.003, 0), nightStep(0.5, 0.503), nightStep(0, 1)], [0, 0.5, 1])
 })
 
 test('without a direction an aircraft is not carried anywhere, but it still climbs', () => {

@@ -2,11 +2,12 @@
 import { Color } from 'cesium'
 import type { Role } from '@msp-live/model'
 
+// Frozen, because Cesium keeps colours by reference: whoever writes into one would repaint every aircraft that has it.
+const shared = (css: string): Color => Object.freeze(Color.fromCssColorString(css))
 export const ROLE_COLOURS: Readonly<Record<Role, Color>> = {
-  arriving: Color.fromCssColorString('#5fe08a'), departing: Color.fromCssColorString('#ff7ad9'), ground: Color.fromCssColorString('#ffb14a'),
-  passing: Color.fromCssColorString('#9fc4e8'), vehicle: Color.fromCssColorString('#c9b8ff'),
+  arriving: shared('#5fe08a'), departing: shared('#ff7ad9'), ground: shared('#ffb14a'), passing: shared('#9fc4e8'), vehicle: shared('#c9b8ff'),
 }
-export const SELECTED_COLOUR = Color.fromCssColorString('#ffe04a')
+export const SELECTED_COLOUR = shared('#ffe04a')
 
 /** '#rrggbb', without the opacity. */
 export const hexOf = ({ red, green, blue }: { red: number; green: number; blue: number }): string => new Color(red, green, blue).toCssHexString()

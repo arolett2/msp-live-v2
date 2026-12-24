@@ -20,3 +20,7 @@ export function nightFactor(elevationDeg: number): number {
   const u = Math.min(1, Math.max(0, -elevationDeg / 6)) // -6 degrees: the end of civil twilight
   return u * u * (3 - 2 * u)
 }
+/** The share of night to draw next. The sun moves in every frame of a dusk; its lights are not coloured anew each time. */
+export function nightStep(drawn: number, night: number): number {
+  return Math.abs(night - drawn) > 0.004 || night === 0 || night === 1 ? night : drawn
+}
