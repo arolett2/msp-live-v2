@@ -31,6 +31,7 @@ export async function until(time: BrowserTime, limitMs: number, waitingFor: () =
 export function createPageClock({ clock, time, devClock, stream, holdLoop, frame, drawingEnds }: TimeParts): PageClock {
   let serverMoves = clock.held         // a page that began held did so because its server's clock is
   let advancing = false
+  let expected: Ms | undefined         // on the server's clock, if nobody but this page moves it
 
   // No message comes while the stream is closed.
   const reached = ({ epoch, seq }: DevClockReply) => (): string | undefined => {
@@ -43,6 +44,14 @@ export function createPageClock({ clock, time, devClock, stream, holdLoop, frame
     if (reply) await until(time, MESSAGE_MS, reached(reply))
     return reply?.serverNow
   }
+  // A server that was started again stands where it began, while the page's time went on without it. It catches up.
+  async function stepServer(advanceMs: Ms, pageThen: Ms): Promise<void> {
+    const reply = await devClock({ advanceMs })
+    if (!reply) throw new Error("this server's clock cannot be moved")
+    const startedAgain = expected !== undefined && reply.serverNow !== expected + advanceMs, behind = startedAgain ? pageThen - reply.serverNow : 0
+    if (behind > 0) expected = await moveServer({ advanceMs: behind })
+    else { expected = reply.serverNow; await until(time, MESSAGE_MS, reached(reply)) }
+  }
 
   async function run(ms: number, { frameMs = 1000 / 60, server = serverMoves, serverStepMs = 250, drawEvery = 1 }: AdvanceOptions): Promise<void> {
     if (!(ms >= 0 && frameMs > 0 && serverStepMs > 0 && drawEvery >= 1)) throw new RangeError('advance() needs a time of 0 or more, and steps of more than 0')
@@ -50,8 +59,8 @@ export function createPageClock({ clock, time, devClock, stream, holdLoop, frame
     let passed = 0, frames = 0
     for (let served = 0; served < ms;) {
       const step = server ? Math.min(serverStepMs, ms - served) : ms
-      if (server && await moveServer({ advanceMs: step }) === undefined) throw new Error("this server's clock cannot be moved")
       served += step
+      if (server) await stepServer(step, start + served)
       while (passed < served) {
         // Counted from the start, so that no rounding adds up. The last frame is exactly at the end.
         const next = Math.min((frames + 1) * frameMs, ms)

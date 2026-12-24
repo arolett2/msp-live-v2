@@ -8,6 +8,7 @@ import type { AircraftId, AirportPack, LonLat } from '@msp-live/model'
 import { NM_M, createField, latLon } from '@msp-live/model'
 import { nameOf } from '../state/list.ts'
 import type { SceneStore } from '../state/store.ts'
+import { lettersReady } from './private.ts'
 import { AIRSPACE_M, ASKED_FOR, PRIORITY, claimOf, createDeclutter, nearness, overlap } from './declutter.ts'
 import type { LabelWish, Rect } from './declutter.ts'
 import type { LayerFrame, PickId, Placed, SceneLayer } from './layers.ts'
@@ -16,7 +17,7 @@ export type LabelKind = 'aircraft' | 'gate' | 'taxiway' | 'runway' | 'ring' | 'b
 /** One label as it is drawn. The rectangle is on the canvas. */
 export interface LabelReport { key: string; kind: LabelKind; text: string; opacity: number; rect: Rect; colour: string }
 /** What this layer can say of itself besides `placed` and `report`. */
-export interface LabelsInstance { labels(): LabelReport[]; readonly changes: number }
+export interface LabelsInstance { labels(): LabelReport[]; readonly changes: number; readonly ready: boolean }
 
 const CHECK_MS = 120
 const EDGE_PX = 2
@@ -219,6 +220,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
     dispose(): void { scene.primitives.remove(all) },
 
     get changes() { return declutter.changes },
+    get ready() { return !all.show || lettersReady(all) },
     labels: (): LabelReport[] => shownNow().flatMap((one) => read(one) ?? []),
     report(id: AircraftId) {
       const one = aircraft.get(id), label = one && all.show && one.label.show ? read(one) : undefined
