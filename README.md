@@ -200,7 +200,7 @@ The first of these that there is, and that loads: the airline's own model of the
 scaled one; a scaled one; the shape for the type; the shape for its size. Between two equals, one in `plugins/` wins, then the
 higher `priority`, then the name of the folder. A model that is broken is passed over: `model:check` and the models page say why.
 
-The 33 bundled models are written by `node tools/build-models/index.ts`.
+The 34 bundled models are written by `node tools/build-models/index.ts`.
 
 ## Tests
 

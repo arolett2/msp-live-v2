@@ -256,13 +256,14 @@ server package. The tools import it from `@msp-live/server`; they do not start a
 | `guessModel(facts, type)` | `tools/model-rules.ts` | Pure. What `model:add` writes, and what it says it guessed |
 
 Order of equals: private, then `priority`, then folder name; `/visuals` is already in that order. What a model *fits* is
-decided for each aircraft by `chooseModels`, which keeps that order inside each step.
+decided for each aircraft by `chooseModels`, which keeps that order inside each step. An emergency vehicle (category C1) takes `generic:emergency` before `generic:vehicle` among
+models of equal origin and priority, so one model put in for `generic:vehicle` still draws every vehicle.
 
 | Command | File | Does |
 | --- | --- | --- |
 | `npm run model:add -- file.glb --type A321 [--airline DAL] [--id name] [--private]` | `tools/model-add.ts` | Makes the folder, copies the file, writes `model.json`, prints guesses and problems. Refuses to overwrite. Without `--private`, asks for a licence with `--licence` |
 | `npm run model:check` | `tools/model-check.ts` | `findVisuals` and `checkModelFile` on every folder; one line each; exit 1 on an error |
-| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 33 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `airliner.ts` the airliners, `shapes.ts` lists the 33. Ports `scripts/build-models.mjs`. Same input, same bytes |
+| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 34 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `airliner.ts` the airliners, `vehicles.ts` the two airport vehicles out of the sheets and wheels of `panels.ts`, `shapes.ts` lists the 34. Ports `scripts/build-models.mjs`. Same input, same bytes |
 
 The generator gives each model a material `status`, a node `gear`, wheels and lights in the new frame, and `spinParts` for
 rotors. `families.json` and `ring.glb` go: the first becomes each `model.json`, the second is drawn by the aircraft layer.
