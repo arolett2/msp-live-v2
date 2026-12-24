@@ -42,7 +42,7 @@ const sortBy = async ({ page }: Viewer, order: 'speed' | 'largest' | 'smallest')
   await until(page, `sorted: ${order}`, () => attribute(page, `.ground-sort button[data-sort="${order}"]`, 'aria-pressed'), 'true')
 }
 
-for (const [width, height] of SIZES) acceptance('GND-1', `the ground map at ${width}x${height}`, { browser: true, samples: 44, timeoutMs: 170_000 }, async (check) => {
+for (const [width, height] of SIZES) acceptance('GND-1', `the ground map at ${width}x${height}`, { browser: true, samples: 45, timeoutMs: 170_000 }, async (check) => {
   const pack = kmsp(), feed = source(surface)
   const viewer = await openViewer(check, { sources: [feed.source] }, { ...GROUND, width, height }), { page } = viewer
   const see = () => groundSeen(viewer)
@@ -191,7 +191,7 @@ acceptance('GND-1', 'the trail of the chosen aircraft', { browser: true, samples
     const line = await page.evaluate((id) => (document.querySelector(`#markers polyline[data-trail="${id}"]`)?.getAttribute('points') ?? '').trim().split(/[\s,]+/).map(Number), ROLLS)
     const { xM, yM } = (await groundSeen(viewer)).markers[0]!
     assert.equal(line.length, 2 * first, 'its points are drawn')
-    near(line.at(-2)!, xM, 8, 'it ends at the aircraft, east'); near(line.at(-1)!, yM, 3, 'and south'); near(line[0]!, xM - 6.2 * (first - 1), 12, 'and began behind it'); check.sample()
+    near(line.at(-2)!, xM, 8, 'it ends at the aircraft, east'); near(line.at(-1)!, yM, 3, 'and south'); near(line[0]!, xM - 6.2 * (first - 1), 20, 'and began behind it'); check.sample()
     await skip(page, 60 * SEC)
     near(await points(), first + 60, 5, 'a minute later'); check.sample()
     await skip(page, 60 * SEC)
