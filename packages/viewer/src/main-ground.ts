@@ -306,6 +306,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   setText(byId('radioNote'), `Listen on the provider's page. Check that it shows ${icao}, then press Play.`)
   setText(status, `Connecting to ${shortName}…`)
   drawAirport()
+  drawCredits()
   for (const id of ['chart', 'planes']) byId(id).addEventListener('click', ({ target }) => select((target as Element).closest<HTMLElement | SVGElement>('[data-id]')?.dataset['id']))
   const sorts = [...document.querySelectorAll<HTMLButtonElement>('.ground-sort button')]
   for (const button of sorts) button.onclick = () => {

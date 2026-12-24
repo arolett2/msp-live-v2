@@ -28,7 +28,7 @@ nav a:first-child small{color:#3d3a26}
 .grid{display:grid;grid-template-columns:1.3fr 1fr;border-top:1px solid var(--line)}
 .map{position:relative;display:grid;align-content:center;background:radial-gradient(ellipse at 50% 50%,#18344a,#09141e);border-right:1px solid var(--line);min-width:0}
 svg{width:100%;max-height:550px;display:block}
-/* A layer of its own: its 6,500 points are not painted again each time a marker moves. */
+/* A layer of its own: its thousands of points are not painted again each time a marker moves. */
 #base{will-change:transform}
 #markers g{cursor:pointer}
 .legend{text-align:center;padding:8px 4px 14px;font-size:12px}
