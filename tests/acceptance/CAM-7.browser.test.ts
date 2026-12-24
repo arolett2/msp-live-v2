@@ -182,7 +182,10 @@ acceptance('CAM-7', 'one camera after another, a click that selects nothing, and
   await advance(page, 3000)
   const before = await snapshot(page)
   assert.equal(before.ui.popover, 'filters')
-  await start(page, 'arrival')
+  // Not with start(), which takes the focus away first: here it is on a control, and must come back to it.
+  assert.ok(before.focus, 'a control has the focus')
+  await press(page, KEYS.arrival)
+  await until(page, 'the arrival camera', () => cameraOn(page), 'arrival', 5000)
   await advance(page, 1000)
   await press(page, KEYS.takeoff) // its other keys do what they always do: this one starts the other camera
   await until(page, 'the other camera', () => cameraOn(page), 'takeoff', 4000)
@@ -200,7 +203,8 @@ acceptance('CAM-7', 'one camera after another, a click that selects nothing, and
   const target = (await on(page, (t, id: AircraftId) => t.aircraft(id)?.screen ?? null, G2)) ?? plane!
   await page.mouse.click(target.x, target.y)
   await until(page, 'it selects', () => panelId(page), G2); check.sample()
-  // The same button again leaves the camera too.
+  // The same button again leaves the camera too. The address names the selection within a second.
+  await advance(page, 3000)
   const then = await snapshot(page)
   await start(page, 'arrival')
   await press(page, KEYS.arrival)

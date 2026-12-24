@@ -17,14 +17,16 @@ acceptance('CAM-4', 'gap-departure: no estimate, no climb and no take-off; it en
   const seen = await follow(page, silentFrom - START + 40 * SEC, { stepMs: 500, frameMs: 1000 / 30 }), frames = (await watched(page)).filter((one) => !one.ended)
 
   const ended = ends(seen, 'lost'), quietS = (ended.at - silentFrom) / SEC
-  assert.ok(quietS > 18.7 && quietS < 21.5, `it ends ${quietS} s after the last report`); check.sample(2)
-  // It truly flew ten seconds ago. Nobody said so, and so neither does the film.
-  assert.ok(!shotNames(seen.film).includes('climb'), JSON.stringify(shotNames(seen.film))); check.sample()
-  for (const { now, me } of frames) {
-    assert.ok(me && !me.estimated, `${(now - silentFrom) / SEC} s into the gap nothing is estimated`)
-    assert.ok(me.heightM <= 3.5, `it is not drawn flying: ${me.heightM} m`)
-  }
-  check.sample(2)
+  await check.row('P-H10', () => { // the other three ends are in Node, and on the page in CAM-5
+    assert.ok(quietS > 18.7 && quietS < 21.5, `it ends ${quietS} s after the last report`); check.sample(2)
+    // It truly flew ten seconds ago. Nobody said so, and so neither does the film.
+    assert.ok(!shotNames(seen.film).includes('climb'), JSON.stringify(shotNames(seen.film))); check.sample()
+    for (const { now, me } of frames) {
+      assert.ok(me && !me.estimated, `${(now - silentFrom) / SEC} s into the gap nothing is estimated`)
+      assert.ok(me.heightM <= 3.5, `it is not drawn flying: ${me.heightM} m`)
+    }
+    check.sample(2)
+  })
   const { card } = seen.log.at(-1)!, name = seen.log[0]!.title.split(' · ')[0]!
   assert.ok(name.length > 3)
   assert.equal(card?.reason, 'lost')

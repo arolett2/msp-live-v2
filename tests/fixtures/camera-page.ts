@@ -52,10 +52,14 @@ export interface Overlay {
   all: string                          // every word of the overlay that a person can see
   chrome: { opacity: number; clicks: boolean }; letterbox: boolean; bars: number; dip: number
 }
+// `chrome.clicks`: whether any control can be clicked. The layer that holds them never takes one itself: a click between
+// the controls is for the map.
 export const overlay = (page: Page): Promise<Overlay> => on(page, (t) => {
+  // Fades run in real time, whatever the held clock says. What is read here is where they end.
+  for (const one of document.getAnimations()) if (one instanceof CSSTransition) one.finish()
   const see = (el: Element | null): el is HTMLElement => !!el && !el.closest('[hidden]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
   const words = (selector: string): string => { const el = document.querySelector(selector); return see(el) ? (el.innerText ?? '').replace(/\s+/g, ' ').trim() : '' }
-  const demo = document.querySelector<HTMLElement>('#demo'), card = document.querySelector<HTMLElement>('#endCard'), chrome = getComputedStyle(document.querySelector('#chrome')!), dip = document.querySelector('#dip')
+  const demo = document.querySelector<HTMLElement>('#demo'), card = document.querySelector<HTMLElement>('#endCard'), chrome = document.querySelector('#chrome')!, dip = document.querySelector('#dip')
   const { camera, shot, subject } = demo?.dataset ?? {}
   return {
     now: t.clock.now, ...(camera ? { camera } : {}), ...(shot ? { shot } : {}), ...(subject ? { subject } : {}),
@@ -64,7 +68,10 @@ export const overlay = (page: Page): Promise<Overlay> => on(page, (t) => {
     badgeSimulated: (document.querySelector<HTMLElement>('#demoBadge')?.dataset['simulated'] ?? 'false') !== 'false',
     ...(see(card) && card.innerText.trim() ? { card: { text: card.innerText.replace(/\s+/g, ' ').trim(), reason: card.dataset['reason'] } } : {}),
     all: ['#lowerThird', '#caption', '#shotInset', '#endCard', '#demoBadge'].map(words).filter(Boolean).join(' | '),
-    chrome: { opacity: Number(chrome.opacity), clicks: chrome.pointerEvents !== 'none' }, letterbox: document.body.classList.contains('letterbox'),
+    chrome: {
+      opacity: Number(getComputedStyle(chrome).opacity),
+      clicks: [...chrome.querySelectorAll('button, input, a[href], canvas, [tabindex]')].some((el) => el.checkVisibility({ visibilityProperty: true }) && getComputedStyle(el).pointerEvents !== 'none'),
+    }, letterbox: document.body.classList.contains('letterbox'),
     bars: [...document.querySelectorAll<HTMLElement>('.lb.top, .lb.bot')].filter((el) => see(el) && el.getBoundingClientRect().height > 4).length, dip: see(dip) ? Number(getComputedStyle(dip).opacity) : 0,
   }
 })

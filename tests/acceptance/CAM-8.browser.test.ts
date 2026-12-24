@@ -163,8 +163,11 @@ acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45
   {
     const page = await filmed(baseLeg)
     const seen = await follow(page, 40_000, { stepMs: 500, frameMs: 50 }), ended = ends(seen, 'lost'), quietS = (ended.at - START) / SEC - 20
-    assert.ok(quietS > 19.5 && quietS < 21.5, `lost ${quietS} s after its last report`); check.sample()
-    for (const { me } of await watched(page)) assert.ok(!me?.estimated, 'nothing is estimated')
+    const frames = await watched(page)
+    await check.row('P-H05', () => {
+      assert.ok(quietS > 19.5 && quietS < 21.5, `lost ${quietS} s after its last report`); check.sample()
+      for (const { me } of frames) assert.ok(!me?.estimated, 'nothing is estimated')
+    })
     for (const { all } of seen.log) assert.doesNotMatch(all, /estimated|landed|touchdown/i)
     check.sample(2)
     assert.equal(seen.log.at(-1)!.card?.reason, 'lost')

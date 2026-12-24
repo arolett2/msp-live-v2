@@ -81,7 +81,7 @@ acceptance('CAM-5', 'a hold on the runway ends after four minutes; one that turn
     const { page } = await open(await serve(check, { sources: holds.sources }), small)
     await advance(page, 3000)
     const { startedAt } = await start(page, 'takeoff')
-    const early = await follow(page, startedAt + 236_000 - (await overlay(page)).now, { stepMs: 5000, frameMs: 100 })
+    const early = await follow(page, startedAt + 236_000 - (await overlay(page)).now, { stepMs: 4000, frameMs: 100 }) // whole steps: 236 s
     assert.deepEqual([early.film.ended, shotNames(early.film)], [undefined, ['lineup']], 'nothing ends it before that'); check.sample()
     const seen = await follow(page, 10_000, { stepMs: 500, frameMs: 50 }), ended = ends(seen, 'holding')
     assert.ok(ended.at - startedAt >= 239_900 && ended.at - startedAt <= 241_500, `after ${(ended.at - startedAt) / SEC} s`); check.sample()
