@@ -1,5 +1,6 @@
 // The rail: views, cameras, layers, links; and the one pop-up. Each block of controls exists once. When it
 // opens as a pop-up it is moved there, and back when that closes. The store says what is open, so a camera can put it back.
+import type { ExternalLink } from '@msp-live/model'
 import { isSafeLink } from '@msp-live/model'
 import type { LayerSwitches, LightingMode, Store } from '../state/store.ts'
 import { byId, make, setText } from './elements.ts'
@@ -60,6 +61,16 @@ function startLayers(store: Store): void {
   store.on('ui', draw)
 }
 
+/** It opens a tab. The ground map has the same ones. */
+export function externalLink({ id, label, detail, url, opensIn }: ExternalLink): HTMLAnchorElement {
+  const link = make('a')
+  Object.assign(link, { href: url, target: '_blank', rel: 'noopener noreferrer' })
+  Object.assign(link.dataset, { link: id, opens: opensIn })
+  link.append(`${label} `)
+  if (detail) link.append(make('small', '', detail))
+  return link
+}
+
 function startLinks(store: Store): void {
   const box = byId('linkRows'), group = document.querySelector<HTMLElement>('#rail .grp[data-grp="links"]')!
   let drawn = ''
@@ -69,19 +80,12 @@ function startLinks(store: Store): void {
     drawn = key
     group.hidden = links.length === 0
     byId('linkPopupNote').hidden = !links.some(({ opensIn }) => opensIn === 'popup')
-    box.replaceChildren(...links.map(({ id, label, detail, url, opensIn }) => {
-      const link = make('a')
-      link.href = url
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      link.dataset['link'] = id
-      link.dataset['opens'] = opensIn
-      link.append(`${label} `)
-      if (detail) link.append(make('small', '', detail))
+    box.replaceChildren(...links.map((to) => {
+      const link = externalLink(to)
       // One small window for all of them, which goes on beside the map.
-      if (opensIn === 'popup') link.onclick = (event) => {
+      if (to.opensIn === 'popup') link.onclick = (event) => {
         event.preventDefault()
-        window.open(url, 'viewer-player', 'popup,width=460,height=640')
+        window.open(to.url, 'viewer-player', 'popup,width=460,height=640')
         for (const other of box.children) other.classList.toggle('on', other === link)
       }
       return link
