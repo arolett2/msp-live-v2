@@ -48,12 +48,13 @@ const controlsAway = (): boolean => document.body.classList.contains('hud-hidden
 const isShown = (element: HTMLElement): boolean => !element.closest('[hidden]')
 
 /** Where the map can be seen: between the rail and the right column, below the chips and the banner, above the bars at
- * the bottom. The whole window while the controls are away. The view is aimed at its middle. */
+ * the bottom. The compass and the zoom buttons stand in its corner: counted as a bar, they would push the picture up under
+ * the chips. The whole window while the controls are away. The view is aimed at its middle. */
 export function freeArea(): Rect {
   if (controlsAway()) return { x: 0, y: 0, width: innerWidth, height: innerHeight }
   const box = (id: string): DOMRect => byId(id).getBoundingClientRect(), stage = box('stage')
   const above = ['chips', 'banner'].map(box).filter(({ height }) => height > 0).map(({ bottom }) => bottom)
-  const top = Math.max(stage.top, ...above), foot = ['clip', 'timeline'].find((id) => !byId(id).hidden) ?? 'stageFoot'
+  const top = Math.max(stage.top, ...above), foot = ['clip', 'timeline'].find((id) => !byId(id).hidden) ?? 'credits'
   return { x: stage.left, y: top, width: stage.width, height: Math.max(40, box(foot).top - top) }
 }
 
