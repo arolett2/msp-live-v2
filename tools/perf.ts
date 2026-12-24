@@ -17,6 +17,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import type { Page } from 'playwright'
 import type { AirportPack, MapSetup, Ms, PollSource } from '@msp-live/model'
+import { DEFAULT_CONFIG, loadPack } from '@msp-live/server'
 import { readReadsb } from '@msp-live/source-kit'
 import { createScenario } from '../sources/simulator/index.ts'
 import { viewNames } from '../tests/fixtures/pairs.ts'
@@ -24,7 +25,7 @@ import { rowOf } from '../tests/fixtures/readsb.ts'
 import { APPS, RUNS, SIZES, VIEW_MS, compareSpeed } from '../tests/fixtures/speed.ts'
 import type { SpeedReport, SpeedRun } from '../tests/fixtures/speed.ts'
 import { startServer } from '../tests/harness/browser.ts'
-import { builtPages, startOldApp, temporaryFolder, testPack } from '../tests/harness/index.ts'
+import { builtPages, repositoryRoot, startOldApp, temporaryFolder } from '../tests/harness/index.ts'
 
 type App = (typeof APPS)[number]
 type Size = (typeof SIZES)[number]
@@ -248,7 +249,7 @@ const options = (): { out: string; headless: boolean; views: string[]; pack: Air
   const { values: { out, headless, views } } = parseArgs({ options: { out: { type: 'string' }, headless: { type: 'boolean', default: false }, views: { type: 'string' } } })
   if (!out) throw new Error('Say where to write: node tools/perf.ts --out <file.json>')
   if (views !== undefined && !headless) throw new Error('--views is for a trial: add --headless. The real measurement is of every view.')
-  const pack = testPack('kmsp'), all = viewNames(pack), some = views?.split(',').map((name) => name.trim()) ?? all
+  const pack = loadPack(join(repositoryRoot, 'airports', DEFAULT_CONFIG.airport)), all = viewNames(pack), some = views?.split(',').map((name) => name.trim()) ?? all
   for (const name of some) if (!all.includes(name)) throw new Error(`There is no view "${name}". There are: ${all.join(', ')}.`)
   const { OLD_APP } = process.env
   if (!OLD_APP || !existsSync(join(OLD_APP, 'node_modules'))) throw new Error('OLD_APP must name the folder of the old app, with its packages installed.')
