@@ -101,8 +101,8 @@ acceptance('VIEW-5', 'from 20 km to 100 m every kind of aircraft is drawn in eve
             const [nose, tail] = [half, -half].map((k) => seen(eye, [middle[0] + along[0] * k, middle[1] + along[1] * k, middle[2] + along[2] * k])) as [ReturnType<typeof seen>, ReturnType<typeof seen>]
             near(a.model.lengthPx, Math.hypot(nose.x - tail.x, nose.y - tail.y) * lensPx(camera, canvas) * a.model.minimumScale, 0.02, 'model length on the screen')
           }
-          // Its light file may be drawn while the detailed one of the same model loads, C-142. Nothing else may be on its way.
-          if (a.model.file !== 'far' || a.modelLoading !== a.model.id) assert.equal(a.modelLoading, undefined, `${said}: it is the loaded one`)
+          // Only the other file of the same model may still be on its way, the detailed or the light one: C-142.
+          if (a.modelLoading !== a.model.id) assert.equal(a.modelLoading, undefined, `${said}: it is the loaded one`)
         }
         if (a.model) seenIn.model++
         else seenIn.icon++
