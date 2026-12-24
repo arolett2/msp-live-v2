@@ -1,18 +1,13 @@
 diff --git a/packages/server/src/claims.ts b/packages/server/src/claims.ts
-index 7ef7009..1615f32 100644
+index 7ef7009..9e10a36 100644
 --- a/packages/server/src/claims.ts
 +++ b/packages/server/src/claims.ts
-@@ -64,10 +64,10 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
-     return found && { source: found.source, report: found.report }
-   }
+@@ -66,7 +66,7 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
    // The feed may send the same bulletin again and again, so the time of issue counts as well as that of the update.
--  const isCurrent = ({ issuedAt, updatedAt }: Bulletin): boolean => [issuedAt, updatedAt].every((t) => {
--    const age = clock.now() - t
-+  const isCurrent = ({ updatedAt }: Bulletin): boolean => {
-+    const age = clock.now() - updatedAt
-     return age >= -CLOCK_SLACK_MS && age < BULLETIN_STALE_MS
--  })
-+  }
+   const isCurrent = ({ issuedAt, updatedAt }: Bulletin): boolean => [issuedAt, updatedAt].every((t) => {
+     const age = clock.now() - t
+-    return age >= -CLOCK_SLACK_MS && age < BULLETIN_STALE_MS
++    return age < BULLETIN_STALE_MS
+   })
  
    return {
-     batch({ source, mode, receivedAt, batch }) {
