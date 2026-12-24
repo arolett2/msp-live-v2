@@ -22,11 +22,11 @@ export interface ScheduleQuery {
   liftedOffHere: boolean               // and still flying
   landedHere: boolean
   role: Role                           // the engine's
-  callsignShared: boolean              // another current aircraft sends the same callsign: never a match
+  callsignShared: boolean              // another current aircraft sends the same callsign: never a match, ambiguous if it is listed
 }
 export type ScheduleMatch =
   | { state: 'matched'; row: ScheduleRow; matchedBy: ScheduleFact['matchedBy'] }
-  | { state: 'ambiguous'; rows: ScheduleRow[]; bothWays: boolean } // every believable row; bothWays: in the air, listed in and out
+  | { state: 'ambiguous'; rows: ScheduleRow[]; bothWays: boolean } // every believable row, perhaps none when shared; bothWays: in the air, listed in and out
   | { state: 'none' }
 
 const HOUR = 3_600_000, NEAR_NM = 3
@@ -44,12 +44,13 @@ const believable = (row: ScheduleRow, onGround: boolean, liftedOff: boolean, now
   return past < 8 && (onGround ? row.state !== 'departed' && past > -3 : past > (liftedOff ? -1 : -0.5))
 }
 
-export const matchSchedule = (index: ScheduleIndex, query: ScheduleQuery, now: Ms): ScheduleMatch => {
+export const matchSchedule = (index: Pick<ScheduleIndex, 'get'>, query: ScheduleQuery, now: Ms): ScheduleMatch => {
   const flight = parseCallsign(query.callsign), { onGround } = query
   // On the ground a listing only names an aircraft that is at this airport.
   if (!flight || (onGround && query.nmFromField >= NEAR_NM)) return { state: 'none' }
   const liftedOff = query.liftedOffHere && !onGround
-  let rows = flight.codes.flatMap((code) => index.get(code + flight.flightNumber) ?? []).filter((row) => believable(row, onGround, liftedOff, now))
+  const listed = flight.codes.flatMap((code) => index.get(code + flight.flightNumber) ?? [])
+  let rows = listed.filter((row) => believable(row, onGround, liftedOff, now))
   let matchedBy: ScheduleFact['matchedBy'] = 'only'
   // Once it rolls for take-off, its landing belongs to the flight before.
   const seen: Direction | undefined = liftedOff ? 'departure' : query.landedHere && query.role !== 'departing' ? 'arrival' : undefined
@@ -66,7 +67,7 @@ export const matchSchedule = (index: ScheduleIndex, query: ScheduleQuery, now: M
     }
   }
   const [row] = rows
-  if (!row) return { state: 'none' }
+  if (!row) return query.callsignShared && listed.length > 0 ? { state: 'ambiguous', rows, bothWays: false } : { state: 'none' }
   if (rows.length === 1 && !query.callsignShared) return { state: 'matched', row, matchedBy }
   return { state: 'ambiguous', rows, bothWays: !onGround && rows.some((r) => r.direction !== row.direction) }
 }

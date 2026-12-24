@@ -69,8 +69,9 @@ differences.
 
 ### Found while building
 
-Faults of the old app that nobody had listed. The first four change a status rule; they are built in step 3, and ENG-6P
-excuses exactly these on the recorded morning.
+Faults of the old app that nobody had listed. C-40 to C-43 change a status rule; they are built in step 3, and ENG-6P
+excuses exactly these on the recorded morning. C-56 and C-57 change a status too, but that morning has no case of them, so
+ENG-6P does not excuse them.
 
 | ID | Old behaviour | New behaviour | Why | Test |
 | --- | --- | --- | --- | --- |
@@ -90,6 +91,13 @@ excuses exactly these on the recorded morning.
 | C-53 | Redirects are followed | They are not; the source shows an error | Each was a request nobody counted | Unit test `scheduler.test.ts` |
 | C-54 | A report up to 500 ms older than the last one is accepted | Never an older one | An aircraft could step back | MRG-2; unit test `merge.test.ts` |
 | C-55 | The age of a reply is capped at 15 s | No cap | An older cached copy looked fresher than it was | MRG-3; unit test `provider-clock.test.ts` |
+| C-56 | An aircraft whose ground flag cleared on a rejected take-off, or flickered at the gate, counts as landed here afterwards | Neither is a flight, so nothing landed | The panel could match it to an arrival it never was | Unit test `engine.test.ts`; ENG-2 `rejected-takeoff` |
+| C-57 | The runway it landed on is kept until the aircraft is gone: through its next take-off, and in a circuit through the next landing on another runway | It is forgotten when the aircraft leaves again: at the roll, at a lift-off seen without one, or when it is plainly flying. After a touch-and-go `landedHere` stays true until it comes back to land | It said "landed 30L" while climbing out, and again after landing on 12R | ENG-1; unit test `engine.test.ts`, two landings on different runways |
+| C-58 | A departing aircraft that landed here earlier is matched to its arrival row while it rolls | Once it rolls, its landing belongs to the flight before | The gate and city of the wrong flight | Unit test `schedule.test.ts` |
+| C-59 | A flight that is on two pages of the listing is held twice | It is one row, the later copy | With C-06, two rows would mean that its gate is withheld | Unit test `schedule.test.ts` |
+| C-60 | Low over the threshold, a runway that was only guessed can overrule the route database | Only a runway it was lined up with can | A guess is no proof | RES-5; unit test `resolve.test.ts` |
+| C-61 | Any callsign that begins with an airline's three letters gets that airline's name | Only a callsign in the form of a flight number does | "ICEMAN" is not Icelandair | Unit test `schedule.test.ts` |
+| C-62 | When the computer's clock is set back, a stored route answer is used for longer than it lasts | Its age counts in either direction, and it is asked for again | An old answer looked current | Unit test `route-book.test.ts` |
 
 ### Design changes
 

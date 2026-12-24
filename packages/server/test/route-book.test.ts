@@ -135,3 +135,10 @@ test('with the real scheduler: two at a time, one request a callsign, and a stan
   assert.deepEqual([claim.state, 'source' in claim && claim.source, web.requests(spare).length], ['found', 'spare', 1])
   scheduler.stop()
 })
+
+test('a callsign that is never looked up has no route; it is not waiting for one', async () => {
+  const { book, want, asked } = setup({ one: found('A') })
+  for (const callsign of ['A', 'ABCDEFGHI', 'TST 1']) { await want(callsign); assert.deepEqual(book.claim(callsign), { state: 'not-found' }) }
+  assert.deepEqual(asked, [])
+  assert.deepEqual(setup({}).book.claim('A'), { state: 'source-off' })
+})

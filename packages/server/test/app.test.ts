@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { PollSource } from '@msp-live/model'
+import type { PollSource, ScheduleRow } from '@msp-live/model'
 import { createMemoryStorage } from '@msp-live/server'
 import type { Storage, StreamSink } from '@msp-live/server'
 import { createFakeFetch } from '../../../tests/harness/fake-fetch.ts'
@@ -146,4 +146,47 @@ test('a restart goes on from the saved state, or from the frames when that is go
     assert.equal(app.flights()[0]!.liftedOffHere, true, forget ? 'from the frames' : 'from the state')
     await app.close()
   }
+})
+
+test('an answer is one message: nothing is said between a source working again and what it brought', async () => {
+  let give = (_: ScheduleRow[]): void => {}
+  const rows = new Promise<ScheduleRow[]>((resolve) => { give = resolve })
+  const listing = controlledSource(async () => ({ schedule: await rows }), { id: 'listing', provides: ['schedule'], intervalMs: 600_000, limits: { minRequestGapMs: 0, maxConcurrent: 1, timeoutMs: 600_000 } })
+  const feed = traffic(), app = await createTestApp({ sources: [feed.source, listing.source] }), { messages } = app.viewer()
+  await app.advance(5000)
+  const flights = () => messages.flatMap((m) => (m.type === 'delta' ? m.upsert.map((flight) => ({ at: m.serverNow, flight })) : []))
+  messages.length = 0
+  give([])
+  await app.advance(0)
+  assert.deepEqual(flights().map(({ flight }) => flight.schedule.state === 'unknown' && flight.schedule.reason), ['not-found'], 'never "source-down"')
+  feed.fail = new Error('down')
+  await app.advance(300_000)
+  assert.equal(app.flights()[0]!.held, true)
+  messages.length = 0
+  feed.fail = undefined
+  await app.advance(300_000)
+  assert.ok(flights().length > 10)
+  for (const { at, flight } of flights()) assert.ok(flight.held || at - flight.position.observedAt < 5000, `not held, and ${at - flight.position.observedAt} ms old`)
+  await app.close()
+})
+
+test('when another source fails or comes back is no part of what is recorded', async () => {
+  const { center } = testPack('testfield')
+  // Seen on the ground, then in the air; missing from 61.2 s on and back at 91.8 s, just before the next look at the clock.
+  const open = () => { const start = Date.UTC(2026, 0, 15, 18); return controlledSource((now) => {
+    const s = (now - start) / 1000
+    return { positions: s > 61 && s < 91.7 ? [] : [report({ aircraftId: 'icao:a00001', observedAt: now, ...(s < 20 ? { ...center, ground: 'ground', groundSpeedKt: 5 } : { lat: center.lat + 4 / 60 }) })] }
+  }, { id: 'open', idleIntervalMs: 1700 }).source }
+  const run = async (...others: PollSource[]): Promise<unknown> => {
+    const app = await createTestApp({ startMs: Date.UTC(2026, 0, 15, 18), sources: [open(), ...others] })
+    await app.advance(120_000)
+    await app.close()
+    const frames = app.history!.range(0, app.clock.now())
+    assert.equal(frames.at(-1)!.aircraft[0]!.status.liftedOffHere, true)
+    return frames
+  }
+  const failing = (more: object): PollSource => { const one = controlledSource(() => ({}), { idleIntervalMs: 91_500, ...more }); const { source } = one, { poll } = source; return { ...source, poll: (ctx) => { if (one.polls.length === 1) one.fail = new Error('down'); return poll(ctx) } } }
+  const alone = await run()
+  assert.deepEqual(await run(failing({ id: 'listing', provides: ['schedule'] })), alone)
+  assert.deepEqual(await run(failing({ id: 'closed', mayRecord: false })), alone)
 })

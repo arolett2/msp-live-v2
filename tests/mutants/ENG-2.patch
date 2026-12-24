@@ -1,11 +1,11 @@
 diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
-index 2e19528..38472c5 100644
+index 138eef9..8ca5ce5 100644
 --- a/packages/engine/src/engine.ts
 +++ b/packages/engine/src/engine.ts
-@@ -187,7 +187,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
+@@ -206,7 +206,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
      // A cleared flag on a rejected roll, or a flicker at the gate, is no flight, so what follows is no landing.
      if ((phase === 'climbing' || phase === 'descending' || phase === 'level') && takeoff !== 'rejected') a.flew = true
-     const landedHere = a.landedOn !== undefined || (onGround && a.flew && r.nm < SURFACE_NM)
+     const landedHere = a.landedOn !== undefined || a.touched === true || (onGround && a.flew && r.nm < SURFACE_NM)
 -    const liftedOffHere = a.onSurfaceHere && !onGround && takeoff !== 'roll' // C-42
 +    const liftedOffHere = a.onSurfaceHere && !onGround // C-42
  
