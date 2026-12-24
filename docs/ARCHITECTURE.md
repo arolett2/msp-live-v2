@@ -103,11 +103,12 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 
 - Steps 1 to 6 run without waiting, so one batch gives at most one message. Steps 2 to 4 are for batches with positions.
 - Steps 3 and 4 also need a source that may be recorded. Otherwise the arrival times of an unrecordable source would
-  decide when frames are taken. For the same reason `recording.setStandings` gets the standings of recordable sources only.
+  decide when frames are taken. For the same reason `recording.setStandings` gets the standings of recordable positions
+  sources only, and is called only when one of those changes.
 - `picture` and `recording` are the same object, called once, unless an enabled positions source has `mayRecord: false`.
 - A timer runs every second: both pictures' `tick`, then steps 3, 5 and 6. A new route answer or a change of source
-  standing runs 5 and 6. So every flight is worked out again each second; `diffLive` keeps the messages small.
-- A second timer runs every 60 s: `history.flush()`, then `saveState(recording.save(now))`. `close()` does both once more.
+  standing runs 5 and 6; when a batch follows the change, once after the batch. So every flight is worked out again each second; `diffLive` keeps the messages small.
+- A second timer runs every 60 s: `saveState(recording.save(now))`, then `history.flush()`. `close()` does both once more.
 - At start, `loadState`, else the last 30 minutes of recorded frames, goes to **both** pictures as `from`. Movements made
   while running through those frames are thrown away: the history the frames came from already has them.
 - The recording picture has its own merge, not only its own engine. Otherwise an unrecordable source could win an
@@ -125,9 +126,9 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 | Same report | Same source, same place and report times less than 500 ms apart on the provider's clock: ignored, though the reply came later (decision 60) |
 | Pressure | The engine never sees corrected altitude. `resolveFlight` fills `altCorrectedFt` |
 | Heights in rules | Above the field. Old constants above sea level were turned into heights that are the same at MSP |
-| Shared callsign | Two current aircraft with one callsign: neither is matched, reason `ambiguous` |
-| Schedule reasons | A copy over 15 min old: `stale`. None ever read: `source-down` when failing, `pending` when it has not answered yet, `source-off` when there is none. A failing source's copy is used until it is stale |
-| Route not asked for | `pending` if a lookup source is on, `source-off` if not, `no-callsign` without a callsign |
+| Shared callsign | Two current aircraft with one callsign: neither is matched, reason `ambiguous`; `not-found` when the listing does not have the flight |
+| Schedule reasons | A copy over 15 min old: `stale`. None ever read: `source-down` when failing, `pending` when it has not answered yet, `source-off` when there is none. A failing source's copy is used until it is stale. A stream's rows each have their own age |
+| Route not asked for | `pending` if a lookup source is on, `source-off` if not, `no-callsign` without a callsign, `not-found` for a callsign that may not be looked up |
 | Track in `FlightDetail` | From this server's memory only; short after a restart |
 
 ### Scheduler

@@ -1,6 +1,6 @@
 // Checks for everything that comes from outside: plugins, packs, model and map folders. Pure; reads no file.
 import type {
-  AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, ScheduleRow, VisualItem, VisualKind,
+  AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, RouteInfo, ScheduleRow, VisualItem, VisualKind,
 } from '../../../spec/contracts.ts'
 import { angleBetweenDeg, createField, latLon, M_PER_DEG } from './geometry.ts'
 
@@ -119,6 +119,15 @@ export const checkBatch = (batch: unknown, provides: Kind[]): Batch => {
   }
   if (count > 0) out.rejected = { count, sample }
   return out as Batch
+}
+
+const knownPlace: Read = (v) => { const read = place(v) as object; return Object.keys(read).length > 0 ? read : undefined }
+const routeRow = row({ callsign: text } satisfies Needed<RouteInfo, Read>, { airline: text, origin: knownPlace, destination: knownPlace } satisfies Extra<RouteInfo, Read>)
+// What a lookup found, without anything that is not in the contract. Throws BadPayload when it is no route at all.
+export const checkRoute = (found: unknown): RouteInfo => {
+  const got = routeRow(found)
+  if ('bad' in got) throw new BadPayload(`the route: ${got.bad}`)
+  return got.value as RouteInfo
 }
 
 // ---------------------------------------------------------------- packs, models and maps

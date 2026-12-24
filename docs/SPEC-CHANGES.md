@@ -21,6 +21,13 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 12 | Section 7: every *active* source that carried it must agree that it is gone | A source that is failing is not asked; one that works and has it is | MRG-6 allows 35 s of good answers without the aircraft, whatever another source is doing | In `merge.ts` |
 | 13 | Section 6: Retry-After is obeyed | It is a minimum: a short one is lengthened to the usual rhythm (decision 63) | A refusing source was asked more often than a healthy one | In `scheduler.ts` |
 | 14 | Section 6 names no daily limit for adsb-lol | 500 requests a day, so the standby lasts about 17 minutes a day at one poll every 2 s; after that aircraft are held until adsb.fi returns | The old notes record that adsb.lol publishes this quota for use without a key, and we do not go over a free service's limit on purpose | In `sources/adsb-lol/index.ts`; one number to change |
+| 15 | The engine's interface has no way to ask for a runway it only guesses | `Engine.runwayToward` | P-B08 was lost for aircraft that only the listing calls arriving (decision 70) | In `contracts.ts` |
+| 16 | `PARITY.md` had no row on whom a guessed runway is shown for | P-B21, proved on the page in step 5, so there are now 162 rows | The rule exists in the old app and was nowhere written down | In `PARITY.md`; the assertion is still to be written |
+| 17 | C-43 and section 7 do not say what a touch-and-go leaves behind | The runway is forgotten at the lift-off; `landedHere` stays true until it comes back to land (C-57, decision 72) | ENG-2's truth relies on this reading of `landedHere` | In `engine.ts` |
+| 18 | Section 7: "if no source is working, the countdown pauses" | This holds after a restart too, and for what only the engine remembers | An aircraft vanished while everything was down | In `picture.ts` |
+| 19 | Section 7: "a schedule older than 15 minutes is not used" | For a stream this is judged for each row | Section 6: missing from a stream's batch means nothing, so it cannot make a row fresh | In `claims.ts` and `resolve.ts` |
+| 20 | RES-2: two aircraft with one callsign give reason `ambiguous` | Only when the listing has that flight; else `not-found` | Decision 77 | In `schedule.ts` |
+| 21 | Section 6: a route is looked up only for a callsign of 2 to 8 letters and digits. What is shown for others is not said | `not-found` | Decision 78 | In `route-book.ts` |
 
 ## Considered and not changed
 

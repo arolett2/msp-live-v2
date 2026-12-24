@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { ModelUse } from '@msp-live/model'
-import { chooseModels, drawnSize } from '@msp-live/viewer'
+import { chooseModels, drawnSize, fromFile, replacedBy } from '@msp-live/viewer'
 import type { ModelNeed, UsableModel } from '@msp-live/viewer'
 
 const catalog = createCatalog()
@@ -55,4 +55,21 @@ test('the drawn size is the type\'s, else the category\'s for a generic aeroplan
   assert.deepEqual(size(shapes, { type: 'B738', kind: 'heli', category: 'A7' }), [40, 36], 'not a helicopter as long as an airliner')
   const { sizeM: _, ...unsized } = shape('narrowbody')
   assert.equal(drawnSize({ model: unsized, step: 'generic-size' }, { kind: 'jet' }, catalog), undefined)
+})
+
+test('any nose axis and unit comes to left, up and nose in metres, without mirroring', () => {
+  const nose = { '+z': [0, 0, 1], '-z': [0, 0, -1], '+x': [1, 0, 0], '-x': [-1, 0, 0] } as const
+  for (const [noseAxis, way] of Object.entries(nose) as [keyof typeof nose, readonly [number, number, number]][]) {
+    const turn = (v: [number, number, number]) => fromFile({ noseAxis, metresPerUnit: 0.01 }, v).map((n) => n * 100 + 0)
+    assert.deepEqual([turn([...way]), turn([0, 1, 0])], [[0, 0, 1], [0, 1, 0]], noseAxis)
+    const [x, y, z] = [turn([1, 0, 0]), turn([0, 1, 0]), turn([0, 0, 1])] as [number[], number[], number[]]
+    const determinant = x[0]! * (y[1]! * z[2]! - y[2]! * z[1]!) - y[0]! * (x[1]! * z[2]! - x[2]! * z[1]!) + z[0]! * (x[1]! * y[2]! - x[2]! * y[1]!)
+    assert.equal(determinant, 1, `${noseAxis}: turned, not mirrored`)
+  }
+})
+
+test('what a model takes the place of is the next best one for the same type, not a shape', () => {
+  const [bundled, better, delta, other] = [model('a321', [use('A321', 'exact')]), model('better', [use('A321', 'exact')]), model('delta', [use('A321', 'exact', 'DAL')]), model('new-type', [use('ZZ01', 'exact')])]
+  const heli = model('nice-heli', [use('generic:heli', 'scaled')]), all = [heli, better!, delta!, other!, bundled!, ...shapes]
+  assert.deepEqual([better!, delta!, bundled!, other!, heli].map((one) => replacedBy(one, all, catalog)?.id), ['a321', 'better', undefined, undefined, 'heli'])
 })

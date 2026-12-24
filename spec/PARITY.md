@@ -50,6 +50,7 @@ here that conflicts with a change listed there follows the change.
 | P-B18 | "to MSP" or "from MSP" replaces a disproved route: 10 nm to 0.5 nm past the threshold, under 4,000 ft, climbing no faster than 100 fpm | js/routelabel.js:13-21; js/flightview.js:24-39 | RES-5 | |
 | P-B19 | Wording of observed and unobserved landing and lift-off | js/flight.js:131-139 | CAM-2 | |
 | P-B20 | Kinds: vehicle C1 and C2, helicopter A7, light A1, B1 and B4, else jet | js/traffic.js:58-63 | VIEW-1 | |
+| P-B21 | A runway it only points at is shown, as "likely Rwy 30R", for an aircraft whose role as shown is arriving and for no other, also when only the flight listing says that it arrives | js/runways.js:66-90; js/flight.js:116-122 | RES-1 | |
 
 ## C. The 3D scene
 
