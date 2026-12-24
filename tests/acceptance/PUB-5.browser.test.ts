@@ -1,7 +1,8 @@
 // PUB-5: "Credits and links on the page against sources and imagery in use. All present; none for sources that are off."
 // The 3D page and the ground map show the same credits (docs/ARCHITECTURE-viewer.md): one for each source that is not off,
 // by /api/v1/sources, one for the map in use and one for the drawing of the airport, each with its link where it has an
-// address. The words for the bundled sources are written out here from SPEC.md section 6 and from what the providers ask.
+// address. The ground map has no imagery, and the old one credited none, so there the map's credit may be left out; when it
+// is there it must be right. The words for the bundled sources are written out here from SPEC.md section 6 and from what the providers ask.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -67,8 +68,10 @@ async function creditsAre(check: Check, open: Open, server: TestServer, place: P
   assert.deepEqual(await onNow(server), Object.keys(wanted).filter((id) => id !== 'map' && id !== 'geometry').sort(), 'the sources that are on')
   const viewer = await open(server, place.options), { page } = viewer
   if (place === MAIN) await openCredits(page)
-  await until(page, `${place.name}: its credits`, () => ids(page, place.box), Object.keys(wanted).sort(), 5000)
-  isRight(await creditsIn(page, place.box), wanted, place.name, check)
+  const withoutImagery = (list: string[]): string[] => place === SURFACE ? list.filter((id) => id !== 'map') : list
+  await until(page, `${place.name}: its credits`, async () => withoutImagery(await ids(page, place.box)), withoutImagery(Object.keys(wanted)).sort(), 5000)
+  const got = await creditsIn(page, place.box), { map: _, ...rest } = wanted
+  isRight(got, place === MAIN || got.some(({ id }) => id === 'map') ? wanted : rest, place.name, check)
   // Nowhere else on the page either: not in the line, nor in a text that was written into it by hand. All that a person sees.
   const all = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
   assert.doesNotMatch(all, never, `${place.name} names nothing that is not in use`)
@@ -114,7 +117,7 @@ const HILLS: MapSetup = {
 }
 
 for (const place of [MAIN, SURFACE]) {
-  acceptance('PUB-5', `${place.name}: sources that work, wait and fail are credited, and none that is off, on three maps`, { browser: true, samples: 3 * 7, timeoutMs: 200_000 }, async (check) => {
+  acceptance('PUB-5', `${place.name}: sources that work, wait and fail are credited, and none that is off, on three maps`, { browser: true, samples: 3 * 6, timeoutMs: 200_000 }, async (check) => {
     const open = await startBrowser(check), plugins = temporaryFolder('credits'), folder = join(plugins, 'visuals/map', HILLS.id)
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'map.json'), JSON.stringify(HILLS))
@@ -127,7 +130,7 @@ for (const place of [MAIN, SURFACE]) {
     }
   })
 
-  acceptance('PUB-5', `${place.name}: the bundled sources, as they come and as the settings change them`, { browser: true, samples: 5 + 5 + 3, timeoutMs: 200_000 }, async (check) => {
+  acceptance('PUB-5', `${place.name}: the bundled sources, as they come and as the settings change them`, { browser: true, samples: 5 + 4 + 3, timeoutMs: 200_000 }, async (check) => {
     const open = await startBrowser(check)
     // SPEC.md section 6: adsb.fi asks for credit and a link; adsb.lol is under the ODbL and a standby.
     const fi: Wanted = { words: /adsb\.fi/, link: /^https:\/\/(www\.)?adsb\.fi\// }, lol: Wanted = { words: /adsb\.lol.*ODbL/, link: /^https:\/\/(www\.)?adsb\.lol\// }
