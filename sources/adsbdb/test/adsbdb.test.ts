@@ -16,6 +16,7 @@ test('empty names are absent, and a place without any is absent', async () => {
 test('only a plain "unknown callsign" is unknown; anything else could not answer', async () => {
   assert.deepEqual(await lookup({ response: 'unknown callsign' }), { unknown: true })
   assert.deepEqual(await lookup({}, 404), { unknown: true })
+  assert.deepEqual(await lookup({ response: 'invalid callsign' }, 400), { unknown: true }, 'a callsign it does not take')
   for (const reply of [{ response: 'busy' }, { response: {} }, route(null), route({}), {}, null, 7]) await assert.rejects(lookup(reply), BadPayload, JSON.stringify(reply))
   await assert.rejects(lookup({ response: 'unknown callsign' }, 403), /HTTP 403/)
 })
