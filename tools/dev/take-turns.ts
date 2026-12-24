@@ -13,7 +13,10 @@ const isRunning = (pid: number): boolean => {
 export async function takeTurn(root: string, say: (text: string) => void, everyMs = 2000): Promise<void> {
   let folder: string
   try {
-    folder = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    const said = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-prefix'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')
+    // A folder inside a worktree: one of the small ones that the tests of verify make. The run that waits for it holds the turn.
+    if (said[1]) return
+    folder = said[0]!
   } catch { return } // not a git repository: nobody to wait for
   const turn = join(folder, 'verify-turn'), mine = `${turn}.${process.pid}`
   // A link appears whole or not at all, so nobody ever reads a file without its number.
