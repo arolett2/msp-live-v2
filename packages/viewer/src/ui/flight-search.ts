@@ -154,6 +154,7 @@ export function startFlightSearch({ store, clock, api, replay, recorded, waits }
     const first = rows.firstElementChild
     if (event.key === 'Enter') (first as HTMLElement | null)?.click()
     else if (event.key === 'ArrowDown') (first as HTMLElement | null)?.focus()
+    else if (event.key === 'Escape') dialog.close() // the browser would only empty the box
     else return
     event.preventDefault()
   })

@@ -1,0 +1,22 @@
+[
+  { "path": "api.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "camera-page.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "camera-rules.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "flying.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "frame-page.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "glb.ts", "origin": "Written for this project: a reader of the glTF 2.0 format", "licence": "MIT" },
+  { "path": "ground.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "made-glb.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "merge.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "models.ts", "origin": "Written for this project", "licence": "MIT" },
+  { "path": "osm-stub.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "page-load.ts", "origin": "Written for this project", "licence": "MIT" },
+  { "path": "page.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "recording.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "replay.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "replaying.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "resolving.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "scheduler.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "stage.ts", "origin": "Invented for the tests of this project", "licence": "MIT" },
+  { "path": "sun.ts", "origin": "Written for this project from published formulas: Meeus, Astronomical Algorithms, chapters 25 and 28", "licence": "MIT" }
+]
