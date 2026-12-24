@@ -5,13 +5,16 @@ import type { AirportReply, CatalogType, Ms } from '@msp-live/model'
 import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
+import { airportLightsLayer } from './scene/airport-lights.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
 import { createFrameLoop } from './scene/frame.ts'
 import type { FrameInfo, FrameSteps } from './scene/frame.ts'
+import { groundLayer } from './scene/ground.ts'
 import { labelsLayer } from './scene/labels.ts'
 import { createLayers } from './scene/layers.ts'
 import type { SceneLayer } from './scene/layers.ts'
 import { openPrivate } from './scene/private.ts'
+import { skyLayer } from './scene/sky.ts'
 import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
 import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
@@ -67,7 +70,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     get coveredByPanels() { return panelRects() },
     get reducedMotion() { return lessMotion.matches },
   }
-  const builtIn: SceneLayer[] = [labelsLayer]
+  const builtIn: SceneLayer[] = [groundLayer, skyLayer, airportLightsLayer, labelsLayer]
   const layers = createLayers(scene, sceneStore, pack, builtIn)
 
   // ---------------------------------------------------------------- a frame
