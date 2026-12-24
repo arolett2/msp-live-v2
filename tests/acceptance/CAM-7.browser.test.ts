@@ -70,7 +70,7 @@ const goes = async ({ page, actors, now }: Bench, camera: CameraName, way: Way, 
       // In the middle of the picture, where the subject is: a click there would select it.
       const middle = await page.evaluate(() => { const box = document.querySelector('#scene canvas')!.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 } })
       if (way === 'click') await page.mouse.click(middle.x, middle.y)
-      else { await page.mouse.move(middle.x, middle.y); await page.mouse.wheel(0, 240) }
+      else { await page.mouse.move(middle.x, middle.y); for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(40) } } // one turn is many events
     }
     await advance(page, 50)
     assert.deepEqual([await cameraOn(page), (await film(page))?.ended?.reason], [undefined, 'left'], `${way} ends it at once`)

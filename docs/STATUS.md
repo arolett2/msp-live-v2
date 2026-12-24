@@ -18,7 +18,7 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 After step 7:
 
-- CAM-7 leaves each camera with one wheel event. That a whole turn of the wheel, and keys after a click, do no harm is proven by
+- That keys after a click do no harm is proven by
   unit tests of the rule (`ending.test.ts`) and was tried once on the page, not by an acceptance test. No real trackpad was used.
 - The hidden tab, the dip in the Tour's arrival beat and the replay that ends too early were tried in Node only, with stand-ins for the page.
 - That "Hide HUD" does not cover the lower third was measured at 640x400 without letterbox; no test keeps it so.
@@ -30,8 +30,6 @@ After step 7:
 
 After step 6:
 
-- The tests of the replay, the ground map, the search and the messages (RPL-1, GND-1 to GND-3, COM-1, VIEW-17) have no deliberate
-  fault in `tests/mutants/`, so nothing shows that they can fail.
 - Three of the review's fixes are proven by unit tests only: where a clip begins, the badge of a made-up replay in a gap, and a
   device that slept. The overtaken clip has one for the replay, none for the window. No real phone or computer was put to sleep.
 - A rush that takes the server over 30 s to make fails RPL-1 and VIEW-8. That happened at a load of about 100.
