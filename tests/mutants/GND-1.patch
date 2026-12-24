@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/ground/rules.ts b/packages/viewer/src/ground/rules.ts
+index c2be648..e963871 100644
+--- a/packages/viewer/src/ground/rules.ts
++++ b/packages/viewer/src/ground/rules.ts
+@@ -39,7 +39,7 @@ export function groundFeed(picture: LivePicture, pack: AirportPack, now: Ms, las
+     if (ground !== 'ground' || kind === 'vehicle' || now - observedAt > GONE_MS || lon < west || lon > east || lat < south || lat > north) return []
+     return [{ aircraftId, flight, label: nameOf(flight), ...placeOf(position), stale: now - observedAt > STALE_MS }]
+   })
+-  const speed = ({ flight }: GroundAircraft): number => flight.position.groundSpeedKt ?? -1
++  const speed = ({ flight }: GroundAircraft): number => flight.position.groundSpeedKt ?? 0
+   return { ok: true, aircraft: aircraft.sort((a, b) => Number(a.stale) - Number(b.stale) || speed(b) - speed(a) || a.label.localeCompare(b.label)) }
+ }
+ 

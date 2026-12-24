@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/ground/rules.ts b/packages/viewer/src/ground/rules.ts
+index c2be648..28b8095 100644
+--- a/packages/viewer/src/ground/rules.ts
++++ b/packages/viewer/src/ground/rules.ts
+@@ -30,7 +30,7 @@ export function groundFeed(picture: LivePicture, pack: AirportPack, now: Ms, las
+   const { mode, positions: { ok, lastOkAt } } = picture, flights = [...picture.flights.values()], isAhead = (at: Ms): boolean => at - now > AHEAD_MS
+   if (mode !== 'live') return { ok: false, reason: 'simulated' }
+   if (now - lastMessageAt > STALE_MS) return { ok: false, reason: 'server-lost' }
+-  if ((lastOkAt !== undefined && isAhead(lastOkAt)) || flights.some(({ position }) => isAhead(position.observedAt))) return { ok: false, reason: 'future' }
++  if (lastOkAt !== undefined && isAhead(lastOkAt)) return { ok: false, reason: 'future' }
+   if (lastOkAt === undefined || now - lastOkAt > STALE_MS) return { ok: false, reason: ok ? 'delayed' : 'failing' }
+ 
+   const { west, south, east, north } = pack.surfaceBounds, placeOf = chartPlace(pack)
