@@ -1,6 +1,5 @@
 // The code behind window.viewerTest on the main page. main.ts loads it on demand, on a server in development mode only.
 import { Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, Math as CesiumMath, Matrix4, SceneTransforms, Transforms } from 'cesium'
-import { notBuilt } from '@msp-live/model'
 import type { AircraftId, DevClockReply, DevClockRequest, Ms } from '@msp-live/model'
 import type { Parts } from '../parts.ts'
 import { readPose, setPose } from '../scene/cesium.ts'
@@ -10,7 +9,7 @@ import type { LabelsInstance } from '../scene/labels.ts'
 import type { BrowserTime } from '../state/clock.ts'
 import type { Rect } from '../scene/declutter.ts'
 import { inventory, sceneReport } from './scene.ts'
-import type { CameraReport, DrawnAircraft, FrameSample, PlainSnapshot, Point, TestFrames, TestSurface } from './surface.ts'
+import type { CameraReport, DrawnAircraft, FilmReport, FrameSample, PlainSnapshot, Point, TestFrames, TestSurface } from './surface.ts'
 import { createPageClock, until } from './time.ts'
 
 export interface TestParts extends Parts {
@@ -21,6 +20,7 @@ export interface TestParts extends Parts {
   builtIn: readonly SceneLayer[]
   sky: { at?: Ms | undefined }         // the time used for the sun, when a test sets it
   night(now: Ms): number               // 0 by day, 1 by night
+  film(): FilmReport | undefined
   moving(): boolean                    // an eased move between views is running
   pictureCentre(): Point               // on the canvas
   setHidden(hidden: boolean): void
@@ -150,7 +150,7 @@ export function expose(parts: TestParts): void {
     while (drawnAt[0]! < real - 1000) drawnAt.shift()
     if (settling || watchers.size === 0) return
     const { film } = store.state
-    const sample: FrameSample = { frame: frames.count, now, elapsedMs, camera: report(), ...(film ? { film: { shot: film.shot, cutting: false } } : {}), aircraft: [] }
+    const sample: FrameSample = { frame: frames.count, now, elapsedMs, camera: report(), ...(film ? { film: { shot: film.shot, cutting: parts.film()?.cutting === true } } : {}), aircraft: [] }
     for (const watch of [...watchers]) watch(sample)
   })
 
@@ -208,7 +208,7 @@ export function expose(parts: TestParts): void {
       camera.lookAtTransform(Matrix4.IDENTITY)
     },
 
-    film: () => (store.state.film ? notBuilt('viewerTest.film') : undefined),
+    film: parts.film,
     snapshot,
     connection() {
       const { connection, live } = store.state
