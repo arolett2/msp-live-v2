@@ -34,6 +34,15 @@ const reportsOf = (scenario: Scenario, receiver?: string): PositionReport[] => {
 }
 
 for (const pack of packs) {
+  test(`${pack.id}: a landing flares and touches about 500 m past the threshold`, () => {
+    const story = only('arrival', pack), first = story.findIndex((truth) => truth.onGround)
+    const end = pack.runwayEnds.find(({ name }) => name === pack.simulator.defaultRunway)!
+    const { alongM } = runwayOffset(createField(pack.center), end, story[first]!)
+    assert.ok(alongM >= 500 && alongM < 545, `${alongM} m`)
+    const rates = story.slice(first - 8, first).map((truth) => truth.verticalRateFpm)
+    assert.ok(rates.every((rate, i) => rate < 0 && (i === 0 || rate >= rates[i - 1]!)), `slower and slower: ${rates}`)
+    assert.ok(rates.at(-1)! > -250, `${rates.at(-1)} ft/min at the end`)
+  })
   const on = (name: string, body: () => void) => test(`${pack.id}: ${name}`, body)
   const { defaultRunway } = pack.simulator, field = createField(pack.center)
 

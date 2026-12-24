@@ -5,6 +5,7 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 | Date | Step | State | Proven by | Data |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | 5. Viewer core | Built and reviewed: the 3D page with motion, icons, models, labels, trails, drawn ground, sky and lights, views and Follow, list, details, filters, status line, links, the models page, `model:add` and `model:check`. Of the reviews' eleven findings nine are fixed here, one had been fixed by step 7 (the filmed aircraft in a long gap), and the tests that raced the page were corrected by their author. See C-84 to C-115, decisions 101 to 116 and SPEC-CHANGES 36 to 44 | `npm run verify -- --through 5` ends with 0: 66 passed, 0 failed, 17 not due, 102 of 102 parity rows, 697 unit tests. Every ID with a page part was run three times on a busy Mac (18 processors, load 45 to 115) and its page part passed each time. In the first run five other IDs ran out of time, because three full runs shared the computer; they passed in the next, and full runs now take turns. By hand: 13 landings in 7 minutes of a simulated rush; at the ground report the wheels were at most 0.19 m up, and over 0.1 m for at most 0.1 s. Before the fix it was 2.3 to 4.05 m and about 3 s (the reviewer's figures). macOS, Node 26.12.1, headless Chromium that draws on the graphics card | Invented traffic and coloured map tiles only |
 | 2026-12-23 | 4. API and stream | Built and reviewed: every endpoint, the stream, safety, development addresses, recorded and simulated history, `history:fill`. All eight review findings are fixed with unit tests that failed first; see C-63 to C-70, decisions 86 to 94 and SPEC-CHANGES 22 to 27. | `npm run verify -- --through 4` ends with 0: 41 passed, 0 failed, 42 not due, 14 of 14 parity rows, 619 unit tests. `npm run verify:mutants -- --through 4 --only` API-1 to API-7, HIS-1, HIS-3, HIS-5, HIS-6, SRC-3, SRC-5, SRC-6 and SRC-7: all 15 caught. By hand, on the real clock and a real port: with a stream open while a simulated rush was made (8.7 s on a busy Mac), its longest silence was 2.1 s, before the fix 18 to 21 s (the reviewers' figure). 200 requests for Cesium's 6 MB file on one connection that reads nothing: 194 MB of memory at most, before 1,374 MB (the reviewer's figure); 100 such connections: 267 MB, before 590 MB. macOS, Node 26.12.1 | Invented traffic only |
 | 2026-12-23 | 3. Engine | Built and reviewed: classifier, runways, take-off, movements, legs, listing and route matching, history on disk, restart. The review's findings are fixed with unit tests, or answered in decisions 70 to 85 and SPEC-CHANGES 15 to 21. **The gate is not green:** `npm run verify -- --through 3` ends with 1, see below | `npm run verify -- --through 3`: 29 passed, 1 failed (the page part of HIS-4), 53 not due, 11 of 11 parity rows. Before that page part was on `main`, HIS-4 passed. `npm run verify:private -- --through 3`: ENG-1P, ENG-5P and ENG-6P pass. ENG-5P: lowest precision 96.8%, lowest recall 93.5%. ENG-6P: 99.31% of reports get the old status, and each other one is explained. `npm run verify:mutants -- --through 3`: 22 caught, 0 missed, 6 invalid (MRG-1 to MRG-6 have no patch). macOS | Invented for `verify`; recorded for `verify:private` |
 | 2026-12-23 | 1. Sources | Done, and reviewed: scheduler, storage of daily counts, settings, plugin folders, and the public sources adsb-fi, adsb-lol, readsb-local, metar and adsbdb. The review's 13 findings were each reproduced or read in the code: 11 are fixed with a unit test that failed first, and two are recorded instead (SPEC-CHANGES 11, decision 68). They include the merge of step 2 | `npm run verify -- --through 1`: typecheck, all unit tests, PUB-3, PUB-6, SRC-1 to SRC-5 and SRC-7 pass, with rows P-A01 and P-A02. With `npm run verify -- --only MRG-1,MRG-2,MRG-3,MRG-4,MRG-5,MRG-6 --through 2`, MRG-1 to MRG-5 and all ten server parts of MRG-6 pass; the command itself fails, see below. `npm run verify:mutants -- --only SRC-1,SRC-2,SRC-3,SRC-4,SRC-5,SRC-7 --through 1`: all six caught. macOS, Node 26.12.1 | Invented replies and traffic only |
@@ -12,6 +13,22 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 | 2026-12-23 | Design | Interfaces fixed after two reviews; every body still says `notBuilt` | Typecheck only | None |
 
 ## Not checked
+
+After step 5:
+
+- **At phone width the flight list covers the 3D page.** The 3D page on a phone is not a goal; the owner has said so. Only the ground
+  map (step 6) is made for a phone. SPEC section 5 names Chrome, Edge and Safari on a computer for the 3D page.
+- Nobody has looked at the page in a visible window, with real traffic or with real map pictures. The look was judged from single
+  pictures without a window, not in motion. Night and haze over real photos are not judged.
+- Only headless Chromium on a Mac was used: no Safari, Edge or Linux, where drawing is done in software.
+- Speed (MDL-4, PERF-1): only the lead measures it, on an idle computer.
+- No screen reader was tried. Names, states and announcements were read from the page.
+- The deliberate faults for the tests of this step (`verify:mutants`) and `verify:private` were not run again.
+- Landings of real aircraft that are told to be down before 500 m past the threshold: tried only with an invented course.
+- An airport beside the 180th meridian: the drawn surface would ask for far too many tiles there.
+- A model file that fails while the map uses it, and the limit of 12 heavy models at once, have no test of their own.
+- After a second landing told only by the ground flag (C-107), no test looks at the nose.
+- `Show all` in the list does not switch vehicles on, as in the old app. VIEW-8 expects it.
 
 After step 4:
 
@@ -27,14 +44,11 @@ After step 4:
 - PUB-3 takes an aircraft model such as PA-28R for a runway name. No file has one now; the test's author may allow it.
 - `verify:private` was not run again after these fixes.
 
-After step 3:
+After step 3 (settled since: MRG-1 to MRG-6 have deliberate faults, and P-B21 is proven by RES-1):
 
 - **The page parts of HIS-4 and HIS-5** (`HIS-4.browser.test.ts`, `HIS-5.browser.test.ts`) fail with "the flights are listed". They use
   the flight search, which is built in step 6, but do not say `step: 6`, so they already count as due in steps 3 and 4. The
   tests' author has to add it. Their server parts pass.
-- **MRG-1 to MRG-6 have no deliberate fault** in `tests/mutants/`, so nothing shows that those tests can fail.
-- P-B21 (for whom a guessed runway is shown) has no tagged assertion yet. It falls due in step 5 and will be "not proven" until
-  the author of RES-1 writes it. Unit tests cover the rule.
 - ENG-1P and ENG-6P know no excuse for C-56 and C-57. The recorded morning has no case of them; another recording may.
 - That movements are taken from the picture also when history is off has no test: the app gives no way to see it.
 - No stream source exists; the age of a stream's rows was tried with invented plugins only.

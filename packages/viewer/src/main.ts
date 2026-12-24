@@ -2,7 +2,7 @@
 // the browser are used here and handed on. docs/ARCHITECTURE-viewer.md section 5 says what each step of a frame does.
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AirportReply, CatalogType, Ms } from '@msp-live/model'
-import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
+import { createMotion, nightFactor, nightStep, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
 import { startCameras } from './camera/cameras.ts'
@@ -93,9 +93,10 @@ function start({ pack, map, serverNow }: AirportReply): void {
 
   // ---------------------------------------------------------------- a frame
   const sky: { at?: Ms | undefined } = {}
+  let nightDrawn = 0
   const night = (now: Ms): number => {
     const { lighting } = store.state.ui
-    return lighting === 'auto' ? nightFactor(sunElevationDeg(sky.at ?? now, pack.center.lat, pack.center.lon)) : lighting === 'night' ? 1 : 0
+    return nightDrawn = nightStep(nightDrawn, lighting === 'auto' ? nightFactor(sunElevationDeg(sky.at ?? now, pack.center.lat, pack.center.lon)) : lighting === 'night' ? 1 : 0)
   }
   // The map fills the window, so places in the window are places on the canvas.
   let centre: { x: number; y: number } | undefined, filming = false

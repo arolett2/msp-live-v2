@@ -54,14 +54,18 @@ test('the banner comes after 10 s, counts down, and keeps the kind of error in i
 test('a lost server is not blamed on the sources', () => {
   const lost = (state: string) => stateWith([source('North')], { connection: { state, lastMessageAt: NOW, retryAt: NOW + 20 * S } })
   assert.equal(feedStatus(lost('lost'), NOW + 9 * S).banner, undefined)
-  for (const state of ['lost', 'connecting']) {
-    const { banner, failing } = feedStatus(lost(state), NOW + 13 * S)
-    assert.deepEqual([banner?.kind, banner?.text, failing], ['server-lost', 'Lost contact with the server – showing last known positions · retrying in 7s', true])
-  }
+  const { banner, failing } = feedStatus(lost('lost'), NOW + 13 * S)
+  assert.deepEqual([banner?.kind, banner?.text, failing], ['server-lost', 'Lost contact with the server – showing last known positions · retrying in 7s', true])
   // Its sources were failing before: what is wrong now is the server.
   assert.equal(feedStatus({ ...stateWith([failed('North')]), connection: { state: 'lost' } }, NOW + MIN).banner?.kind, 'server-lost')
   const never = feedStatus({ connection: { state: 'lost', retryAt: NOW + 2 * S } } as StoreState, NOW)
   assert.deepEqual([never.text, never.banner?.text], ['No data yet', 'Lost contact with the server – no data yet · retrying in 2s'])
+})
+
+test('a tab that is shown again has not lost its server while the stream opens', () => {
+  const state = stateWith([source('North')], { connection: { state: 'connecting', lastMessageAt: NOW } })
+  const { banner, failing, text } = feedStatus(state, NOW + 25 * S)
+  assert.deepEqual([banner, failing, text], [undefined, false, 'No update for 25 s'])
 })
 
 test('bad rows are said for 15 s, the newest, and only while positions come in', () => {

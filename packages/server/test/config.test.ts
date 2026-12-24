@@ -70,7 +70,7 @@ test('a wrong type is named by its path', () => {
   refused({ sources: { a: { url: null } } }, /"sources\.a\.url"/)
   refused({ sources: { a: { list: [] } } }, /"sources\.a\.list"/)
   for (const airport of ['../secret', '', 'a/b', '.']) refused({ airport }, /"airport"/)
-  refused({ map: '..' }, /"map"/)
+  refused({ map: '' }, /"map"/)
 })
 
 test('bad JSON is said plainly, and a byte order mark is accepted', () => {

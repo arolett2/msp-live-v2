@@ -42,6 +42,15 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 33 | P-G18: simulated replays are "always badged" | Also while there is no frame, in loading or in a gap: then it counts as simulated if any frame of the recording is | A real recording with a made-up part may be badged for a moment. The other way round would be worse | In `controller.ts` |
 | 34 | Nothing about how far ahead a report may be on the ground map | 2 s; the old app allowed 5 s | Clocks are corrected in the server now, so 2 s are enough | In `ground/rules.ts` |
 | 35 | RPL-1 names no limit for making a rush | Its test waits for the server in real time, not in held time | Held time does not wait for the server's work | In the test |
+| 36 | Section 7 defines a provider's clock offset by `receivedAt` | For a reply that the plugin kept for a while it is measured at `readAt`, when the reply was read (decision 61) | The waiting time of a copy is not a wrong clock | In `provider-clock.ts` |
+| 37 | Section 7: a source that was quiet must give good reports for 10 s before it wins an aircraft back | After a silence of 5 to 60 s it returns at once; the 10 s begin again only after 60 s (decision 51) | The sentence does not say how long a silence counts | In `merge.ts` |
+| 38 | RES-3, RES-4: what the details say of an aircraft without a listing row | No line about the listing at all. The absence of a source is not mentioned either | The old panel did so, and the tests read it so | In `details.ts` |
+| 39 | VIEW-12: controls have names and say their state | The name of a list row is callsign, type and height, as in the old app. Its group is the description, not the name | The test fixes the old name; without the group a blind user could not tell arriving from departing (C-115) | In `ui/list.ts` |
+| 40 | VIEW-2: an icon points where the aircraft points | At take-off and landing speed the nose may be raised by up to 8 degrees, seen from the side | Section 7 has it on its main wheels then | In the test |
+| 41 | VIEW-4: the banner says when the next attempt is | An attempt due within 250 ms counts as made | The server may be that much ahead of the page | In the test |
+| 42 | VIEW-13, VIEW-16, VIS-1 name no window size | The list folds away beside open details in a window lower than 760 px, so tests that need both use a higher one | P-E15 | In the tests |
+| 43 | VIEW-10, VIEW-14: tests hold the page's clock | They wait in real time for the glide after a wheel turn or drag (decision 115) | Cesium times it by the real clock | In the tests |
+| 44 | P-A06: a notice of bad rows for 15 s | Counted from the reply that had them; a newer one replaces it | The old page kept it by itself, now it comes from the server | In `scheduler.ts` |
 
 ## Considered and not changed
 

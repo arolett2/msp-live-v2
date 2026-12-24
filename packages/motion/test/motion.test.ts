@@ -28,6 +28,21 @@ test('a late airborne report does not begin the touchdown again, whatever its al
   assert.ok(nose < 0.1 * DEG, `the nose wheel is down before the ground flag: ${nose / DEG}`)
 })
 
+test('a ground report that comes before the drawn touchdown brings the wheels down in about a second', () => {
+  // Straight down 3 degrees without a flare, to touch 300 m past the threshold: 200 m short of the standard approach.
+  const v = 140 * KT, touchesAt = 3800 / v, slope = Math.tan(3 * DEG)
+  const way = course({ alongM: -3500, speedMps: v }, touchesAt + 15, (now) => ({
+    accelerationMps2: now.alongM >= 300 ? -1.8 : 0, heightM: Math.max(0, (300 - now.alongM) * slope), onSurface: now.alongM >= 300,
+  }))
+  const all = reports(pack, runway, way, quick), told = all.find(({ position }) => position.ground === 'ground')!, toldAt = (told.position.receivedAt - START) / 1000
+  let highest = 0, frames = 0
+  fly(pack, [{ aircraft: [flyer('narrowbody')], reports: all }], way.endsS, ({ pose, before, seconds, frameS }) => {
+    if (before) assert.ok(before.wheelHeightM - pose.wheelHeightM < 8 * frameS + 0.01, `it does not drop at ${seconds} s`)
+    if (seconds > toldAt + 1.2) { highest = Math.max(highest, pose.wheelHeightM); frames++ }
+  })
+  assert.ok(frames > 300); assert.ok(highest < 0.1, `${highest} m above the runway`)
+})
+
 test('heights of two kinds are not taken for a climb after the touchdown', () => {
   const way = landing(132, -3500), touchesAt = 4000 / (132 * KT)
   const mixed = reports(pack, runway, way, { ...quick, ground: () => 'air', altitude: (h, n) => (n % 2 ? { baroM: h + 60 } : { geomM: h + 16 }) })

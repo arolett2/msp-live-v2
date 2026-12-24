@@ -242,10 +242,10 @@ test('those who take the same file at the same time share one copy of it', async
 })
 
 test('close ends open streams and may be called twice; the port is free afterwards', async () => {
-  let ended = 0
-  const server = await serve(streaming((sink) => { sink.send('x'); return () => { ended++ } }))
+  let ended = 0, open = false
+  const server = await serve(streaming((sink) => { sink.send('x'); open = true; return () => { ended++ } }))
   const whole = ask(server.port)
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await until('open', () => open)
   await Promise.all([server.close(), server.close()])
   assert.equal((await whole).body.toString(), 'x')
   assert.equal(ended, 1)

@@ -64,6 +64,14 @@ test('a map whose terms are not confirmed is named', async () => {
   assert.ok(log.some((line) => /"mine".*not confirmed/.test(line)), log.join('\n'))
 })
 
+test('a map that is not there is named beside those that are, whatever its name looks like', async () => {
+  for (const map of ['nowhere', '../map/mine']) {
+    const root = project({ airport: 'testfield', map, history: { enabled: false } })
+    addMap(join(root, 'plugins/visuals'), 'mine', { use: 'open' })
+    await assert.rejects(start(options(root)), (error) => error instanceof StartupError && error.message.includes(`"${map}"`) && /There are: .*mine/.test(error.message))
+  }
+})
+
 test('a port in use, an unknown airport and a bad setting are StartupErrors', async () => {
   const root = project(), first = await start(options(root))
   await assert.rejects(start(options(root, { env: { PORT: new URL(first.url).port } })), StartupError)

@@ -7,6 +7,7 @@ import {
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AirportReply, CatalogType, VisualsReply } from '@msp-live/model'
 import { createApi, createDevClock } from './api.ts'
+import { standAt } from './scene/aircraft-frame.ts'
 import { createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
 import { createStore } from './state/store.ts'
@@ -14,8 +15,8 @@ import { createStreamClient } from './state/stream.ts'
 import { byId, make, setText } from './ui/elements.ts'
 import { replacedBy } from './visuals/choose.ts'
 import type { UsableModel } from './visuals/choose.ts'
-import { loadModel } from './visuals/load.ts'
-import type { LoadedModel } from './visuals/load.ts'
+import { readModel } from './visuals/load.ts'
+import type { Look } from './visuals/load.ts'
 
 const AGAIN_MS = 5_000, TURN_DEG_PER_S = 14
 const STATUS = Color.fromCssColorString('#5fe08a')
@@ -53,30 +54,30 @@ function start({ pack, map, serverNow }: AirportReply): void {
   turntable.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // ---------------------------------------------------------------- the chosen model, and the one that is drawn meanwhile
-  interface Coming { model: UsableModel; loaded?: LoadedModel; failed: boolean }
-  let chosen: UsableModel | undefined, coming: Coming | undefined, drawn: LoadedModel | undefined
+  interface Coming { model: UsableModel; loaded?: Look; failed: boolean }
+  let chosen: UsableModel | undefined, coming: Coming | undefined, drawn: Look | undefined
 
   function want(model: UsableModel | undefined): void {
-    if (coming?.loaded) primitives.remove(coming.loaded.cesium)
+    if (coming?.loaded) primitives.remove(coming.loaded.model)
     coming = undefined
     if (!model) return
     const mine: Coming = coming = { model, failed: false }
     const failed = (error: unknown): void => { mine.failed = true; console.warn(`The model "${mine.model.id}" cannot be loaded.`, error) }
-    loadModel(mine.model).then((loaded) => {
-      if (coming !== mine) { loaded.cesium.destroy(); return }
-      loaded.cesium.errorEvent.addEventListener(failed) // some faults show only when it is about to be drawn
-      primitives.add(loaded.cesium)
+    readModel(mine.model, 'near').then((loaded) => {
+      if (coming !== mine) { loaded.model.destroy(); return }
+      loaded.model.errorEvent.addEventListener(failed) // some faults show only when it is about to be drawn
+      primitives.add(loaded.model)
       mine.loaded = loaded
     }).catch(failed)
   }
-  function draw(next: LoadedModel | undefined): void {
-    if (drawn) primitives.remove(drawn.cesium)
-    if (next && next.model.id !== drawn?.model.id) lookAt(next.model)
+  function draw(next: Look | undefined): void {
+    if (drawn) primitives.remove(drawn.model)
+    if (next && next.from.id !== drawn?.from.id) lookAt(next.from)
     drawn = next
     dots.removeAll()
     names.removeAll()
     gear.disabled = !next?.hasGear
-    for (const { name, at } of next ? pointsOf(next.model) : []) {
+    for (const { name, at } of next ? pointsOf(next.from) : []) {
       const position = new Cartesian3(...at), always = { disableDepthTestDistance: Number.POSITIVE_INFINITY }
       dots.add({ position, color: Color.YELLOW, pixelSize: 7, ...always })
       names.add({ position, text: name, font: '12px sans-serif', style: LabelStyle.FILL_AND_OUTLINE, outlineWidth: 3, pixelOffset: new Cartesian2(8, -8), ...always })
@@ -88,17 +89,18 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const now = clock.now(), elapsedMs = Math.max(0, now - before)
     before = now
     if (!chosen || coming?.failed) draw(undefined)
-    else if (coming?.loaded?.cesium.ready) {
+    else if (coming?.loaded?.model.ready) {
       draw(coming.loaded)
       coming = undefined
     }
     showState()
     if (!drawn) return
     if (turntable.checked) headingDeg = (headingDeg + TURN_DEG_PER_S * elapsedMs / 1000) % 360
-    const frame = drawn.place(place, headingDeg)
-    drawn.cesium.show = true
-    drawn.setStatus(STATUS)
-    drawn.setGear(gear.checked)
+    const frame = standAt(place, headingDeg, 0, [1, 1, 1])
+    drawn.place(frame)
+    drawn.model.show = true
+    drawn.status(STATUS)
+    drawn.gear(gear.checked)
     drawn.spin(now)
     dots.show = names.show = showPoints.checked
     dots.modelMatrix = names.modelMatrix = frame
@@ -129,7 +131,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
 
   function choose(model: UsableModel | undefined): void {
     chosen = model
-    if (model?.baseUrl !== (coming?.model ?? drawn?.model)?.baseUrl || coming?.failed) want(model)
+    if (model?.baseUrl !== (coming?.model ?? drawn?.from)?.baseUrl || coming?.failed) want(model)
     for (const button of buttons.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.model === model?.id))
     showState()
     describe(model)

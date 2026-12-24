@@ -31,7 +31,8 @@ function create(scene: Scene, store: SceneStore) {
   const aircraft = new Map<AircraftId, Lines>()
   let shownAt: Ms = 0
 
-  const add = (to: PolylineCollection, width: number, colour: Color): Polyline => to.add({ width, material: Material.fromType('Color', { color: colour }), show: false }) as Polyline
+  // A colour of its own for each line: Cesium keeps the object it is given, and paint() writes into it.
+  const add = (to: PolylineCollection, width: number, colour: Color): Polyline => to.add({ width, material: Material.fromType('Color', { color: colour.clone() }), show: false }) as Polyline
   const paint = (line: Polyline, colour: Color, opacity: number): void => { Color.clone(colour, colourOf(line)).alpha = opacity }
 
   // ---------------------------------------------------------------- trails

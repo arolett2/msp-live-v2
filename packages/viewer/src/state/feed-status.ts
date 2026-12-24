@@ -41,8 +41,8 @@ export function feedStatus(state: StoreState, now: Ms): FeedStatus {
   const age = lastOkAt === undefined ? undefined : Math.max(0, now - lastOkAt)
   const errors = sources.flatMap(({ name, state, lastError }) => lastError && (state === 'failing' || state === 'resting') ? [`${name} ${sourceErrorWords(lastError)}`] : []).join(', ')
   const suspect = sources.filter(({ clockSuspect }) => clockSuspect).map(({ name }) => `the clock of ${name} seems wrong`)
-  // While it tries again the connection is 'connecting', and the server is as lost as before.
-  const lost = connection.state === 'lost' || (connection.state === 'connecting' && live !== undefined)
+  // It stays 'lost' while it tries again. 'connecting' is a page or a hidden tab that has just been opened.
+  const lost = connection.state === 'lost'
   const down = lost || (live !== undefined && !live.positions.ok)
 
   let level: FeedStatus['level'], text: string

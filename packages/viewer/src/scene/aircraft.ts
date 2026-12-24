@@ -10,6 +10,7 @@ import { originHeight } from '@msp-live/motion'
 import type { DrawnPose } from '@msp-live/motion'
 import type { SceneStore } from '../state/store.ts'
 import type { DrawnAircraft } from '../testing/surface.ts'
+import type { Look } from '../visuals/load.ts'
 import { inWorld, standAt } from './aircraft-frame.ts'
 import { createAircraftLights } from './aircraft-lights.ts'
 import type { Lit } from './aircraft-lights.ts'
@@ -20,7 +21,7 @@ import type { LayerFrame, PickId, SceneLayer } from './layers.ts'
 import { MODEL_MIN_PX, lod, smallnessOf } from './lod.ts'
 import type { Lod } from './lod.ts'
 import { createModels } from './models.ts'
-import type { Look, Wish } from './models.ts'
+import type { Wish } from './models.ts'
 
 const SELECTED_ICON = 1.2              // times as large
 const LOAD_FROM_PX = 12                // about twice as far away as a model is first drawn

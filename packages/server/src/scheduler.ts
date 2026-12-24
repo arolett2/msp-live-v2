@@ -292,7 +292,8 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     }
     if (batch) {
       r.dataAt = batch.readAt ?? now
-      r.rejectedRows = batch.rejected && { count: batch.rejected.count, at: now, sample: clean(batch.rejected.sample, r) }
+      // Kept after a clean reply, with its time: the page shows it for 15 s, and the next reply comes after 2 s.
+      if (batch.rejected) r.rejectedRows = { count: batch.rejected.count, at: now, sample: clean(batch.rejected.sample, r) }
     }
     const { id, mode } = r.setup.source, delivers = batch !== undefined && mode !== 'lookup'
     refresh(delivers)

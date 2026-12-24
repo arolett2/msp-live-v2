@@ -52,7 +52,8 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | --- | --- | --- |
 | `main.ts` | Entry of `/`: fetches `/airport`, makes everything, wires it | `js/main.js` |
 | `main-ground.ts`, `main-models.ts` | Entries of the other two pages | `js/ground.js`; new |
-| `api.ts` | API v1 calls | `js/source.js`, `js/routes.js` |
+| `api.ts` | API v1 calls; `createDevClock` for tests | `js/source.js`, `js/routes.js` |
+| `parts.ts` | What the parts of the page share; each takes a `Pick` of it. `afterFrame` runs after a frame, `waits` holds what `settled()` waits for | new |
 | `state/clock.ts` | Server time in the browser; the replay's playhead | `js/clock.js` |
 | `state/store.ts` | All shared state | `js/traffic.js:11-38` |
 | `state/stream.ts` | Stream, reconnection, hidden tab | `js/source.js`, `js/main.js` end |
@@ -60,7 +61,10 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `state/feed-status.ts` | Status line and banner words | `js/ui/status.js:38-83` |
 | `state/filters.ts` | One answer to "is it shown" | `js/filters.js` |
 | `state/list.ts` | List order and empty messages | `js/ui/list.js:14-48`, `js/ui/empty.js` |
-| `state/links.ts`, `state/storage.ts` | The `#` address; what the browser remembers | `js/ui/deeplink.js`, `js/night.js:22-25` |
+| `state/wanted.ts` | Asks for the watched aircraft at once and every 30 s | `js/routes.js` |
+| `state/selection.ts` | `selectAircraft`: choosing one, the same from map, list, link and panel | `js/main.js` |
+| `state/details.ts` | The lines of the details panel | `js/flight.js` |
+| `state/links.ts`, `state/storage.ts` | The `#` address, kept by `startAddress`; what the browser remembers | `js/ui/deeplink.js`, `js/night.js:22-25` |
 | `replay/controller.ts` | Replay into the store; fetching 30 min pieces; offers | `js/replay.js:140-291`, `js/history-frames.js` |
 | `replay/messages.ts` | Imported messages | `js/flightbook.js:41-80` |
 | `scene/cesium.ts` | The widget: options, light, imagery from `MapSetup` | `js/scene.js` |
@@ -74,17 +78,22 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `scene/trails.ts` | Slot `trails`: draws trails from `store.trails`, stems, streaks | `js/motion.js:31-54,320-332`, `js/replay.js:83-125` |
 | `scene/labels.ts`, `scene/declutter.ts` | Slot `labels`: aircraft labels, signs, gate names, ring labels, badge; the pure choice of which to draw | `js/labels.js`, `js/declutter.js` |
 | `scene/lod.ts` | Icon or model, and size | `js/lod.js` |
+| `scene/models.ts`, `icons.ts`, `colours.ts`, `aircraft-frame.ts`, `aircraft-lights.ts` | Helpers of the aircraft layer: which model each has and changing it, icon pictures, status colours (frozen: Cesium keeps colours by reference), axes of a model, lights | with `aircraft.ts` |
+| `scene/airport-shapes.ts` | Places and outlines of the drawn airport from the pack (pure) | `js/airport.js`, `js/night.js` |
 | `scene/pick.ts` | Hover and click | `js/main.js:51-100` |
 | `camera/pose.ts`, `camera/session.ts` | Camera units; save and restore round every camera | `js/demo/takeoff.js:74-103`, `js/demo/tour.js:62-90` |
-| `camera/views.ts` | View list, Close-up, Follow, Fly to, compass, zoom | `js/camera.js`, `js/ui/compass.js` |
+| `camera/views.ts` | View list, the next Close-up, how far a view is | `js/camera.js`, `js/ui/compass.js` |
+| `camera/move.ts`, `camera/path.ts` | Moves the camera for views, Follow, Close-up, Fly to, compass and zoom; the pure paths of its flights | `js/camera.js` |
 | `camera/shots.ts` | Moves the camera for a shot | `js/demo/shots.js` |
 | `camera/arrival.ts`, `takeoff.ts`, `tour.ts` | The rules of each camera (pure) | `js/demo/chase.js`, `takeoff.js`, `tour.js`, `director.js` |
 | `camera/run-arrival.ts`, `run-takeoff.ts`, `run-tour.ts` | Each camera running: rules, shots, captions, watch | the same |
-| `visuals/choose.ts`, `visuals/load.ts` | Which model; loading, fallback, live reload | `js/models.js:59-108` |
+| `visuals/choose.ts`, `visuals/load.ts` | Which model, its drawn size (`drawnSize`), its axes (`fromFile`), what it takes the place of (`replacedBy`); reading one file (`readModel`) | `js/models.js:59-108` |
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
-| `ui/layout.ts` | Wide, narrow, short; the free area | `js/ui/layout.js:1-54` |
+| `ui/elements.ts` | Finding and changing elements of the page | new |
+| `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
 | `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
+| `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
 | `testing/surface.ts`, `testing/expose.ts` | The types of `window.viewerTest`; the code behind it, loaded on demand | `js/debug.js` |
 
 A `ui/` file exports one function, `start<Name>(parts)`, which finds its elements by id, listens to the store and returns
@@ -94,8 +103,8 @@ nothing. UI files do not import each other, except `roving.ts`, `keyboard.ts` an
 Checked on 1.148.1 in headless Chromium: the ready-made `Cesium.js` does not start unless the page policy allows
 `unsafe-eval`, because the widgets in it build code from strings. The bundle works with
 `script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'`, and is 1.06 MB gzipped instead of 1.79 MB. So use
-`CesiumWidget`, never `Viewer`. `/cesium/` still serves `Workers`, `Assets`, `ThirdParty` and `Widgets`; a small module
-imported first sets `CESIUM_BASE_URL`.
+`CesiumWidget`, never `Viewer`. `/cesium/` still serves `Workers`, `Assets`, `ThirdParty` and `Widgets`; esbuild's
+`define` sets `CESIUM_BASE_URL`. The tests' browser may reach only the test's own address, so not `localhost` either.
 
 ## 4. State and replay
 
@@ -207,8 +216,8 @@ Arrival, Takeoff and Tour each have a pure rules file and a runner. The runner a
 - `film.subject` lets motion coast (arrivals only). When the server drops that aircraft, motion keeps it up to 45 s, and
   the runner uses the last `Flight` it had. It is not in the list or the counts.
 - **The picture's centre.** While `film` is set the free area is the whole canvas and the shift is 0, because the controls are
-  away. It changes under the dip, so nothing slides. Otherwise the shift is horizontal only and eases with a time
-  constant of 0.12 s.
+  away. It changes under the dip, so nothing slides. Otherwise it is shifted both ways, to the
+  middle of the free part, and eases with a time constant of 0.12 s.
 - Order of offers: Arrival Cam: last recorded, simulated, watch. Takeoff Cam: watch, last recorded, simulated.
 - Takeoff Cam takes the selected aircraft first, if it can be filmed.
 - The runway is fixed when the camera starts and does not change through a gap.
@@ -240,6 +249,7 @@ server package. The tools import it from `@msp-live/server`; they do not start a
 | `readGlb(file)` | `packages/server/src/glb.ts` | Pure. Triangles, size box, nodes, materials |
 | `checkModel`, `checkMap` | `packages/model/src/validate.ts` | The JSON file alone |
 | `checkModelFile(model, facts, catalog)` | `tools/model-rules.ts` | Pure. The `.glb` against its JSON: size against the catalog, named parts present, units, nose direction. In plain words |
+| `genericOfCategory(category)` | `packages/engine/src/catalog.ts` | Pure. The generic shape for a category without a known type |
 | `guessModel(facts, type)` | `tools/model-rules.ts` | Pure. What `model:add` writes, and what it says it guessed |
 
 Order of equals: private, then `priority`, then folder name; `/visuals` is already in that order. What a model *fits* is
@@ -249,7 +259,7 @@ decided for each aircraft by `chooseModels`, which keeps that order inside each 
 | --- | --- | --- |
 | `npm run model:add -- file.glb --type A321 [--airline DAL] [--id name] [--private]` | `tools/model-add.ts` | Makes the folder, copies the file, writes `model.json`, prints guesses and problems. Refuses to overwrite. Without `--private`, asks for a licence with `--licence` |
 | `npm run model:check` | `tools/model-check.ts` | `findVisuals` and `checkModelFile` on every folder; one line each; exit 1 on an error |
-| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 33 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `shapes.ts` lists the 33. Ports `scripts/build-models.mjs`. Same input, same bytes |
+| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 33 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `airliner.ts` the airliners, `shapes.ts` lists the 33. Ports `scripts/build-models.mjs`. Same input, same bytes |
 
 The generator gives each model a material `status`, a node `gear`, wheels and lights in the new frame, and `spinParts` for
 rotors. `families.json` and `ring.glb` go: the first becomes each `model.json`, the second is drawn by the aircraft layer.
