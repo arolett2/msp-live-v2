@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -37,4 +37,13 @@ test('outside a git repository nobody waits', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'take-turns-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   assert.equal(await run(root, join(root, 'log')), '')
+})
+
+test('a folder inside a repository does not wait: a full run whose unit tests make a small one would wait for itself', { timeout: 20_000 }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'take-turns-')), inside = join(root, 'test-results/tmp/repository-1')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', root])
+  mkdirSync(inside, { recursive: true })
+  writeFileSync(join(root, '.git/verify-turn'), String(process.pid)) // the run that this one is a part of
+  assert.equal(await run(inside, join(root, 'log')), '')
 })
