@@ -3,16 +3,18 @@
 // What counts as a take-off is the engine's to say (packages/engine/src/takeoff.ts). A report comes every few seconds, so
 // the moment the wheels leave is never seen: it is known to lie between two reports, and the drawn rotation is an
 // estimate. A roll that slows down again is rejected, one that is not heard of again is lost: neither is a departure.
-import { airlineOf, typeFilterActive, typeFilterWords } from '@msp-live/engine/shared'
+import { typeFilterActive, typeFilterWords } from '@msp-live/engine/shared'
 import type { Catalog } from '@msp-live/engine/shared'
 import type { AircraftId, AirportPack, Flight, Movement, Ms } from '@msp-live/model'
-import { altitudeWords, createField, liftoffWords, localTimeWords, movementWords, routeWords } from '@msp-live/model'
+import { altitudeWords, createField, liftoffWords, movementWords } from '@msp-live/model'
 import type { DrawnPose } from '@msp-live/motion'
 import type { Filters } from '../state/filters.ts'
-import { addressOf, nameOf } from '../state/list.ts'
+import { nameOf } from '../state/list.ts'
+import { recordedOffer } from './arrival.ts'
 import type { Offer } from './arrival.ts'
 
 export type TakeoffShot = 'lineup' | 'roll' | 'rotation' | 'climb'
+export const TAKEOFF_SHOTS: readonly TakeoffShot[] = ['lineup', 'roll', 'rotation', 'climb']
 export interface DepartureChoice { aircraftId: AircraftId; runway: string; rank: 0 | 1 | 2 | 3 | 4 }
 
 const SEC = 1000
@@ -104,40 +106,15 @@ export function nextTakeoffStep({ shot, flight, pose, now, startedAt, climbAt = 
 
 /** Where the replay of a recorded take-off opens: 70 s before it, not before `since` + 5 s. Always at 1x. */
 export function takeoffReplayStart({ t, since }: Movement): Ms { return Math.max(t - LEAD_MS, since + 5 * SEC) }
-export function takeoffOffers(last: Movement | undefined, now: Ms, { timeZone }: AirportPack): Offer[] {
+export function takeoffOffers(last: Movement | undefined, now: Ms, pack: AirportPack): Offer[] {
   const offers: Offer[] = [{ id: 'watch', label: 'Watch for the next departure', note: 'Starts by itself when an aircraft lines up or starts its roll' }]
-  if (last && now - last.t < RECORDED_WITHIN_MS) {
-    const name = last.callsign ?? last.registration ?? addressOf(last.aircraftId)
-    offers.push({ id: 'last-recorded', label: `Replay last departure · ${localTimeWords(last.t, timeZone, 'clock')}`, note: `${name}, as recorded${last.simulated ? ' (simulated history)' : ''}` })
-  }
+  if (last && now - last.t < RECORDED_WITHIN_MS) offers.push(recordedOffer(last, 'departure', ', as recorded', pack))
   return [...offers, { id: 'simulated', label: 'Simulated departure', note: 'A scripted take-off, badged SIMULATED' }]
 }
 /** Above the offers: that there is nobody to film, and why the selected aircraft is not it. */
 export function noDepartureWords(selected: Flight | undefined, now: Ms, { types }: Filters, catalog: Catalog, { shortName }: AirportPack): string {
   const who = typeFilterActive(types) ? `No ${typeFilterWords(types, catalog)} aircraft` : 'No aircraft'
   return `${who} lined up or rolling on an ${shortName} runway right now.${selected ? ` ${nameOf(selected)} is ${whyNotDeparture(selected, now)}.` : ''}`
-}
-
-export type TakeoffPart = 'airline' | 'type' | 'route' | 'runway' | 'state' | 'altitude' | 'speed' | 'age' | 'estimate'
-/** The lower third. No height before it flies; always the age of the report that all of it comes from. */
-export function takeoffParts(flight: Flight, runway: string, now: Ms, pack: AirportPack): Partial<Record<TakeoffPart, string>> {
-  const { position, takeoff, route, callsign, typeCode } = flight, phase = takeoff?.phase, speedKt = position.groundSpeedKt ?? 0
-  const airline = (route.state === 'known' ? route.value.airline : undefined) ?? airlineOf(callsign?.value)
-  // Only a route that begins here can be the one it flies now.
-  const origin = route.state === 'known' && route.value.shows === 'route' ? route.value.origin : undefined
-  const isFromHere = origin !== undefined && (origin.iata === pack.iata || origin.icao === pack.icao)
-  const onSurface = position.ground === 'ground' || phase === 'roll' || phase === 'lineup', altitude = altitudeWords(position)
-  // The wheels leave between two reports: said from the fast part of the roll until the climb is well under way.
-  const isEstimate = (phase === 'roll' && speedKt >= 100) || (takeoff?.liftoff !== undefined && now - takeoff.liftoff.notAfter < 12 * SEC)
-  return {
-    ...(airline && { airline }), ...(typeCode && { type: typeCode.value }),
-    route: isFromHere ? routeWords(flight, pack).text : `from ${pack.shortName}`,
-    ...(runway && { runway: `Rwy ${runway} (inferred from its position)` }),
-    ...(onSurface ? { state: phase === 'lineup' ? 'lined up' : phase === 'roll' ? 'take-off roll' : phase === 'rejected' ? 'slowing on the runway' : 'on the runway' }
-      : altitude.label !== 'unknown' && { altitude: altitude.text }),
-    speed: `${Math.round(speedKt)} kt`, age: `report ${Math.round(Math.max(0, ageOf(flight, now)) / SEC)} s old`,
-    ...(isEstimate && { estimate: 'lift-off moment not observed: rotation drawn is an estimate' }),
-  }
 }
 
 export type TakeoffEnding = 'finished' | 'lost' | 'rejected' | 'abandoned' | 'holding'
