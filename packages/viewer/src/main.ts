@@ -6,7 +6,6 @@ import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
-import type { Rect } from './scene/declutter.ts'
 import { createFrameLoop } from './scene/frame.ts'
 import type { FrameInfo, FrameSteps } from './scene/frame.ts'
 import { createLayers } from './scene/layers.ts'
@@ -14,11 +13,19 @@ import type { SceneLayer } from './scene/layers.ts'
 import { openPrivate } from './scene/private.ts'
 import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
+import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
 import { isShown } from './state/filters.ts'
+import { createMemory } from './state/storage.ts'
 import { createStore } from './state/store.ts'
 import type { SceneStore, Traffic } from './state/store.ts'
 import { createStreamClient } from './state/stream.ts'
 import type { OpenStream, Page } from './state/stream.ts'
+import { startWanted } from './state/wanted.ts'
+import { byId } from './ui/elements.ts'
+import { startHelp } from './ui/help.ts'
+import { freeArea, panelRects, startLayout } from './ui/layout.ts'
+import { startStatus } from './ui/status.ts'
+import { startTypePicker } from './ui/type-picker.ts'
 
 const AGAIN_MS = 5_000                 // between attempts to get a reply the page cannot do without
 const CENTRE_S = 0.12                  // time constant of the slide of the picture's middle
@@ -38,7 +45,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const shown = { now: (): Ms => (store.state.replay ? replayClock.now() : clock.now()) }
 
   // ---------------------------------------------------------------- scene
-  const widget = openWidget(document.getElementById('scene')!, pack, map), cesium = openPrivate(widget), { scene } = widget
+  const widget = openWidget(byId('scene'), pack, map), cesium = openPrivate(widget), { scene } = widget
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sceneStore: SceneStore = {
     get state() { return store.state },
@@ -50,7 +57,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
       return flight !== undefined && isShown(flight, filters, catalog, selected)
     },
     footprints: new Map(),
-    coveredByPanels: [],
+    get coveredByPanels() { return panelRects() },
     get reducedMotion() { return lessMotion.matches },
   }
   const builtIn: SceneLayer[] = []
@@ -62,28 +69,31 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const { lighting } = store.state.ui
     return lighting === 'auto' ? nightFactor(sunElevationDeg(sky.at ?? now, pack.center.lat, pack.center.lon)) : lighting === 'night' ? 1 : 0
   }
-  const freeArea = (): Rect => ({ x: 0, y: 0, width: scene.canvas.clientWidth, height: scene.canvas.clientHeight })
-  let centreX: number | undefined
+  // The map fills the window, so places in the window are places on the canvas.
+  let centreX: number | undefined, filming = false
   function aim({ realElapsedMs }: FrameInfo): void {
-    const { clientWidth: width, clientHeight: height } = scene.canvas, { x, width: free } = freeArea()
-    const target = store.state.film ? width / 2 : x + free / 2, away = target - (centreX ?? target)
-    centreX = Math.abs(away) <= 0.25 ? target : target - away * Math.exp(-realElapsedMs / 1000 / CENTRE_S)
-    cesium.setPictureCentre(centreX, height / 2)
+    const { x, width } = freeArea(), target = x + width / 2, away = target - (centreX ?? target)
+    // A camera takes the controls away, and gives them back, behind a dip to black: nothing slides then.
+    const cut = filming !== (filming = store.state.film !== undefined)
+    centreX = cut || Math.abs(away) <= 0.25 ? target : target - away * Math.exp(-realElapsedMs / 1000 / CENTRE_S)
+    cesium.setPictureCentre(centreX, scene.canvas.clientHeight / 2)
   }
 
-  let known: Traffic | undefined, jump = false
+  const recovery = createRecoveryWatch()
+  let known: Traffic | undefined, jump = false, easeFast = false
   const steps: FrameSteps = {
     replay() {},
-    traffic() {
+    traffic({ serverNow }) {
       const { shown: next } = store
       if (stream.takeJump()) jump = true
+      easeFast = recovery.next(store.state, serverNow, jump)
       if (next === known) return
       if (next?.kind !== known?.kind) { motion.reset(); jump = true }
       if (next && next.flights !== known?.flights) motion.setFlights(next.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
       known = next
     },
-    motion({ now }) {
-      motion.step({ now, jump, easeFast: false, feedFailing: false })
+    motion({ now, serverNow }) {
+      motion.step({ now, jump, easeFast, feedFailing: feedStatus(store.state, serverNow).failing })
       jump = false
     },
     camera() { cesium.syncFollow() },
@@ -106,6 +116,15 @@ function start({ pack, map, serverNow }: AirportReply): void {
 
   // ---------------------------------------------------------------- the parts of the page
   const parts: Parts = { api, store, clock, replayClock, shown, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
+  const memory = createMemory(() => localStorage)
+  let { lighting = store.state.ui.lighting } = memory.read()
+  store.setUi({ lighting })
+  store.on('ui', () => { if (store.state.ui.lighting !== lighting) memory.write({ lighting: lighting = store.state.ui.lighting }) })
+  startWanted(parts)
+  startLayout(parts)
+  startStatus(parts)
+  startTypePicker(parts)
+  startHelp({ store, memory })
 
   // ---------------------------------------------------------------- the server
   let pretended: boolean | undefined
@@ -150,6 +169,13 @@ function start({ pack, map, serverNow }: AirportReply): void {
     } catch (error) { console.error('The list of models cannot be read.', error) }
   }
   const loaded = loadVisuals()
+  async function loadInfo(): Promise<void> {
+    try { store.set({ info: await api.info() }) } catch (error) {
+      console.error('Weather and links cannot be read. Trying again.', error)
+      clock.setTimer(() => void loadInfo(), AGAIN_MS)
+    }
+  }
+  void loadInfo()
   async function showTests(): Promise<void> {
     const { expose } = await import('./testing/expose.ts')
     expose({

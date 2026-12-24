@@ -38,16 +38,16 @@ test('a page on a held server starts held, moves in step with it, and glides or 
     await t.settled()
     t.setCamera({ heightM: 900, pitchDeg: -90 })
     await t.clock.advance(50)
-    const { lat, lon } = t.camera(), { x, y, width, height } = t.freeArea(), below = t.groundAt({ x: x + width / 2, y: y + height / 2 })!
+    const { lat, lon, pictureCentre } = t.camera(), { x, width } = t.freeArea(), below = t.groundAt(pictureCentre)!
     return {
       start, held, frames: samples.length, passed: t.clock.now - start, seq: first.seq, hidden, state: t.connection().state, opened, opens: t.counters().streamOpens,
-      errors: t.counters().errors, ids: t.ids().length, off: Math.hypot(below[0] - lon, below[1] - lat), back: t.project(below), middle: { x: x + width / 2, y: y + height / 2 },
+      errors: t.counters().errors, ids: t.ids().length, off: Math.hypot(below[0] - lon, below[1] - lat), back: t.project(below), middle: pictureCentre, aside: Math.abs(x + width / 2 - pictureCentre.x),
     }
   })
   assert.deepEqual([seen.start, seen.held, seen.frames, seen.passed], [Date.parse('2026-01-15T18:00:00Z'), true, 60, 7050])
   assert.ok(seen.seq! >= 1 && seen.ids > 5, `${seen.seq} messages, ${seen.ids} aircraft`)
   assert.deepEqual([seen.hidden, seen.state, seen.opened, seen.opens], ['paused', 'open', 1, 2])
-  assert.ok(seen.off < 1e-6 && Math.hypot(seen.back!.x - seen.middle.x, seen.back!.y - seen.middle.y) < 0.1, JSON.stringify(seen))
+  assert.ok(seen.off < 1e-6 && Math.hypot(seen.back!.x - seen.middle.x, seen.back!.y - seen.middle.y) < 0.1 && seen.aside < 1, `straight down is the middle of the free area: ${JSON.stringify(seen)}`)
   assert.deepEqual([seen.errors, consoleErrors, blocked], [[], [], []])
   assert.ok(tiles.length > 0, 'the map was asked for, and answered here')
   await page.evaluate(() => fetch('https://example.com/').catch(() => {}))
