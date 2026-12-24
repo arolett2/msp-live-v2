@@ -1,13 +1,13 @@
 diff --git a/packages/viewer/src/replay/controller.ts b/packages/viewer/src/replay/controller.ts
-index 2237c69..8b77e31 100644
+index 2237c69..0d51f6a 100644
 --- a/packages/viewer/src/replay/controller.ts
 +++ b/packages/viewer/src/replay/controller.ts
-@@ -90,7 +90,7 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
-   const isOf = (found: Found | undefined): HistoryRange['frames'][number] | undefined => found?.range.frames[found.index]
-   /** The newest frame at `at`, unless it is too old. */
-   function find({ pieces }: Recording, at: Ms): Found | undefined {
--    for (const start of [pieceOf(at), pieceOf(at) - PIECE_MS]) {
-+    for (const start of [pieceOf(at) - PIECE_MS, pieceOf(at)]) {
-       const range = pieces.get(start)?.range, index = range ? frameIndexAt(range, at) : -1
-       if (range && index >= 0) return at - range.frames[index]!.t < GAP_MS ? { range, index } : undefined
-     }
+@@ -77,7 +77,7 @@ export function createReplay({ store, clock, api, restarted = () => {} }: {
+   }
+   // Failing is no harm yet. It is tried again a minute later on the playhead's clock, and at the latest when it gets there.
+   function loadAhead(from: Recording, at: Ms): void {
+-    const times = [at + PIECE_MS]
++    const times = [pieceOf(at) + PIECE_MS - 1]
+     // The server forgets made-up traffic after half an hour, and would then make other traffic.
+     if (from.simulation) for (let t = from.from; t < from.to + PIECE_MS; t += PIECE_MS) times.push(t)
+     loadAll(from, times).catch(() => {})
