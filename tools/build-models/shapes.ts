@@ -5,6 +5,7 @@ import { a320 } from './a320.ts'
 import { b737 } from './b737.ts'
 import { crj } from './crj.ts'
 import { FIRST_TIPS, WIDE_TIPS, e175 } from './ejet.ts'
+import { a220 } from './a220.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -57,14 +58,6 @@ const a330 = (long: boolean, neo: boolean) => () => {
     windows: { from: 7.8, to: length - 7.4, pitch: 0.53, width: 0.27, height: 0.4 },
   })
 }
-const a220 = (length: number, main: number, wheelbase: number, lastWindow: number, doors: Doors) => () => airliner({
-  length, span: 35.1, width: 3.7, height: 3.7, belly: 1.5, nose: 'a220', noseLength: 5.0, tailLength: 7.2, tailUp: 0.55,
-  wing: { lead: main - 5.8, root: 5.8, tip: 1.25, sweep: 26, dihedral: 5, z: 0.5 },
-  engines: { x: [5.25], diameter: 2.3, length: 4.7, clear: 0.6, forward: 3.1 },
-  tail: { lead: length - 8.3, height: 6.0, root: 5.9, tip: 2.3, sweep: 37, plane: { lead: length - 6.2, z: 0.12 }, planeSpan: 11.6, planeRoot: 3.2, planeTip: 1.2, planeSweep: 32 },
-  gear: { main, nose: main - wheelbase, track: 6.7, mainR: 0.53, mainWidth: 0.37, noseR: 0.33, noseWidth: 0.22 },
-  doors, windows: { from: 6.2, to: lastWindow, pitch: 0.55, width: 0.3, height: 0.42 },
-})
 const b744 = () => airliner({
   length: 70.66, span: 64.44, width: 6.5, height: 7.0, belly: 2.6, nose: 'wide', noseLength: 9.5, tailLength: 15, tailUp: 0.4, hump: { to: 26, height: 2.3 },
   wing: { lead: 26.0, root: 14.5, tip: 4.0, sweep: 40, dihedral: 7, z: 0.9, tipStyle: 'canted', tipHeight: 1.8 },
@@ -234,8 +227,8 @@ export const BUNDLED: Bundled[] = [
   { id: 'a333', type: 'A333', build: a330(true, false) },
   { id: 'a338', type: 'A338', build: a330(false, true) },
   { id: 'a339', type: 'A339', build: a330(true, true) },
-  { id: 'bcs1', type: 'BCS1', build: a220(35.0, 17.6, 12.9, 29.4, [[4.9, 0.81, 1.83], [30.9, 0.76, 1.68]]) },
-  { id: 'bcs3', type: 'BCS3', build: a220(38.7, 19.8, 14.835, 33.1, [[4.9, 0.81, 1.83], [17.4, 0.51, 0.97], [34.6, 0.76, 1.68]]) },
+  { id: 'bcs1', type: 'BCS1', build: a220({ length: 35, main: 17.6, exits: [16.4] }) },
+  { id: 'bcs3', type: 'BCS3', build: a220({ length: 38.7, main: 19.55, exits: [17.4, 18.3] }) },
   { id: 'crj7', type: 'CRJ7', relatives: ['CRJ1', 'CRJ2'], build: crj({ length: 32.5, span: 23.2, main: 18.5, engine: 21.5, exits: [16.9] }) },
   { id: 'crj9', type: 'CRJ9', relatives: ['CRJX'], build: crj({ length: 36.2, span: 24.9, main: 20.8, engine: 25.2, exits: [18.3, 19.1] }) },
   { id: 'e75s', type: 'E75S', relatives: ['E170'], build: e175(26, FIRST_TIPS) },
