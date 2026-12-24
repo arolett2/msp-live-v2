@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { runProgram } from '../acceptance-run.ts'
+import { fileTimeoutMs, runProgram } from '../acceptance-run.ts'
 import { smallRepository, runTool } from './small-repository.ts'
 
 const PASSES = (id: string): string => `acceptance('${id}', 'passes', { samples: 1 }, (check) => { check.sample() })`
@@ -120,4 +120,18 @@ test('a row the page shows needs its browser file, and lists that disagree stop 
   assert.equal(wrong.code, 1)
   assert.match(wrong.output, /P-Z99/)
   assert.doesNotMatch(wrong.output, /PASS/)
+})
+
+test('the two long tests may take their time', () => {
+  assert.deepEqual(['PUB-4.browser', 'PERF-1.browser', 'PUB-1', 'API-6.browser'].map((name) => fileTimeoutMs(`tests/acceptance/${name}.test.ts`) / 60_000), [140, 75, 10, 10])
+})
+
+test('a program that is stopped takes along what it started in a group of its own', async () => {
+  const code = `const { pid } = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { detached: true, stdio: 'ignore' }); console.log(pid); setTimeout(() => {}, 60000)`
+  const { output, late } = await runProgram(process.execPath, ['-e', code], { cwd: '.', env: process.env, timeoutMs: 3000 })
+  assert.ok(late)
+  const pid = Number(output)
+  assert.ok(pid > 1, output)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  assert.throws(() => process.kill(pid, 0), /ESRCH/)
 })
