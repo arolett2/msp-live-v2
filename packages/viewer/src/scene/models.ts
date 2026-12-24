@@ -200,6 +200,9 @@ async function readModel(from: UsableModel, file: Look['file'], url: string, id:
       hasGear = (gltf.nodes ?? []).some(({ name }) => name === gearPart)
     },
   }) as Model
+  // Cesium would draw the sky round each model again every kilometre it flies, and read it back from the graphics card,
+  // which holds up the frame. The light it starts with will do for all.
+  model.environmentMapManager.enabled = false
   const spinning = spinParts.map(({ node }) => ({ node, angleDeg: 0 }))
   const matrix = new Matrix4(), turn = new Matrix4()
   let gearIsDown = true
