@@ -185,6 +185,9 @@ The first live run was left to the owner by the spec. The owner asked for it dur
 
 ## Not checked
 
+- **VIEW-8 failed twice on 2026-12-24 between 08:10 and 08:20**, each time because the test's first request to its own server was cut off
+  (`ECONNRESET`). The cause is not known. Right after it, the test passed 9 times in a row, and 1,235 fresh servers answered
+  their first request. Under a load above 50 it also fails because the made-up rush takes over 30 s.
 - **Another browser or system.** Safari, Edge, Linux and Node 24.
 - **In motion.** Nobody has watched a film, or the page for longer, beside the old app. Pictures were judged one by one.
 - **People who use a screen reader, or a trackpad.** Names and announcements were read from the page; wheels and keys were sent by a tool.
