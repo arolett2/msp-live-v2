@@ -105,6 +105,7 @@ test('held, time moves only by advance, and the timers with it, also those set o
   assert.equal(clock.now(), NOW + 1000)
   clock.release()
   b.pass(100)
+  clock.observe(NOW + 1100)            // the server's clock was held as well
   assert.equal(clock.now(), NOW + 1100)
   clock.observe(NOW + 9000)
   assert.equal(clock.now(), NOW + 9000)

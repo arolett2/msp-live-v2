@@ -35,7 +35,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const clock = createServerClock(time), replayClock = createReplayClock(clock)
   clock.observe(serverNow)
   const store = createStore(pack, map, createCatalog()), motion = createMotion(pack)
-  const shownNow = (): Ms => (store.state.replay ? replayClock.now() : clock.now())
+  const shown = { now: (): Ms => (store.state.replay ? replayClock.now() : clock.now()) }
 
   // ---------------------------------------------------------------- scene
   const widget = openWidget(document.getElementById('scene')!, pack, map), cesium = openPrivate(widget), { scene } = widget
@@ -75,12 +75,12 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const steps: FrameSteps = {
     replay() {},
     traffic() {
-      const { shown } = store
+      const { shown: next } = store
       if (stream.takeJump()) jump = true
-      if (shown === known) return
-      if (shown?.kind !== known?.kind) { motion.reset(); jump = true }
-      if (shown && shown.flights !== known?.flights) motion.setFlights(shown.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
-      known = shown
+      if (next === known) return
+      if (next?.kind !== known?.kind) { motion.reset(); jump = true }
+      if (next && next.flights !== known?.flights) motion.setFlights(next.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
+      known = next
     },
     motion({ now }) {
       motion.step({ now, jump, easeFast: false, feedFailing: false })
@@ -100,12 +100,12 @@ function start({ pack, map, serverNow }: AirportReply): void {
   for (const [name, step] of Object.entries(steps) as [keyof FrameSteps, FrameSteps[keyof FrameSteps]][]) {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
-  const frames = createFrameLoop({ shown: shownNow, server: clock.now }, steps)
+  const frames = createFrameLoop({ shown: shown.now, server: clock.now }, steps)
   scene.preRender.addEventListener(frames.run)
   scene.renderError.addEventListener((_: unknown, error: unknown) => failed('drawing')(error))
 
   // ---------------------------------------------------------------- the parts of the page
-  const parts: Parts = { api, store, clock, replayClock, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
+  const parts: Parts = { api, store, clock, replayClock, shown, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
 
   // ---------------------------------------------------------------- the server
   let pretended: boolean | undefined

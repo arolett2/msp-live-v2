@@ -3,7 +3,7 @@ import { Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, Math as Cesium
 import { notBuilt } from '@msp-live/model'
 import type { AircraftId, DevClockReply, DevClockRequest, Ms } from '@msp-live/model'
 import type { Parts } from '../parts.ts'
-import { imageDetail, readPose, setPose } from '../scene/cesium.ts'
+import { readPose, setPose } from '../scene/cesium.ts'
 import { LAYER_ORDER, plainLayer } from '../scene/layers.ts'
 import type { PickId, SceneLayer } from '../scene/layers.ts'
 import type { BrowserTime } from '../state/clock.ts'
@@ -27,7 +27,7 @@ const SETTLED_MS = 30_000
 const UNKNOWN_M = 37.6                 // an aircraft of an unknown type is taken for a common airliner
 
 export function expose(parts: TestParts): void {
-  const { store, clock, replayClock, widget, cesium, motion, layers, frames, time, sky } = parts
+  const { store, clock, shown, widget, cesium, motion, layers, frames, time, sky } = parts
   const { scene } = widget, { camera, canvas, globe } = scene
   let tilesPending = 0, settling = false
   globe.tileLoadProgressEvent.addEventListener((count: number) => { tilesPending = count })
@@ -157,7 +157,7 @@ export function expose(parts: TestParts): void {
     settled: () => settle(onItsWay),
     clock: {
       ...pageClock,
-      get now() { return store.state.replay ? replayClock.now() : clock.now() },
+      get now() { return shown.now() },
       get serverNow() { return pageClock.serverNow },
       get held() { return pageClock.held },
       setSky(at) { sky.at = at },
