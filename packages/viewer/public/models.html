@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aircraft models</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { display: grid; grid-template: minmax(0, 1fr) / 240px minmax(0, 1fr) 280px; }
+  aside { overflow-y: auto; padding: 12px; background: var(--bg-solid); }
+  h1, h2 { margin: 0 0 8px; font-size: 15px; }
+  h2 { margin-top: 16px; font-size: 10.5px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  #models { display: grid; gap: 4px; }
+  #models button { text-align: left; }
+  #models button[data-origin="private"]::after { content: " yours"; color: var(--accent); }
+  #models button[aria-pressed="true"]::after { color: inherit; }
+  #models button[data-state="failed"] { border-color: var(--bad); }
+  #scene { position: relative; min-width: 0; min-height: 0; }
+  #view, #modelState { position: absolute; z-index: 1; }
+  #view { left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 14px; padding: 6px 12px; }
+  #modelState { left: 12px; top: 12px; padding: 6px 12px; }
+  label:has(:disabled) { color: var(--dim); cursor: default; }
+  p, ul { margin: 0 0 6px; padding: 0; overflow-wrap: anywhere; }
+  li { list-style: none; margin-bottom: 4px; }
+  #modelPoints { font-variant-numeric: tabular-nums; }
+  #modelPoints span { float: right; color: var(--dim); }
+  #problems li[data-severity] { border-left: 3px solid var(--warn); padding-left: 8px; }
+  #problems li[data-severity="error"] { border-color: var(--bad); }
+  a { color: var(--accent); }
+  @media (max-width: 760px) {
+    html, body { height: auto; overflow: auto; }
+    body { grid-template: 60vh auto auto / minmax(0, 1fr); }
+    main { grid-row: 1; }
+    aside { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Aircraft models</h1>
+  <p><a href="/">Back to the map</a></p>
+  <div id="models" role="group" aria-label="Models"></div>
+</aside>
+<main id="scene" aria-label="The chosen model on a grid of 10 metre squares. Drag to turn it, scroll to zoom.">
+  <div id="modelState" class="card" role="status" hidden></div>
+  <div id="view" class="card">
+    <label><input type="checkbox" id="turntable" checked> Turn slowly</label>
+    <label><input type="checkbox" id="gearSwitch" checked disabled> Wheels down</label>
+    <label><input type="checkbox" id="showPoints"> Show wheels and lights</label>
+  </div>
+</main>
+<aside>
+  <h1 id="modelName"></h1>
+  <p id="modelCredit"></p>
+  <h2>Size</h2>
+  <p id="modelSize"></p>
+  <h2>Draws</h2>
+  <ul id="modelUses"></ul>
+  <p id="modelReplaces"></p>
+  <h2>Wheels and lights, metres to the left, up and forward</h2>
+  <ul id="modelPoints"></ul>
+  <h2>Problems</h2>
+  <ul id="problems"></ul>
+</aside>
+<script type="module" src="/main-models.js"></script>
+</body>
+</html>
