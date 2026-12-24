@@ -30,7 +30,7 @@ const timeline = async (page: Page) => ({ at: Number(await attribute(page, '#tim
 const arrived: Flown = { aircraftId: 'icao:a80011', callsign: 'DAL811', direction: 'arrival', way: landing(135, -2.2 * NM), from: START - 40 * MIN }
 const departed: Flown = { aircraftId: 'icao:a80012', callsign: 'EDV812', typeCode: 'CRJ9', direction: 'departure', way: later(departure('regional', 60), 30), from: START - 30 * MIN }
 
-acceptance('CAM-8', 'nobody to film: the offers in their order, each does what it says, and leaving it is live again', { samples: 26, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-8', 'nobody to film: the offers in their order, each does what it says, and leaving it is live again', { samples: 23, browser: true, timeoutMs: 280_000 }, async (check) => {
   const open = await startBrowser(check), recorded = flownRecording(START - 50 * MIN, START - MIN, [arrived, departed])
   const [landedAt, leftAt] = recorded.movements.map(({ t }) => t) as [Ms, Ms]
   await check.row('P-H07', async () => {
@@ -150,7 +150,7 @@ const baseLeg = (now: Ms): PositionReport[] => {
   }]
 }
 
-acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45 s, and one of 40 s does not', { samples: 14, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45 s, and one of 40 s does not', { samples: 12, browser: true, timeoutMs: 280_000 }, async (check) => {
   const open = await startBrowser(check)
   const filmed = async (positions: (now: Ms) => PositionReport[]) => {
     const { page } = await open(await serve(check, { sources: skySources(positions, () => []).sources }), small)

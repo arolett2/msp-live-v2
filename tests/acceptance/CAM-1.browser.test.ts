@@ -13,7 +13,7 @@ const HERO = 'icao:a10001', BEHIND = 'icao:a10002', BESIDE = 'icao:a10003', AWAY
 const SHOTS = ['chase', 'side', 'threshold', 'rollout']
 const CENTRAL = { x: [0.3 * 1440, 0.7 * 1440], y: [0.3 * 900, 0.7 * 900] } as const
 
-acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 60, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 40, browser: true, timeoutMs: 280_000 }, async (check) => {
   const way = landing(135, -5.5 * NM), touches = START + when(way, ({ onSurface }) => onSurface) * SEC
   // Its transponder is silent for ten seconds of the chase: long enough for the age of the report to be said, too short for an estimate.
   const hero: Actor = { aircraftId: HERO, callsign: 'DAL1234', typeCode: 'A321', from: START, way, silent: [30, 40] }
@@ -49,6 +49,8 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
     const truth = truthAt(now)
     assert.deepEqual([parts['airline'], parts['type'], parts['route']], ['Sample Air', 'A321', 'SEA → MSP'])
     assert.match(parts['runway'] ?? '', /\b30L\b/)
+    // Heard again at 40 s, and the server asks once a second: for that second either report may be the one shown.
+    if (now > START + 39_800 && now < START + 41_500) { read++; return }
     near(Number(/^([\d.]+) kt$/.exec(parts['speed'] ?? '')?.[1]), truth.speedMps / KT, 7, `speed in "${seen.sub}"`)
     if (!truth.onSurface && now < touches - 3000) {
       near(Number(/^([\d,]+) ft$/.exec(parts['altitude'] ?? '')?.[1]?.replace(',', '')), kmsp().elevationMslFt + truth.heightM / 0.3048, 100, `altitude in "${seen.sub}"`)

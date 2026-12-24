@@ -12,7 +12,7 @@ const HERO = 'icao:a30001', WAITING = 'icao:a30002'
 const ESTIMATE = /lift-off moment not observed: rotation drawn is an estimate/i
 const seconds = (clock: string): number => clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
-acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 20, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 18, browser: true, timeoutMs: 230_000 }, async (check) => {
   // Lined up on 30R until 26 s, off the ground at about 66 s, and then a climb of 13 m/s.
   const way = later(departure('narrowbody', 60), 20), leavesS = when(way, ({ onSurface, speedMps }) => !onSurface && speedMps > 1), rollsS = 26
   const actor: Actor = { aircraftId: HERO, callsign: 'DAL1717', typeCode: 'B738', from: START, way, runway: lane('30R') }

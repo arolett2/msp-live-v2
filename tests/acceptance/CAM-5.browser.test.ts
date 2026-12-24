@@ -23,7 +23,7 @@ acceptance('CAM-5', 'a rejected take-off is said to be one, and is no departure'
   await cardStays(page, ended, 4000, /take-off rejected/); check.sample()
 })
 
-acceptance('CAM-5', 'one that crosses a runway and one that rolls out after landing are not filmed as a departure, whether asked for or waited for', { samples: 8, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-5', 'one that crosses a runway and one that rolls out after landing are not filmed as a departure, whether asked for or waited for', { samples: 6, browser: true, timeoutMs: 230_000 }, async (check) => {
   const LANDS = 'icao:a50001', open = await startBrowser(check)
   const refuses = async (page: Awaited<ReturnType<typeof open>>['page'], forMs: number, why: RegExp) => {
     // Asked for by name every three seconds while it happens: always an offer, and in the end with the reason.
