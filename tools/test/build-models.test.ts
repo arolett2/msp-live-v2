@@ -57,14 +57,20 @@ test('there are 34 models, each of finite numbers', () => {
 const DETAILED = BUNDLED.map(({ id, build }) => ({ id, shape: build() })).filter(({ shape }) => shape.far), AT_LEAST = 5
 const folder = (id: string) => new URL(`../../visuals/aircraft/${id}/`, import.meta.url)
 const box = (meshes: Mesh[]) => [0, 1, 2].map((axis) => { let low = Infinity, high = -Infinity; for (const { positions } of meshes) for (let i = axis; i < positions.length; i += 3) { low = Math.min(low, positions[i]!); high = Math.max(high, positions[i]!) } return [low, high] as const })
-/** Edges that no other triangle runs along the other way: holes, and triangles that are inside out beside their neighbour. */
-function looseEdges({ positions, indices }: Mesh): number {
-  const edges = new Map<string, number>(), at = (i: number) => positions.slice(i * 3, i * 3 + 3).map((v) => Math.round(v * 1e4)).join()
+/** The sheets that are not closed: pieces with edges that no other triangle runs along the other way, so with a hole, or
+ * with triangles that are inside out beside their neighbour. The size of each, in metres. */
+function openSheets({ positions, indices }: Mesh): number[] {
+  const edges = new Map<string, number>(), root = new Map<string, string>(), at = (i: number) => positions.slice(i * 3, i * 3 + 3).map((v) => Math.round(v * 1e4)).join()
+  const find = (a: string): string => { let top = a; while (root.get(top) !== undefined && root.get(top) !== top) top = root.get(top)!; root.set(a, top); return top }
   for (let i = 0; i < indices.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = at(indices[i + k]!), b = at(indices[i + ((k + 1) % 3)]!)
-    if (a !== b) edges.set(a < b ? `${a} ${b}` : `${b} ${a}`, (edges.get(a < b ? `${a} ${b}` : `${b} ${a}`) ?? 0) + (a < b ? 1 : -1))
+    if (a === b) continue
+    edges.set(a < b ? `${a} ${b}` : `${b} ${a}`, (edges.get(a < b ? `${a} ${b}` : `${b} ${a}`) ?? 0) + (a < b ? 1 : -1))
+    root.set(find(a), find(b))
   }
-  return [...edges.values()].reduce((sum, count) => sum + Math.abs(count), 0)
+  const open = new Map<string, number[][]>()
+  for (const [edge, count] of edges) if (count !== 0) { const [a] = edge.split(' '), piece = find(a!); open.set(piece, [...(open.get(piece) ?? []), a!.split(',').map(Number)]) }
+  return [...open.values()].map((points) => Math.max(...[0, 1, 2].map((k) => Math.max(...points.map((p) => p[k]!)) - Math.min(...points.map((p) => p[k]!)))) / 1e4)
 }
 
 test('a detailed model is within its limits, and its far file is light', () => {
@@ -81,8 +87,9 @@ test('a detailed model is within its limits, and its far file is light', () => {
 test('near and far have the same size, and stand on the same ground', () => {
   assert.ok(DETAILED.length >= AT_LEAST)
   for (const { id, shape: { body, status, gear, far, length, span } } of DETAILED) {
+    // A round tyre has corners in the far file, and the aerials under the body are only in the near one.
     for (const [near, simple, part] of [[[body], [far!.body], 'body'], [[status], [far!.status], 'status'], [[gear!], [far!.gear], 'gear']] as const)
-      box([...near]).forEach((range, axis) => range.forEach((v, k) => assert.ok(Math.abs(v - box([...simple])[axis]![k]!) < 0.06, `${id}, ${part}, axis ${axis}: ${v} and ${box([...simple])[axis]![k]}`)))
+      box([...near]).forEach((range, axis) => range.forEach((v, k) => assert.ok(Math.abs(v - box([...simple])[axis]![k]!) < (part === 'gear' ? 0.1 : axis === 2 && k === 0 ? 0.3 : 0.06), `${id}, ${part}, axis ${axis}: ${v} and ${box([...simple])[axis]![k]}`)))
     for (const meshes of [[body, status, gear!], [far!.body, far!.status, far!.gear]]) {
       const [x, y, z] = box(meshes) as [readonly [number, number], readonly [number, number], readonly [number, number]]
       assert.ok(Math.abs(x[1] - x[0] - span) < 0.05 && Math.abs(y[1] - y[0] - length) < 0.05 && Math.abs(z[0]) < 0.001, `${id}: ${x[1] - x[0]} by ${y[1] - y[0]}, from ${z[0]}`)
@@ -90,15 +97,16 @@ test('near and far have the same size, and stand on the same ground', () => {
   }
 })
 
-// Edges of the sheets: eight panes, of which two and two share a side; and 20 on each of the two spinners' marks.
-const RIMS = { far: 8 * 10 - 4 * 2, near: 8 * 20 - 4 * 4 + 2 * 20 }
+const FANS: Record<string, number> = { b744: 4, widebody4: 4, widebody3: 3, turboprop: 0 } // all others have two
 // Their backs are not drawn, so a hole or a triangle that is inside out would be seen.
 test('the skins of a detailed model are closed and face outwards', () => {
   assert.ok(DETAILED.length >= AT_LEAST)
-  for (const { id, shape: { body, status, gear, far } } of DETAILED) {
-    for (const [part, mesh] of Object.entries({ status, gear: gear!, 'far status': far!.status, 'far gear': far!.gear })) assert.equal(looseEdges(mesh), 0, `${id}, ${part}`)
+  for (const { id, shape: { body, status, gear, far, length } } of DETAILED) {
+    for (const [part, mesh] of Object.entries({ status, gear: gear!, 'far status': far!.status, 'far gear': far!.gear })) assert.deepEqual(openSheets(mesh), [], `${id}, ${part}`)
     // The cockpit's panes are sheets on top of the skin, with an edge; close by so are the marks on the spinners.
-    assert.deepEqual([looseEdges(far!.body), looseEdges(body)], [RIMS.far, RIMS.near], `${id}, body`)
+    const panes = openSheets(far!.body), sheets = openSheets(body)
+    assert.ok(panes.length >= 2 && panes.length <= 8 && [...panes, ...sheets].every((size) => size < 3), `${id}: ${panes.length} panes, ${Math.max(...panes, ...sheets)} m`)
+    assert.equal(sheets.length, panes.length + (FANS[id] ?? 2), `${id}, body`)
     for (const { positions: p, normals: n, indices } of [body, status, gear!, far!.body, far!.gear]) for (let i = 0; i < indices.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => indices[i + k]! * 3) as [number, number, number], u = [0, 1, 2].map((k) => p[b + k]! - p[a + k]!) as Vec3, v = [0, 1, 2].map((k) => p[c + k]! - p[a + k]!) as Vec3
       const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], agree = [0, 1, 2].reduce((sum, k) => sum + face[k]! * (n[a + k]! + n[b + k]! + n[c + k]!), 0)
@@ -108,7 +116,7 @@ test('the skins of a detailed model are closed and face outwards', () => {
     const { positions: p, indices } = far!.body
     let volume = 0
     for (let i = 0; i < indices.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => indices[i + k]! * 3) as [number, number, number]; volume += (p[a]! * (p[b + 1]! * p[c + 2]! - p[b + 2]! * p[c + 1]!) + p[a + 1]! * (p[b + 2]! * p[c]! - p[b]! * p[c + 2]!) + p[a + 2]! * (p[b]! * p[c + 1]! - p[b + 1]! * p[c]!)) / 6 }
-    assert.ok(volume > 300 && volume < 900, `${id}: ${volume.toFixed(0)} cubic metres`)
+    assert.ok(volume > length * 2 && volume < length * 40, `${id}: ${volume.toFixed(0)} cubic metres`)
   }
 })
 

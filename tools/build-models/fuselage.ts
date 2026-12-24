@@ -5,15 +5,19 @@ import { cap, closed, facing, sheet, triangle } from './skin.ts'
 import type { Finish, Point, Shell, Vec2 } from './skin.ts'
 
 /** The outline at one place, in metres from the middle of the cabin: crown, keel, half the width, and the height at
- * which it is widest. */
-export type Outline = [place: number, crown: number, keel: number, half: number, widest: number]
+ * which it is widest. `pinch`: the share by which it is narrower than an ellipse where an upper deck stands on it. */
+export type Outline = [place: number, crown: number, keel: number, half: number, widest: number, pinch?: number]
 export interface BodyPlan {
   length: number; belly: number /* above the ground */; height: number
+  over?: number                        // how far the fin or the tailplane reaches behind the end of the body
   nose: Outline[]                      // `place` from the tip of the nose; the last one is the cabin
   tail: Outline[]                      // `place` from the end of the tail, the first one there
 }
+/** The y of the tip of the nose. */
+export const frontOf = ({ length, over = 0 }: BodyPlan): number => (length + over) / 2
 export interface Body {
-  length: number; middle: number       // the height of the middle of the cabin above the ground
+  length: number; front: number        // the y of the tip of the nose: 0 is halfway along the whole aircraft
+  middle: number       // the height of the middle of the cabin above the ground
   /** `turn`: 0 at the crown, 1 at the keel. On the right-hand side. */
   at(station: number, turn: number): Vec3
   turnAt(station: number, z: number): number // z above the ground
@@ -33,26 +37,28 @@ export function curve(xs: number[], ys: number[]): (x: number) => number {
   }
 }
 
-export function createBody({ length, belly, height, nose, tail }: BodyPlan): Body {
-  const middle = belly + height / 2, noseEnd = nose.at(-1)![0], tailStart = length - tail.at(-1)![0]
+const waist = (up: number, pinch: number): number => (up > 0 && pinch ? 1 - pinch * Math.sin(Math.PI * Math.min(1, up) ** 1.3) ** 2 : 1)
+
+export function createBody(plan: BodyPlan): Body {
+  const { length, belly, height, nose, tail } = plan, front = frontOf(plan), middle = belly + height / 2, noseEnd = nose.at(-1)![0], tailStart = length - tail.at(-1)![0]
   // Along the root of the distance a round nose is a straight line, so few points draw it.
-  const front = [1, 2, 3, 4].map((k) => curve(nose.map(([s]) => Math.sqrt(s)), nose.map((o) => o[k]!))), back = [1, 2, 3, 4].map((k) => curve(tail.map(([s]) => s), tail.map((o) => o[k]!)))
-  const outline = (s: number): number[] => (s <= noseEnd ? front.map((of) => of(Math.sqrt(Math.max(0, s)))) : back.map((of) => of(Math.min(length - tailStart, length - s))))
+  const fore = [1, 2, 3, 4, 5].map((k) => curve(nose.map(([s]) => Math.sqrt(s)), nose.map((o) => o[k] ?? 0))), aft = [1, 2, 3, 4, 5].map((k) => curve(tail.map(([s]) => s), tail.map((o) => o[k] ?? 0)))
+  const outline = (s: number): number[] => (s <= noseEnd ? fore.map((of) => of(Math.sqrt(Math.max(0, s)))) : aft.map((of) => of(Math.min(length - tailStart, length - s))))
   const at = (s: number, turn: number): Vec3 => {
-    const [crown, keel, half, widest] = outline(s) as [number, number, number, number], a = turn * Math.PI, c = Math.cos(a)
-    return [half * Math.sin(a), length / 2 - s, middle + widest + c * (c > 0 ? crown - widest : widest - keel)]
+    const [crown, keel, half, widest, pinch] = outline(s) as [number, number, number, number, number], a = turn * Math.PI, c = Math.cos(a)
+    return [half * Math.sin(a) * waist(c, pinch), front - s, middle + widest + c * (c > 0 ? crown - widest : widest - keel)]
   }
   const turnAt = (s: number, z: number): number => {
     const [crown, keel, , widest] = outline(s) as [number, number, number, number], up = z - middle - widest
     return Math.acos(Math.max(-1, Math.min(1, up / (up > 0 ? crown - widest : widest - keel)))) / Math.PI
   }
   return {
-    length, middle, at, turnAt, crownAt: (s) => middle + outline(s)[0]!,
+    length, front, middle, at, turnAt, crownAt: (s) => middle + outline(s)[0]!,
     stationAt(x, z) {
       let low = 0, high = noseEnd
       for (let i = 0; i < 40; i++) {
-        const s = (low + high) / 2, [crown, keel, half, widest] = outline(s) as [number, number, number, number], up = z - middle - widest
-        if ((x / half) ** 2 + (up / (up > 0 ? crown - widest : widest - keel)) ** 2 < 1) high = s; else low = s
+        const s = (low + high) / 2, [crown, keel, half, widest, pinch] = outline(s) as [number, number, number, number, number], up = z - middle - widest, share = up / (up > 0 ? crown - widest : widest - keel)
+        if ((x / half / waist(share, pinch)) ** 2 + share ** 2 < 1) high = s; else low = s
       }
       return high
     },

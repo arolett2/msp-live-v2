@@ -1,4 +1,4 @@
-// Writes the 34 bundled aircraft models: node tools/build-models/index.ts
+// Writes the 34 bundled aircraft models, or only those named: node tools/build-models/index.ts [a320 b738 ...]
 // No downloads and no measured drawings: every shape comes from the numbers in shapes.ts. The same input gives the same
 // bytes, in the repository that this script is in.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -41,7 +41,9 @@ function partsOf(shape: Drawn, livery = LIVERY): Part[] {
     ...(shape.rotor ? [{ name: 'rotor', at: shape.rotor.at, meshes: [{ mesh: shape.rotor.mesh, material: LIVERY }] }] : [])]
 }
 
+const named = process.argv.slice(2)
 for (const bundled of BUNDLED) {
+  if (named.length > 0 && !named.includes(bundled.id)) continue
   const shape = bundled.build(), { far, picture } = shape, dir = fileURLToPath(new URL(`../../visuals/aircraft/${bundled.id}/`, import.meta.url))
   mkdirSync(dir, { recursive: true })
   const said = [['model.glb', shape, picture], ...(far ? [['far.glb', far, picture!.reduced(4)] as const] : [])] as [string, Drawn, Picture | undefined][]

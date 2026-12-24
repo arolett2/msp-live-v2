@@ -21,7 +21,7 @@ export interface Shape {
   wheels: { at: Vec3; main: boolean }[]
   lights: Record<'leftWing' | 'rightWing' | 'tail' | 'beacon' | 'landing', Vec3>
   // A detailed one: `body`, `status` and `gear` are for close by, `far` for the rest, and `picture` is on both.
-  far?: { body: Mesh; status: Mesh; gear: Mesh }
+  far?: { body: Mesh; status: Mesh; gear: Mesh; propellers?: Mesh }
   picture?: Picture
 }
 /** `type`: the one it is built for. `relatives`: close types that are drawn as this one, stretched. */

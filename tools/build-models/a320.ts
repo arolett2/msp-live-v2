@@ -1,4 +1,6 @@
-// The Airbus A320 family: one plan, longer or shorter before and behind the wing.
+// The Airbus A320 family: one plan, longer or shorter before and behind the wing. Its figures (length, span, height, body,
+// tail, track, wheelbase, engines) are from Airbus's web page of the A320ceo, Wikipedia, and the aircraft data file of
+// Jenkinson, Simpkin and Rhodes, "Civil Jet Aircraft Design". The stations of the nose wheel and the doors are not published there.
 import type { Shape } from './shapes.ts'
 import { jet } from './jet.ts'
 import type { JetPlan } from './jet.ts'
@@ -37,7 +39,7 @@ function plan({ length, ahead, neo, exits }: A320): JetPlan {
       flaps: { slats: [4.9, 6.7, 9.5, 12.3], from: 2.1, split: 6.4, to: 12.9 }, aileron: { from: 13.1, to: 16 }, tracks: [{ x: 7.1, length: 3.1 }, { x: 9.9, length: 2.7 }, { x: 12.9, length: 2.2 }],
     },
     fairing: { ahead: 1.9, behind: 2.3, wide: 1.99, high: 0.92, z: 2.5 },
-    engine: neo ? { x: 5.75, clear: 0.5, ahead: 4.1, radius: 1.225, fan: 1.0, cowl: 3.75, core: 1.15, blades: 20 } : { x: 5.75, clear: 0.56, ahead: 3.6, radius: 1.075, fan: 0.87, cowl: 3.3, core: 1.1, blades: 36 },
+    engines: [neo ? { x: 5.75, clear: 0.46, ahead: 4.1, radius: 1.28, fan: 1.0, cowl: 3.75, core: 1.15, blades: 20 } : { x: 5.75, clear: 0.56, ahead: 3.6, radius: 1.185, fan: 0.87, cowl: 3.34, core: 1.1, blades: 36 }],
     fin: { lead: length - 7.5, top: 11.76, root: 5.85, tip: 1.95, sweep: 40, fillet: 1.4, statusFrom: 0.42 },
     plane: { lead: length - 5.75, z: 4.66, span: 12.45, root: 3.95, tip: 1.35, sweep: 33, dihedral: 6 },
     gear: { main, nose: 5.07, track: 7.59, mainR: 0.585, mainWidth: 0.42, mainGap: 0.93, noseR: 0.38, noseWidth: 0.22, noseGap: 0.5 },
