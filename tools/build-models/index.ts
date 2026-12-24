@@ -7,6 +7,7 @@ import { createCatalog } from '@msp-live/engine/shared'
 import type { AircraftModel, Vec3 } from '@msp-live/model'
 import { toFile, writeGlb } from './glb.ts'
 import type { Material, Part } from './glb.ts'
+import type { Picture } from './picture.ts'
 import { BUNDLED } from './shapes.ts'
 import type { Bundled, Shape } from './shapes.ts'
 
@@ -20,7 +21,7 @@ const rounded = (at: Vec3): Vec3 => toFile(at).map((v) => Math.round(v * 1000) /
 function describe(bundled: Bundled, shape: Shape): AircraftModel {
   const { leftWing, rightWing, tail, beacon, landing } = shape.lights
   return {
-    modelVersion: 1, kind: 'aircraft', id: bundled.id, name: 'type' in bundled ? catalog.info(bundled.type).name : bundled.name, priority: -100, file: 'model.glb',
+    modelVersion: 1, kind: 'aircraft', id: bundled.id, name: 'type' in bundled ? catalog.info(bundled.type).name : bundled.name, priority: -100, file: 'model.glb', ...(shape.far ? { farFile: 'far.glb' } : {}),
     draws: 'type' in bundled ? [{ type: bundled.type, fit: 'exact' }, ...(bundled.relatives ?? []).map((type) => ({ type, fit: 'scaled' as const }))] : [{ type: `generic:${bundled.generic}`, fit: 'scaled' }],
     sizeM: { length: shape.length, span: shape.span },
     wheels: shape.wheels.map(({ at, main }) => ({ at: rounded(at), main })),
@@ -29,17 +30,25 @@ function describe(bundled: Bundled, shape: Shape): AircraftModel {
     credit: 'Made for this project by tools/build-models', licence: 'MIT',
   }
 }
-function partsOf(shape: Shape): Part[] {
-  const body: Part = { name: 'body', meshes: [{ mesh: shape.body, material: LIVERY }, { mesh: shape.status, material: STATUS }] }
+// The simple file of a detailed model has the same picture at a quarter of the size, so both have the same colours.
+const pictured = (picture: Picture): Material => ({ name: 'livery', metallic: 1, roughness: 1, pictures: { colour: picture.colourPng(), surface: picture.reduced(2).surfacePng() } })
+type Drawn = Pick<Shape, 'body' | 'status' | 'gear' | 'propellers' | 'rotor'>
+function partsOf(shape: Drawn, livery = LIVERY): Part[] {
+  const body: Part = { name: 'body', meshes: [{ mesh: shape.body, material: livery }, { mesh: shape.status, material: STATUS }] }
   if (shape.propellers) body.meshes.push({ mesh: shape.propellers, material: PROPELLER })
-  return [body, ...(shape.gear ? [{ name: 'gear', meshes: [{ mesh: shape.gear, material: LIVERY }] }] : []),
+  return [body, ...(shape.gear ? [{ name: 'gear', meshes: [{ mesh: shape.gear, material: livery }] }] : []),
     ...(shape.rotor ? [{ name: 'rotor', at: shape.rotor.at, meshes: [{ mesh: shape.rotor.mesh, material: LIVERY }] }] : [])]
 }
 
 for (const bundled of BUNDLED) {
-  const shape = bundled.build(), file = writeGlb(partsOf(shape)), dir = fileURLToPath(new URL(`../../visuals/aircraft/${bundled.id}/`, import.meta.url))
+  const shape = bundled.build(), { far, picture } = shape, dir = fileURLToPath(new URL(`../../visuals/aircraft/${bundled.id}/`, import.meta.url))
   mkdirSync(dir, { recursive: true })
-  writeFileSync(`${dir}model.glb`, file)
+  const said = [['model.glb', shape, picture], ...(far ? [['far.glb', far, picture!.reduced(4)] as const] : [])] as [string, Drawn, Picture | undefined][]
+  const sizes = said.map(([name, drawn, picture]) => {
+    const parts = partsOf(drawn, picture && pictured(picture)), file = writeGlb(parts)
+    writeFileSync(dir + name, file)
+    return `${(file.length / 1024).toFixed(0)} KB, ${parts.flatMap(({ meshes }) => meshes).reduce((sum, { mesh }) => sum + mesh.indices.length / 3, 0)} triangles`
+  })
   writeFileSync(`${dir}model.json`, `${JSON.stringify(describe(bundled, shape), null, 2)}\n`)
-  console.log(`${bundled.id.padEnd(11)} ${(file.length / 1024).toFixed(0)} KB`)
+  console.log(`${bundled.id.padEnd(11)} ${sizes.join('; far: ')}`)
 }

@@ -1,10 +1,12 @@
 // The 33 bundled models. 23 are built from one type's published dimensions; 10 are generic shapes, stretched to the
 // length and span of each type that has no model of its own.
 import type { Vec3 } from '@msp-live/model'
+import { a320 } from './a320.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, VEHICLE, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
 import type { Colour, Section } from './parts.ts'
+import type { Picture } from './picture.ts'
 
 export interface Shape {
   length: number; span: number
@@ -15,27 +17,16 @@ export interface Shape {
   rotor?: { mesh: Mesh; at: Vec3; turnsPerSecond: number }
   wheels: { at: Vec3; main: boolean }[]
   lights: Record<'leftWing' | 'rightWing' | 'tail' | 'beacon' | 'landing', Vec3>
+  // A detailed one: `body`, `status` and `gear` are for close by, `far` for the rest, and `picture` is on both.
+  far?: { body: Mesh; status: Mesh; gear: Mesh }
+  picture?: Picture
 }
 /** `type`: the one it is built for. `relatives`: close types that are drawn as this one, stretched. */
 export type Bundled = { id: string; build: () => Shape } & ({ type: string; relatives?: string[] } | { generic: string; name: string })
 
 type Doors = Airliner['doors']
-type Engines = Airliner['engines']
 
 // ---------------------------------------------------------------- one type each, at true size
-
-const CEO: Engines = { x: [5.75], diameter: 2.15, length: 4.4, clear: 0.56, forward: 2.6 }
-const NEO: Engines = { x: [5.75], diameter: 2.45, length: 4.9, clear: 0.5, forward: 3.0 }
-const a320 = (length: number, main: number, engines: Engines, lastWindow: number, doors: Doors) => () => airliner({
-  length, span: 35.8, width: 3.95, height: 4.14, belly: 1.88, nose: 'airbus', noseLength: 5.2, tailLength: 7.6, tailUp: 0.5,
-  wing: { lead: main - 6.3, root: 6.4, tip: 1.55, sweep: 27, dihedral: 5.1, z: 0.62, tipStyle: 'sharklet', tipHeight: 2.4 },
-  engines, tail: { lead: length - 8.6, height: 5.9, root: 5.7, tip: 2.0, sweep: 34, plane: { lead: length - 6.4, z: 0.1 }, planeSpan: 12.45, planeRoot: 3.3, planeTip: 1.3, planeSweep: 30 },
-  gear: { main, nose: 5.96, track: 7.59, mainR: 0.585, mainWidth: 0.42, noseR: 0.38, noseWidth: 0.25 },
-  doors, windows: { from: 7, to: lastWindow, pitch: 0.533, width: 0.24, height: 0.33 },
-})
-const A319: Doors = [[5.6, 0.81, 1.85], [14.3, 0.5, 0.95], [29.3, 0.81, 1.85]]
-const A320: Doors = [[5.6, 0.81, 1.85], [15.5, 0.5, 0.95], [16.3, 0.5, 0.95], [33.0, 0.81, 1.85]]
-const A321: Doors = [[5.6, 0.81, 1.85], [13.0, 0.81, 1.85], [27.5, 0.81, 1.85], [39.6, 0.81, 1.85]]
 
 const b737 = (length: number, main: number, lastWindow: number, doors: Doors, max = false) => () => airliner({
   length, span: max ? 35.9 : 35.8, width: 3.76, height: 4.01, belly: 1.25, nose: 'boeing', noseLength: 5.6, tailLength: 7.9, tailUp: max ? 0.4 : 0.62,
@@ -266,11 +257,11 @@ function vehicle(): Shape {
 }
 
 export const BUNDLED: Bundled[] = [
-  { id: 'a319', type: 'A319', relatives: ['A318'], build: a320(33.84, 17.0, CEO, 27.5, A319) },
-  { id: 'a320', type: 'A320', build: a320(37.57, 18.6, CEO, 31.3, A320) },
-  { id: 'a321', type: 'A321', build: a320(44.5, 22.9, CEO, 38.2, A321) },
-  { id: 'a20n', type: 'A20N', relatives: ['A19N'], build: a320(37.57, 18.6, NEO, 31.3, A320) },
-  { id: 'a21n', type: 'A21N', build: a320(44.5, 22.9, NEO, 38.2, A321) },
+  { id: 'a319', type: 'A319', relatives: ['A318'], build: a320({ length: 33.84, ahead: -1.6, neo: false, exits: [{ station: 14.3 }] }) },
+  { id: 'a320', type: 'A320', build: a320({ length: 37.57, ahead: 0, neo: false, exits: [{ station: 15.5 }, { station: 16.3 }] }) },
+  { id: 'a321', type: 'A321', build: a320({ length: 44.5, ahead: 4.27, neo: false, exits: [{ station: 13, full: true }, { station: 27.5, full: true }] }) },
+  { id: 'a20n', type: 'A20N', relatives: ['A19N'], build: a320({ length: 37.57, ahead: 0, neo: true, exits: [{ station: 15.5 }, { station: 16.3 }] }) },
+  { id: 'a21n', type: 'A21N', build: a320({ length: 44.5, ahead: 4.27, neo: true, exits: [{ station: 13, full: true }, { station: 27.5, full: true }] }) },
   { id: 'b737', type: 'B737', relatives: ['B734'], build: b737(33.6, 16.6, 28.9, B737) },
   { id: 'b738', type: 'B738', build: b737(39.5, 19.6, 34.8, B738) },
   { id: 'b739', type: 'B739', build: b737(42.1, 21.2, 37.4, B739) },

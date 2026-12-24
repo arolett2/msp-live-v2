@@ -262,7 +262,7 @@ decided for each aircraft by `chooseModels`, which keeps that order inside each 
 | --- | --- | --- |
 | `npm run model:add -- file.glb --type A321 [--airline DAL] [--id name] [--private]` | `tools/model-add.ts` | Makes the folder, copies the file, writes `model.json`, prints guesses and problems. Refuses to overwrite. Without `--private`, asks for a licence with `--licence` |
 | `npm run model:check` | `tools/model-check.ts` | `findVisuals` and `checkModelFile` on every folder; one line each; exit 1 on an error |
-| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 33 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `airliner.ts` the airliners, `shapes.ts` lists the 33. Ports `scripts/build-models.mjs`. Same input, same bytes |
+| `node tools/build-models/index.ts` | `tools/build-models/` | Writes the 33 bundled models, `priority: -100`. `glb.ts` writes files, `parts.ts` makes wings, wheels and bodies, `airliner.ts` the airliners, `shapes.ts` lists the 33. Ports `scripts/build-models.mjs`. Same input, same bytes The Airbus A320 family (`a320.ts`) is made by `jet.ts` instead: a detailed `model.glb` and a light `far.glb` from one plan, with a picture that `livery.ts` paints |
 
 The generator gives each model a material `status`, a node `gear`, wheels and lights in the new frame, and `spinParts` for
 rotors. `families.json` and `ring.glb` go: the first becomes each `model.json`, the second is drawn by the aircraft layer.
