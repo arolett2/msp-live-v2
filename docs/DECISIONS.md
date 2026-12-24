@@ -121,3 +121,9 @@
 | 117 | A view's tilt is the tilt at the place it looks at, as in the old app. VIEW-10 used to ask for it at the camera | Over 74 km the earth curves by 0.66°, so in Airspace the two differ. PAR-3P found it | Nothing |
 | 118 | Full runs of `verify` take turns between all worktrees; `--only` runs do not wait | Three at once made each other's tests run out of time | A much larger computer |
 | 119 | A browser test whose ID belongs to `verify:perf` opens a visible window; all others have none | Hidden windows are not drawn at the screen's pace | Nothing |
+| 120 | A recording that the Tour shows is opened before the cut and has 3 s to come and hold its aircraft; otherwise the next choice is taken | The old picture stays meanwhile, and nobody waits in the dark | Recordings that take longer to load |
+| 121 | A recorded arrival is not used by the Tour if the filters hide its aircraft | Automatic choices obey the filters | Nothing |
+| 122 | Without a landing in 20 minutes the Tour says "No landings seen in the last 20 minutes", not that no runway is in use | The server may have started just now | Nothing |
+| 123 | Whether parked aircraft overlap is judged by the built-in sizes; a type that only an installed model names counts as 30 m | The rule stays pure, and this only ranks subjects | Large types known only from models |
+| 124 | A camera asked for while the last one is being put back waits, and then chooses from the viewer's own traffic | It chose somebody from the last film's replay, whom it could then not find. A film whose aircraft is gone when it begins now ends with the reason | Nothing |
+| 125 | Within a beat the Tour may cut through the dark without a new entry in its record (`Film.dip`) | CAM-6 wants each beat in the record once, and P-H19 wants cuts to dip | Nothing |

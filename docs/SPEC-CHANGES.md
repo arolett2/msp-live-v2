@@ -54,6 +54,16 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 45 | P-B12: matching as in the old app, where a departure listed as departed is never matched on the ground | It is, when nothing else fits (C-116) | "Departed" is written at pushback, so taxiing aircraft had no gate or route | In `schedule.ts`; RES-3 |
 | 46 | P-D08: the picture's middle sits in the free area. The old app moved it sideways only | It moves sideways and down, so the scene sits about 30 px off its place in the old app | What is centred would lie under the bar and its chips | In `main.ts`; VIEW-11 |
 | 47 | PERF-1 does not name the map or the screen's density | Both apps use the old page's map settings and density 2, with one local picture for every tile | Equal work for both. So the public map with its drawn runways is not what is measured | In `tools/perf.ts` |
+| 48 | P-H20: "no trails or stems" while a camera runs | The Tour's time-lapse shows the trails of its replay, and says so while their switch is on | The old app does so, though the row does not say it. An hour in 20 s without trails is a few jumping dots | In `trails.ts`, `tour.ts`; the row in PARITY.md names the exception |
+| 49 | P-H12: a replay is given up when 15 s have passed and it is 20 s past the take-off | Also when 15 s have passed and the recording is at its end | Its clock stands still there, so the camera waited for ever | In `subject-camera.ts` |
+| 50 | C-04: every camera puts back what was there | Not whether the HUD is hidden: that stays as the viewer last set it | `U`, "Hide HUD" and `Esc` work on it during cameras (P-F08, P-E21); no camera touches it | In `studio.ts` |
+| 51 | P-H18: any wheel ends the Tour; the other two end by a wheel on the map | The whole turn does nothing else, up to a pause of 200 ms, and a wheel on the map does not stop the way back | One turn is many events, and the second one stopped the way back (C-04) | In `ending.ts` |
+| 52 | P-H14: seven beats in about two minutes | Counted in time that was seen. A hidden tab takes at most 2 s from the Tour | On return, all beats that were due flashed by | In `run-tour.ts` |
+| 53 | The old Tour says "Two terminals" and has the app's name in its opening title | The number of gates; no app name there | The pack does not count terminals (C-28). The title fits on one line | In `tour.ts` |
+| 54 | The old lower third stands 22 px from the edge when there is no letterbox | 48 px | "Hide HUD" covered its corner | In `style.css` |
+| 55 | P-H08: why an asked-for aircraft cannot be filmed. The old app said "not taking off from MSP" | "not taking off from here" | C-28; CAM-3 only asks that no airport is named | In `takeoff.ts` |
+| 56 | CAM-1 gives no figure for "no jump" | A step may be 35% off for two frames in a row, and at most 1.1 m too far in one | The limits of the old test and of MOT-3 | In the test |
+| 57 | CAM-2: the position is marked as estimated until reports are back | The mark may go up to 250 ms early | The held server runs ahead of the page in steps of that size | In the test |
 
 ## Considered and not changed
 

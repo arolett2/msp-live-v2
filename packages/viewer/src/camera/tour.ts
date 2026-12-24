@@ -166,6 +166,7 @@ export interface TourSight {
   replay?: { at: Ms; simulated: boolean } // what is on screen, while a recording plays
   someSimulated: boolean               // made-up traffic is somewhere in the history
   photo: boolean                       // the ground is a photo
+  trails?: boolean                     // the switch for trails is on
 }
 export interface TourWords {
   caption: string
@@ -178,13 +179,13 @@ const NEAR_NM = 60
 
 /** Everything is said again as the beat goes on, so it is true of the traffic at that moment. */
 export function tourWords(beat: Beat, sight: TourSight): TourWords {
-  const { live, pack, now, passedMs, subject, replay, someSimulated, photo } = sight
+  const { live, pack, now, passedMs, subject, replay, someSimulated, photo, trails } = sight
   const { appName, shortName, timeZone, tour: { terminal } } = pack, clock = localTimeWords(now, timeZone, 'clock')
   const inUse = runwaysInUseWords(live?.runwaysInUse.map((runway) => runway.name) ?? []), total = live ? aircraftIn(live.counts) : 0
   const isQuiet = live !== undefined && live.counts.arriving + live.counts.departing === 0
   const adjective = live?.simulated ? 'simulated' : 'live', quiet = isQuiet ? 'quiet right now' : undefined
   const more = !live ? 'waiting for traffic' : total === 0 ? 'quiet skies: no aircraft in range' : isQuiet ? 'quiet right now: no arrivals or departures' : undefined
-  const joined = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ')
+  const joined = (...parts: (string | false | undefined)[]): string => parts.filter(Boolean).join(' · ')
 
   switch (beat.name) {
     case 'establishing': return {
@@ -232,7 +233,7 @@ export function tourWords(beat: Beat, sight: TourSight): TourWords {
       const minutes = Math.round((beat.to - beat.from) / MIN), what = `${minutes >= 55 ? 'Last hour' : `Last ${minutes} minutes`} in 20 seconds`
       return {
         caption: `${what}${beat.simulated ? ' (simulated history)' : someSimulated ? ' (includes simulated history)' : ''}`,
-        third: { title: localTimeWords(replay?.at ?? beat.from, timeZone, 'clock'), sub: what, big: true },
+        third: { title: localTimeWords(replay?.at ?? beat.from, timeZone, 'clock'), sub: joined(what, trails && 'trails show 15 minutes'), big: true },
         ...(replay ? { badge: { text: `${replay.simulated ? 'SIMULATED ' : ''}REPLAY · ${beat.rate}x`, simulated: replay.simulated } } : {}),
       }
     }

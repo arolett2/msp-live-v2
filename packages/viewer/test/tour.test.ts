@@ -105,3 +105,9 @@ test('the caption says what the aircraft does now, not what it did when it was c
     assert.equal(tourWords(beat, sight([], { subject: gone })).caption, 'Lost contact with DAL1')
   }
 })
+
+test('the time-lapse speaks of trails only when they are shown', () => {
+  const beat: Beat = { name: 'timelapse', branch: 'last-hour', from: NOW - 60 * MIN, to: NOW, rate: 185, simulated: false }
+  assert.equal(tourWords(beat, sight([], { trails: true })).third?.sub, 'Last hour in 20 seconds · trails show 15 minutes')
+  assert.equal(tourWords(beat, sight([], { trails: false })).third?.sub, 'Last hour in 20 seconds')
+})
