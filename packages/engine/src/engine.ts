@@ -161,7 +161,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
       delete a.toward
       return
     }
-    if (r.nm > RUNWAY.farNm) return
+    if (r.nm > RUNWAY.farNm) { delete a.toward; return }
     const ahead = runwayAhead(field, pack.runwayEnds, r.position, r.trackDeg)
     if (!ahead) return
     // Once lined up, only lining up with another runway changes it.

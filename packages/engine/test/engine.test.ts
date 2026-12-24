@@ -160,6 +160,7 @@ test('the runway it points at is known whatever its role, and is no part of its 
   hear(engine, high(20, 500))
   assert.deepEqual(engine.runwayToward(ID), { value: { name: '36', relation: 'aligned' }, basis: 'observed', source: 'engine', asOf: 20_000 })
   hear(engine, high(30, 3000)); assert.equal(engine.runwayToward(ID)?.value.relation, 'aligned', 'once lined up it stays')
+  hear(engine, high(35, 0, { y: 26 * 1852 })); assert.equal(engine.runwayToward(ID), undefined, 'gone out of range'); hear(engine, high(38, 3000)); assert.equal(engine.runwayToward(ID)?.value.relation, 'likely')
   hear(engine, { s: 40, y: 500, x: 900, kt: 10 }); assert.equal(engine.runwayToward(ID), undefined)
   assert.equal(createEngine(pack).runwayToward(ID), undefined)
   const far = createEngine(pack); hear(far, high(0, 3000, { y: -26 * 1852 })); assert.equal(far.runwayToward(ID), undefined)
