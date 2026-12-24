@@ -11,10 +11,10 @@ export const WHITE: Colour = [0.94, 0.95, 0.96], WING: Colour = [0.74, 0.77, 0.8
 
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-const mul = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s]
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const unit = (a: Vec3): Vec3 => mul(a, 1 / (Math.hypot(...a) || 1))
+export const mul = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s]
+export const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const unit = (a: Vec3): Vec3 => mul(a, 1 / (Math.hypot(...a) || 1))
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 export const tan = (deg: number): number => Math.tan((deg * Math.PI) / 180)
 
@@ -22,9 +22,11 @@ export class Mesh {
   readonly positions: number[] = []
   readonly normals: number[] = []
   readonly colours: number[] = []
+  readonly uvs: number[] = []          // only for a material with pictures
   readonly indices: number[] = []
 
-  vertex(at: Vec3, normal: Vec3, colour: Colour): number {
+  vertex(at: Vec3, normal: Vec3, colour: Colour, uv?: readonly [number, number]): number {
+    if (uv) this.uvs.push(...uv)
     this.positions.push(...at); this.normals.push(...normal); this.colours.push(...colour)
     return this.positions.length / 3 - 1
   }
