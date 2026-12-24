@@ -56,7 +56,7 @@ async function compare(out: string): Promise<PairReport> {
     const server = await startServer({ heldClock: true, startMs: START, sources: [sourceOf(createTraffic(pack, START))], pluginsDir: plugins, settings: { map: 'old' } }).then((it) => kept(it, it.close))
     const browser = await launchBrowser().then((it) => kept(it, () => it.close()))
     const joiner = await browser.newPage({ viewport: { width: 2 * PICTURE.width, height: PICTURE.height }, deviceScaleFactor: 1 })
-    const old = await openOldViewer(browser, app.url, feed, oldClock, olds), now = await openNewViewer(browser, server.url, news)
+    const old = await openOldViewer(browser, app.url, feed, oldClock, olds), now = await openNewViewer(browser, server.url, START, news)
 
     // A moment is half way between two answers of the feed, so that both pages have read the same one.
     let joining: Promise<void> = Promise.resolve()
@@ -106,7 +106,7 @@ async function compare(out: string): Promise<PairReport> {
       await side.page.context().close()
     }
 
-    const grounds = [await openOldGround(browser, app.url, feed, oldClock, olds), await openNewGround(browser, server.url, news)] as const
+    const grounds = [await openOldGround(browser, app.url, feed, oldClock, olds), await openNewGround(browser, server.url, START, news)] as const
     await pass(GROUND_MS, grounds)
     await take({ kind: 'ground' }, grounds)
     await joining
@@ -132,6 +132,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(out.refused)
     process.exit(1)
   }
+  // Ends as usual when it is told to stop, so that the old app and its copy go too.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => process.exit(1))
   rmSync(join(out.folder, 'pairs.json'), { force: true }) // an old list must not speak for a run that failed
   mkdirSync(out.folder, { recursive: true })
   const report = await compare(out.folder), { pairs, errors, outside, tiles } = report

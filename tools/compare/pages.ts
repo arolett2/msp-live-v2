@@ -6,7 +6,7 @@ import type { Browser, BrowserContext, Page } from 'playwright'
 import { PICTURE } from '../../tests/fixtures/pairs.ts'
 import type { LIGHTS, PictureInfo } from '../../tests/fixtures/pairs.ts'
 import { tilePicture } from './tiles.ts'
-import { SOURCE_NAME } from './traffic.ts'
+import { POLL_MS, SOURCE_NAME } from './traffic.ts'
 import type { OldFeed } from './traffic.ts'
 
 export type Film = NonNullable<PictureInfo['film']>
@@ -28,7 +28,7 @@ export interface OldViewer extends ViewerSide { departs(): Promise<boolean> }
 /** What the pages of one app asked for and threw. */
 export interface Kept { errors: string[]; outside: string[]; tiles: number }
 
-const FRAME_MS = 50                    // of held time between two frames of a page
+const FRAME_MS = 100                   // of held time between two frames of a page: each is drawn, and time is short
 const LOADED_MS = 60_000               // of real time for a page to start, or for one moment to load
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
@@ -173,21 +173,27 @@ const on = async <R, A = undefined>(page: Page, fn: (t: TestSurface, arg: A) => 
   const surface = await page.evaluateHandle(() => globalThis.viewerTest as TestSurface)
   try { return await (surface.evaluate as (fn: unknown, arg: unknown) => Promise<R>)(fn, arg) } finally { await surface.dispose().catch(() => {}) }
 }
-// Its server's clock is held, and the page's goes with it.
-async function openNew(browser: Browser, url: string, path: string, kept: Kept): Promise<{ page: Page; advance: GroundSide['advance'] }> {
+// Its server's clock is held, and the page's goes with it. `startMs`: the first answer of the feed.
+async function openNew(browser: Browser, url: string, path: string, startMs: Ms, kept: Kept): Promise<{ page: Page; advance: GroundSide['advance'] }> {
   const context = await openContext(browser, url, kept), page = await context.newPage()
   await page.goto(new URL(path, url).href)
   await until('the new page starts', () => page.evaluate(() => globalThis.viewerTest !== undefined))
   await on(page, (t) => t.ready)
   return {
     page,
-    advance: (to) => on(page, async (t, [to, frameMs]) => {
-      if (t.clock.serverNow < to) await t.clock.advance(to - t.clock.serverNow, { frameMs, drawEvery: 1_000_000 }) // the last frame is always drawn
-    }, [to, FRAME_MS] as const),
+    // The server's clock goes a step ahead of the page's. A report from up to a quarter second ahead would draw everything
+    // that far behind, so the step in which the feed is asked is a short one.
+    advance: (to) => on(page, async (t, { to, startMs, frameMs, pollMs, shortMs }) => {
+      for (let now = t.clock.serverNow; now < to; now = t.clock.serverNow) {
+        const answer = startMs + Math.floor((now - startMs) / pollMs + 1) * pollMs
+        const next = Math.min(to, now < answer - shortMs ? answer - shortMs : answer)
+        await t.clock.advance(next - now, { frameMs, drawEvery: 1_000_000 }) // the last frame is always drawn
+      }
+    }, { to, startMs, frameMs: FRAME_MS, pollMs: POLL_MS, shortMs: 10 }),
   }
 }
-export async function openNewViewer(browser: Browser, url: string, kept: Kept): Promise<ViewerSide> {
-  const { page, advance } = await openNew(browser, url, '/', kept)
+export async function openNewViewer(browser: Browser, url: string, startMs: Ms, kept: Kept): Promise<ViewerSide> {
+  const { page, advance } = await openNew(browser, url, '/', startMs, kept)
   await click(page, '#helpOk')         // the card for a first visit
   return {
     page, advance,
@@ -207,7 +213,7 @@ export async function openNewViewer(browser: Browser, url: string, kept: Kept): 
     }),
   }
 }
-export async function openNewGround(browser: Browser, url: string, kept: Kept): Promise<GroundSide> {
-  const { page, advance } = await openNew(browser, url, '/ground.html', kept)
+export async function openNewGround(browser: Browser, url: string, startMs: Ms, kept: Kept): Promise<GroundSide> {
+  const { page, advance } = await openNew(browser, url, '/ground.html', startMs, kept)
   return { page, advance, still: async () => {}, see: async () => ({ aircraft: addresses(await markers(page)) }) }
 }

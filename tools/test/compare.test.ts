@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { testPack } from '../../tests/harness/test-app.ts'
 import { outFolder } from '../compare/index.ts'
-import { groundColour } from '../compare/tiles.ts'
+import { groundColours } from '../compare/tiles.ts'
 import { createTraffic, serveFeed } from '../compare/traffic.ts'
 
 test('pictures go nowhere but into a folder inside plugins/', () => {
@@ -36,10 +36,11 @@ test('the feed answers for the held time, and says when it was asked', async () 
 })
 test('a place on the ground has about the same colour in the tiles of two zooms', () => {
   const near = (a: number[], b: number[]): number => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)))
+  const coarse = groundColours(15), fine = groundColours(16)
   let same = 0, other = 0
   for (let i = 0; i < 200; i++) {
     const u = 0.241 + i * 1e-6, v = 0.36
-    same += near(groundColour(u, v, 15), groundColour(u, v, 16)); other += near(groundColour(u, v, 15), groundColour(u + 0.001, v, 15))
+    same += near(coarse(u, v), fine(u, v)); other += near(coarse(u, v), coarse(u + 0.001, v))
   }
   assert.ok(same < 0.6 * other, `${same / 200} against ${other / 200}`)
 })
