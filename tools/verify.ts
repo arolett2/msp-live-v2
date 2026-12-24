@@ -1,7 +1,8 @@
 // Runs the acceptance tests that are due and says what each one showed. docs/ARCHITECTURE.md, "tools/verify.ts".
 // node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID]
-import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -9,7 +10,8 @@ import { LAST_STEP, LATE_ROWS, NO_MUTANT, PAGE_ROWS, TESTS } from '../tests/regi
 import type { Command } from '../tests/registry.ts'
 import { TEST_FOLDERS, readResults, runProgram, runTestFile, stopAll, testEnvironment, testFile } from './acceptance-run.ts'
 import type { FileRun } from './acceptance-run.ts'
-import { dueRows, format, isProven, judge, parityRows, registryProblems, specIds } from './verify-rules.ts'
+import { makeCleanClone } from './clean-clone.ts'
+import { dueRows, format, isProven, judge, oneLine, parityRows, registryProblems, specIds } from './verify-rules.ts'
 import type { Line } from './verify-rules.ts'
 
 const COMMANDS: Command[] = ['verify', 'verify:private', 'verify:perf', 'verify:install']
@@ -103,11 +105,25 @@ function pool(limit: number): <T>(work: () => Promise<T>) => Promise<T> {
   }
 }
 const processors = command === 'verify:perf' ? 1 : availableParallelism() // speed is measured on an idle computer
-const env = { MSP_THROUGH: String(through), ...(noChromium && { MSP_NO_CHROMIUM: '1' }) }
+
+// The clone that PUB-4 looks at. It is made here because `npm ci` needs the internet, which no test process may have.
+async function cleanClone(): Promise<{ file?: string; problem?: string }> {
+  const parent = mkdtempSync(join(tmpdir(), 'msp-live-clone-'))
+  process.on('exit', () => { rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) }) // also after Ctrl-C
+  if (execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })) console.log('There are uncommitted changes. They are not tested: the clone has the last commit.')
+  try {
+    const clone = await makeCleanClone(root, parent), file = join(logs, 'clean-clone.json')
+    writeFileSync(file, `${JSON.stringify(clone, null, 2)}\n`)
+    console.log(clone.steps.map(({ command, ms }) => `${command}: ${(ms / 1000).toFixed(1)} s`).join('\n'))
+    return { file }
+  } catch (error) { return { problem: (error as Error).message } }
+}
+const clone = command === 'verify:install' && due.some((test) => !(test.browser && noChromium)) ? await cleanClone() : {}
+const env = { MSP_THROUGH: String(through), ...(noChromium && { MSP_NO_CHROMIUM: '1' }), ...(clone.file !== undefined && { MSP_CLEAN_CLONE: clone.file }) }
 function runFiles(browser: boolean, limit: number, after: Promise<unknown>): Map<string, Promise<FileRun>> {
   const inTurn = pool(limit)
   const runs = new Map<string, Promise<FileRun>>()
-  for (const { id } of needs === undefined ? due : []) {
+  for (const { id } of needs === undefined && clone.problem === undefined ? due : []) {
     const file = testFile(root, id, browser)
     if (file) runs.set(id, inTurn(async () => { await after; return runTestFile(file, { root, logs, env }) }))
   }
@@ -119,6 +135,7 @@ const inBrowser = runFiles(true, Math.max(1, Math.floor(processors / 4)), Promis
 const allRuns: FileRun[] = []
 for (const test of mine) {
   if (test.step > through) { say({ id: test.id, status: 'not due', note: `step ${test.step}` }); continue }
+  if (clone.problem !== undefined) { console.log(clone.problem); say({ id: test.id, status: 'FAIL', note: `no clean clone: ${oneLine(clone.problem)}` }); continue }
   const runs = (await Promise.all([inNode.get(test.id), inBrowser.get(test.id)])).filter((run) => run !== undefined)
   allRuns.push(...runs)
   const wanted = [test.browser, ...rows.filter((row) => row.test === test.id).map((row) => row.browser)]

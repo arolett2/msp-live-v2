@@ -1,5 +1,5 @@
 // What verify.ts and mutants.ts share: running one test file on its own, and reading what its parts reported.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -31,11 +31,21 @@ export interface RunOptions {
 
 // Each child leads its own process group, so that a server or browser it started goes with it.
 const running = new Set<ChildProcess>()
-export function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (child.pid === undefined) return
-  try { process.kill(-child.pid, signal) } catch { /* the group has ended */ }
+function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
+  if (pid === undefined) return
+  try { process.kill(-pid, signal) } catch { /* the group has ended */ }
 }
-export function stopAll(): void { for (const child of running) killTree(child, 'SIGKILL') }
+// A test may start something in a group of its own, as PUB-4 does with a whole `verify`. Those are found through their
+// parents, which works only until the parent has ended.
+function killTree(roots: ChildProcess[], signal: NodeJS.Signals): void {
+  let list = ''
+  try { list = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' }) } catch { /* some small Linux systems have no ps: then only the groups that are known */ }
+  const processes = list.trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number))
+  const pids = new Set(roots.flatMap(({ pid }) => pid ?? [])), groups = new Set(pids)
+  for (const parent of pids) for (const [pid, ppid, pgid] of processes) if (ppid === parent) { pids.add(pid!); groups.add(pgid!) }
+  for (const group of groups) killGroup(group, signal)
+}
+export function stopAll(): void { killTree([...running], 'SIGKILL') }
 
 // A program to its end, its output in one text. `code` is null when it was stopped or could not start.
 export function runProgram(
@@ -51,12 +61,12 @@ export function runProgram(
     const timers: NodeJS.Timeout[] = []
     if (options.timeoutMs !== undefined) timers.push(setTimeout(() => {
       late = true
-      killTree(child, 'SIGTERM')       // lets Playwright close its browser
-      timers.push(setTimeout(() => killTree(child, 'SIGKILL'), 5000))
+      killTree([child], 'SIGTERM')     // lets Playwright close its browser
+      timers.push(setTimeout(() => killTree([child], 'SIGKILL'), 5000))
     }, options.timeoutMs))
     child.on('error', (error) => { output += String(error) })
     // 'close' waits for everyone who holds the output, so whatever the program left behind is ended first.
-    child.on('exit', (status) => { code = status; killTree(child, 'SIGKILL') })
+    child.on('exit', (status) => { code = status; killGroup(child.pid, 'SIGKILL') })
     child.on('close', () => {
       timers.forEach(clearTimeout)
       running.delete(child)
@@ -82,9 +92,12 @@ export function readResults(file: string): Pick<FileRun, 'planned' | 'parts' | '
   }
 }
 
-export const FILE_TIMEOUT_MS = 10 * 60_000
+// How long one file may take. PUB-4 runs the whole of `verify` in its clone, and gives that part 120 minutes alone.
+// PERF-1 looks at 156 views for up to 20 s each, and its own limit is 58 minutes.
+const FILE_LIMIT_MIN: Record<string, number> = { 'PUB-4': 140, 'PERF-1': 75 }
+export const fileTimeoutMs = (file: string): number => (FILE_LIMIT_MIN[basename(file).replace(/(\.browser)?\.test\.ts$/, '')] ?? 10) * 60_000
 
-export async function runTestFile(file: string, { root, logs, env = {}, timeoutMs = FILE_TIMEOUT_MS }: RunOptions): Promise<FileRun> {
+export async function runTestFile(file: string, { root, logs, env = {}, timeoutMs = fileTimeoutMs(file) }: RunOptions): Promise<FileRun> {
   const name = basename(file, '.test.ts')
   mkdirSync(logs, { recursive: true })
   const results = join(logs, `${name}.jsonl`)
