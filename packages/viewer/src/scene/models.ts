@@ -10,7 +10,7 @@ import type { Look, Size } from '../visuals/load.ts'
 
 interface Loading { url: string; full: boolean; choice: ModelChoice; file: Look['file']; look?: Look; broken?: boolean }
 interface Craft {
-  flight?: Flight; visuals?: StoreState['visuals']; catalog?: StoreState['catalog']; full?: boolean; failures?: number
+  flight?: Flight; visuals?: StoreState['visuals']; catalog?: StoreState['catalog']; full?: boolean; close?: boolean; failures?: number
   choice: ModelChoice | undefined
   need: ModelNeed
   size: Size
@@ -20,6 +20,7 @@ interface Craft {
 
 const IN_FULL = 12                     // so many of the nearest may use a heavy file; SPEC section 6
 const HEAVY = 10_000                   // triangles
+const CLOSE_PX = 250, STILL_CLOSE_PX = 200 // smaller than this, a model and its farFile look alike
 const AGAIN_MS = 60_000                // before a file that could not be loaded is asked for again
 
 const isAirline = /^([A-Z]{3})\d/
@@ -28,7 +29,7 @@ function needOf({ typeCode, category, callsign, kind }: Flight): ModelNeed {
   return { kind, ...(typeCode ? { type: typeCode.value } : {}), ...(category ? { category: category.value } : {}), ...(airline ? { airline } : {}) }
 }
 
-export interface Wish { flight: Flight; near: boolean /* its model is drawn, or soon will be */; distanceM: number }
+export interface Wish { flight: Flight; near: boolean /* its model is drawn, or soon will be */; distanceM: number; sizePx: number }
 
 export interface Models {
   /** Once a frame, before anything of it is drawn: what each aircraft should look like. Others lose their models. */
@@ -84,25 +85,26 @@ export function createModels(into: PrimitiveCollection): Models {
 
   // ---------------------------------------------------------------- choosing
 
-  function choose(id: AircraftId, craft: Craft, { flight, near }: Wish, { visuals, catalog }: Pick<StoreState, 'visuals' | 'catalog'>, mayBeFull: boolean): void {
-    const isSame = craft.flight === flight && craft.visuals === visuals && craft.catalog === catalog && craft.full === mayBeFull
+  function choose(id: AircraftId, craft: Craft, { flight, near, sizePx }: Wish, { visuals, catalog }: Pick<StoreState, 'visuals' | 'catalog'>, mayBeFull: boolean): void {
+    const close = sizePx >= (craft.close ? STILL_CLOSE_PX : CLOSE_PX), isDetailed = mayBeFull && close
+    const isSame = craft.close === close && craft.flight === flight && craft.visuals === visuals && craft.catalog === catalog && craft.full === mayBeFull
     if (craft.loading?.broken) cancel(craft)
     if (!isSame || craft.failures !== failures) {
       craft.need = needOf(flight)
       const choices = chooseModels(visuals?.aircraft ?? [], craft.need, catalog, { light: !mayBeFull })
-      const urlOf = (choice: ModelChoice): string => addressOf(choice.model, fileFor(choice.model, mayBeFull))
+      const urlOf = (choice: ModelChoice): string => addressOf(choice.model, fileFor(choice.model, isDetailed))
       craft.choice = choices.find((choice) => !failed.has(urlOf(choice)))
       const info = catalog.info(craft.need.type)
       craft.size = (craft.choice && drawnSize(craft.choice, craft.need, catalog))
         ?? (info.lengthM !== undefined && info.spanM !== undefined ? { lengthM: info.lengthM, spanM: info.spanM } : UNKNOWN)
-      Object.assign(craft, { flight, visuals, catalog, full: mayBeFull, failures })
+      Object.assign(craft, { flight, visuals, catalog, full: mayBeFull, close, failures })
     }
     const { choice, drawn } = craft
     if (!choice) {                     // the list of models is empty, or none of them loads
       cancel(craft)
       return undraw(craft)
     }
-    const file = fileFor(choice.model, mayBeFull), url = addressOf(choice.model, file)
+    const file = fileFor(choice.model, isDetailed), url = addressOf(choice.model, file)
     if (drawn?.url === url) {
       cancel(craft)
       if (drawn.look.size !== craft.size) stretch(drawn.look, craft.size, craft)
@@ -113,7 +115,7 @@ export function createModels(into: PrimitiveCollection): Models {
       load(id, craft, choice, file, url)
     }
   }
-  const fileFor = (model: UsableModel, mayBeFull: boolean): Look['file'] => (model.farFile === undefined || mayBeFull ? 'near' : 'far')
+  const fileFor = (model: UsableModel, isDetailed: boolean): Look['file'] => (model.farFile === undefined || isDetailed ? 'near' : 'far')
   // What a model is stretched from: its own size, or that of the first type it is meant for.
   function stretch(look: Look, size: Size, { catalog }: Craft): void {
     const { sizeM, draws } = look.from, info = catalog?.info(draws[0]?.type)

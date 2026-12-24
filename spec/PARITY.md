@@ -60,7 +60,7 @@ here that conflicts with a change listed there follows the change.
 | P-C02 | Native resolution, smoothing by FXAA, image detail reduced from far away, no depth-buffer picking | js/scene.js:22-40 | VIEW-14 | |
 | P-C03 | Fixed afternoon light, shadows close up, haze, colour grading | js/scene.js:42-117 | VIEW-16 | |
 | P-C04 | Icon for each kind, turned to the projected heading; the selected one 1.2 times as large | js/icons.js:9-33; js/motion.js:68-82 | VIEW-2 | |
-| P-C05 | Icon to model: fades 40 to 26 px, model from 22 px and never under 26 px, to 12 km | js/lod.js:8-36 | VIEW-5 | |
+| P-C05 | Icon to model where both are equally large, never under 26 px, to 12 km. The old one faded over from 40 to 26 px (C-140) | js/lod.js:8-36 | VIEW-5 | |
 | P-C06 | 23 dedicated models and 10 generic shapes, scaled to real length and span | js/types.js:22-321; js/models.js:22-57 | MDL-3 | |
 | P-C07 | Tail in the status colour, outline, thick yellow outline when selected | js/models.js:34-52,116-140 | VIEW-5 | |
 | P-C08 | A late type correction swaps the model with no empty frame | js/models.js:59-108 | MDL-5 | |

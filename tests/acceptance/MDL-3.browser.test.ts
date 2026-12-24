@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { acceptance, repositoryRoot, testPack } from '../harness/index.ts'
 import { bundledFor, openModels } from '../fixtures/models.ts'
-import { craftId, fleet, modelsIn, openStage } from '../fixtures/stage.ts'
+import { canvasOf, craftId, fleet, lensPx, modelsIn, openStage } from '../fixtures/stage.ts'
 import type { Craft } from '../fixtures/stage.ts'
 
 const PACK = testPack('kmsp')
@@ -90,11 +90,11 @@ acceptance('MDL-3', 'gear up in cruise, and rotors turn', { browser: true, sampl
   await stage.clean()
 })
 
-acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each', { browser: true, samples: 33, timeoutMs: 200_000 }, async (check) => {
+acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each', { browser: true, samples: 34, timeoutMs: 200_000 }, async (check) => {
   const stage = await openStage(check, { sources: [fleet(PACK, () => []).source] }, { width: 640, height: 480 })
   const page = await openModels(stage.server, stage.browser), bundled = [...modelsIn(join(repositoryRoot, 'visuals/aircraft')).values()].filter((model) => model.priority === -100)
-  assert.equal(bundled.length, 33)
-  assert.equal(await page.page.locator('#models button[data-model]').count(), 33, 'all of them are offered')
+  assert.equal(bundled.length, 34)
+  assert.equal(await page.page.locator('#models button[data-model]').count(), 34, 'all of them are offered')
   const number = (text: string | undefined, what: string): number => { const value = Number(text); assert.ok(text !== undefined && text !== '' && Number.isFinite(value), `${what}: "${text}" is a number`); return value }
   for (const model of bundled) {
     await page.choose(model.id)
@@ -108,7 +108,7 @@ acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each
       assert.ok(Math.abs(number(size.realLengthM, `${model.id}: real length`) - row[2]) < 0.06 && Math.abs(number(size.realSpanM, `${model.id}: real span`) - row[3]) < 0.06, `${model.id}: beside the real size`)
     } else assert.ok(Math.abs(length / model.sizeM!.length - 1) < 0.02, `${model.id}: length ${length}`)
     const triangles = number(size.triangles, `${model.id}: triangles`)
-    assert.ok(triangles > 50 && triangles <= 10_000, `${model.id}: light enough to be drawn for everyone, ${triangles}`)
+    assert.ok(triangles > 50 && triangles <= (model.farFile === undefined ? 10_000 : 40_000), `${model.id}: light enough, ${triangles}`)
     const uses = await page.page.locator('#modelUses li[data-type]').evaluateAll((all) => all.map((el) => `${el.getAttribute('data-type')} ${el.getAttribute('data-fit')}`))
     assert.deepEqual(uses.sort(), model.draws.map((use) => `${use.type} ${use.fit}`).sort(), `${model.id}: what it draws`)
     const points = await page.page.locator('#modelPoints li[data-point]').evaluateAll((all) => all.map((el) => ({ point: el.getAttribute('data-point'), at: (el.getAttribute('data-at') ?? '').split(',').map(Number) })))
@@ -121,4 +121,21 @@ acceptance('MDL-3', 'the models page shows size, wheels, lights and gear of each
   }
   assert.deepEqual(page.opened.consoleErrors, [])
   assert.deepEqual(page.opened.blocked, [])
+})
+
+// C-142: at 200 to 250 px the two look alike, and between them it stays as it was, or it would change back and forth.
+acceptance('MDL-3', 'a detailed model is drawn only from close by, and otherwise its light file', { browser: true, samples: 7 }, async (check) => {
+  const craft: Craft = { aircraftId: craftId(1), callsign: 'NEAR1', typeCode: 'A320', category: 'A3', eastM: 2500, northM: -3500, heightM: 0, ground: true, speedKt: 0, trackDeg: 15 }
+  assert.ok(bundledFor('A320').farFile, 'the A320 has both')
+  const stage = await openStage(check, { sources: [fleet(PACK, () => [craft]).source] }, { width: 1000, height: 700 }), canvas = await canvasOf(stage.page)
+  await stage.advance(3000, { drawEvery: 60 })
+  for (const [px, file] of [[60, 'far'], [190, 'far'], [230, 'far'], [270, 'near'], [600, 'near'], [220, 'near'], [180, 'far']] as const) {
+    const lens = lensPx(await stage.run((t) => t.camera()), canvas)
+    await stage.look(craft.aircraftId, { headingDeg: 105, pitchDeg: -20, rangeM: (37.6 * lens) / px })
+    await stage.advance(1500, { drawEvery: 10 })
+    const model = await stage.run((t, id) => t.aircraft(id)?.model, craft.aircraftId)
+    assert.equal(model?.file, file, `at ${px} px the ${file} file is drawn`)
+    check.sample()
+  }
+  await stage.clean()
 })

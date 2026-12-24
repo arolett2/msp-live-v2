@@ -1,13 +1,13 @@
 diff --git a/packages/viewer/src/scene/aircraft.ts b/packages/viewer/src/scene/aircraft.ts
-index 92b6843..116163b 100644
+index 36db1ce..74434c2 100644
 --- a/packages/viewer/src/scene/aircraft.ts
 +++ b/packages/viewer/src/scene/aircraft.ts
 @@ -162,7 +162,7 @@ function create(scene: Scene, store: SceneStore) {
          }
  
-         // An icon fades only for a model that is there. In a close shot the others are models or nothing.
--        const { icon, body } = craft, opacity = pose.fade * (body ? detail.iconOpacity : 1)
-+        const { icon, body } = craft, opacity = pose.fade * detail.iconOpacity
-         icon.show = visible && opacity > 0.01 && !(film?.close && !isSubject)
+         // Never both, and an icon goes only for a model that is there. In a close shot the others are models or nothing.
+-        const { icon, body } = craft, opacity = pose.fade
++        const { icon, body } = craft, opacity = detail.modelShown ? 0 : pose.fade
+         icon.show = visible && !body && opacity > 0.01 && !(film?.close && !isSubject)
          if (icon.show) {
            icon.position = at

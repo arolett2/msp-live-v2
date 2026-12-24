@@ -135,8 +135,9 @@ function create(scene: Scene, store: SceneStore) {
         const flight = shown?.flights.get(id)
         if (!flight) continue
         const at = Cartesian3.fromDegrees(pose.lon, pose.lat, pose.trackingHeightM), distanceM = Cartesian3.distance(at, camera.positionWC), { lengthM, spanM } = models.sizeOf(id)
+        const sizePx = (Math.max(lengthM, spanM) * perMetre) / distanceM
         places.set(id, at)
-        wishes.set(id, { flight, distanceM, near: distanceM < LOAD_WITHIN_M && (Math.max(lengthM, spanM) * perMetre) / distanceM > LOAD_FROM_PX && store.isShown(id) })
+        wishes.set(id, { flight, distanceM, sizePx, near: distanceM < LOAD_WITHIN_M && sizePx > LOAD_FROM_PX && store.isShown(id) })
       }
       models.update(wishes, state, realNow)
 
@@ -150,7 +151,7 @@ function create(scene: Scene, store: SceneStore) {
         const visible = store.isShown(id), isSelected = id === selected, isSubject = film !== undefined && id === film.subject
         const colour = isSelected ? SELECTED_COLOUR : ROLE_COLOURS[flight.role.value]
         const look = models.look(id), { lengthM, spanM } = look?.size ?? models.sizeOf(id)
-        const detail = craft.detail = lod(Math.max(lengthM, spanM), distanceM, perMetre, pose.onSurface, smallnessOf(flight.category?.value))
+        const detail = craft.detail = lod(Math.max(lengthM, spanM), distanceM, perMetre, pose.onSurface, smallnessOf(flight.category?.value), craft.body !== undefined)
 
         delete craft.body
         if (look) look.model.show = false
@@ -161,9 +162,9 @@ function create(scene: Scene, store: SceneStore) {
           if (pose.onSurface && !hudHidden) drawRing(craft, pose, look, colour, realNow)
         }
 
-        // An icon fades only for a model that is there. In a close shot the others are models or nothing.
-        const { icon, body } = craft, opacity = pose.fade * (body ? detail.iconOpacity : 1)
-        icon.show = visible && opacity > 0.01 && !(film?.close && !isSubject)
+        // Never both, and an icon goes only for a model that is there. In a close shot the others are models or nothing.
+        const { icon, body } = craft, opacity = pose.fade
+        icon.show = visible && !body && opacity > 0.01 && !(film?.close && !isSubject)
         if (icon.show) {
           icon.position = at
           icon.color = colour.withAlpha(opacity)

@@ -4,15 +4,25 @@ import { lod } from '@msp-live/viewer'
 
 const at = (truePx: number, distanceM = 1000, onGround = false, smallness = 1) => lod((truePx * distanceM) / 500, distanceM, 500, onGround, smallness)
 
-test('a model from 22 px, never under 26, and the icon fades between 26 and 40', () => {
-  assert.deepEqual([at(21.9).modelShown, at(22).modelShown], [false, true])
-  assert.deepEqual([at(23).modelPx, at(80).modelPx], [26, 80])
-  assert.deepEqual([26, 33, 40, 90].map((px) => at(px).iconOpacity), [1, 0.5, 0, 0])
+test('a model from the size of its icon, never under 26 px', () => {
+  assert.deepEqual([at(27.9).modelShown, at(28).modelShown], [false, true], 'in the air, where the smallest icon has 28 px')
+  assert.deepEqual([at(25.9, 1000, true).modelShown, at(26, 1000, true).modelShown], [false, true], 'on the ground, where it has 22')
+  assert.deepEqual([at(34.9, 1000, false, 1.25).modelShown, at(35, 1000, false, 1.25).modelShown], [false, true], 'a wide one')
+  for (const smallness of [0.55, 1, 1.25]) for (const onGround of [false, true]) {
+    let px = 10
+    while (!at(px, 1000, onGround, smallness).modelShown) px += 0.01
+    const { iconPx, modelPx } = at(px, 1000, onGround, smallness)
+    assert.ok(Math.abs(iconPx - modelPx) < 0.02, `the change is no jump: ${iconPx} px, then ${modelPx} px`)
+  }
   assert.equal(at(300).trueSizePx, 300)
 })
-test('past 12 km there is no model, so the icon stays whole', () => {
-  assert.deepEqual([at(60, 12_000).modelShown, at(60, 12_000).iconOpacity], [true, 0])
-  assert.deepEqual([at(60, 12_001).modelShown, at(60, 12_001).iconOpacity], [false, 1])
+test('a model stays a little longer than it takes to come, so nothing flickers at the limit', () => {
+  const next = (truePx: number, wasModel: boolean) => lod(truePx * 2, 1000, 500, true, 1, wasModel)
+  assert.deepEqual([next(25, false).modelShown, next(25, true).modelShown, next(23.8, true).modelShown], [false, true, false])
+  assert.equal(next(25, true).modelPx, 26)
+})
+test('past 12 km there is no model', () => {
+  assert.deepEqual([at(60, 12_000).modelShown, at(60, 12_001).modelShown], [true, false])
 })
 test('icons have a smallest size by distance, smaller on the ground and for small aircraft', () => {
   const px = (distanceM: number, onGround: boolean, smallness = 1) => lod(0.001, distanceM, 500, onGround, smallness).iconPx

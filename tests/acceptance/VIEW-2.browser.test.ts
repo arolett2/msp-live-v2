@@ -71,8 +71,8 @@ acceptance('VIEW-2', 'on a rush, icons point where the aircraft point and go, fr
   await stage.clean()
 })
 
-// In the band where the icon fades into the model (26 to 40 px) both are drawn, one on the other.
-acceptance('VIEW-2', 'icon and model point the same way where both are drawn', { browser: true, samples: 60 }, async (check) => {
+// The icon gives way to the model at 26 to 28 px (C-140). Seen from the same side, the last of one and the first of the other point alike.
+acceptance('VIEW-2', 'icon and model point the same way where one gives way to the other', { browser: true, samples: 60 }, async (check) => {
   const pack = testPack('kmsp')
   // Eight ways to go, on the ground and in the air: level, climbing and coming down.
   const crafts: Craft[] = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((trackDeg, i) => [
@@ -83,11 +83,15 @@ acceptance('VIEW-2', 'icon and model point the same way where both are drawn', {
   const canvas = await canvasOf(stage.page)
   let pitched = 0
   for (const craft of crafts) for (const [headingDeg, pitchDeg] of [[200, -40], [75, -25], [330, -70]] as const) {
-    const lens = lensPx(await stage.run((t) => t.camera()), canvas)
-    await stage.look(craft.aircraftId, { headingDeg, pitchDeg, rangeM: (37.6 * lens) / 33 })
-    const { a, camera } = await stage.run((t, id) => ({ a: t.aircraft(id)!, camera: t.camera() }), craft.aircraftId), said = `${craft.callsign} on ${craft.trackDeg}, seen from ${headingDeg}/${pitchDeg}`
-    assert.ok(a.icon && a.model, `${said}: at ${a.trueSizePx.toFixed(0)} px both are drawn`)
-    assert.ok(between(a.icon.noseDeg, a.model.noseDeg) <= 2, `${said}: icon ${a.icon.noseDeg.toFixed(1)}, model ${a.model.noseDeg.toFixed(1)}, body pitch ${a.model.pitchDeg.toFixed(1)}`)
+    const lens = lensPx(await stage.run((t) => t.camera()), canvas), said = `${craft.callsign} on ${craft.trackDeg}, seen from ${headingDeg}/${pitchDeg}`
+    const at = async (px: number) => {
+      await stage.look(craft.aircraftId, { headingDeg, pitchDeg, rangeM: (37.6 * lens) / px })
+      return stage.run((t, id) => ({ a: t.aircraft(id)!, camera: t.camera() }), craft.aircraftId)
+    }
+    const { a: { icon } } = await at(23), { a, camera } = await at(30)
+    assert.ok(icon, `${said}: an icon at 23 px`)
+    assert.ok(a.model, `${said}: a model at 30 px`)
+    assert.ok(between(icon.noseDeg, a.model.noseDeg) <= 2, `${said}: icon ${icon.noseDeg.toFixed(1)}, model ${a.model.noseDeg.toFixed(1)}, body pitch ${a.model.pitchDeg.toFixed(1)}`)
     assert.ok(between(a.model.headingDeg, craft.trackDeg) <= 1, `${said}: the model heads ${a.model.headingDeg.toFixed(1)}`)
     const own = noseOnScreen(eyeOf(camera), a, a.trackingHeightM, craft.trackDeg, a.model.pitchDeg)
     assert.ok(between(a.model.noseDeg, own) <= 2, `${said}: the model's nose is seen at ${a.model.noseDeg.toFixed(1)}, expected ${own.toFixed(1)}`)

@@ -26,7 +26,8 @@ export default defineSource({
   lookup: async (ctx, { callsign }) => {
     let reply: unknown
     try { reply = await fetchJson(ctx, `https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`) } catch (error) {
-      if (error instanceof HttpError && error.status === 404) return { unknown: true }
+      // 400 is about this callsign, which it does not take for one. The next may be fine, so the service is not failing.
+      if (error instanceof HttpError && (error.status === 404 || error.status === 400)) return { unknown: true }
       throw error
     }
     const { response } = fields(reply)

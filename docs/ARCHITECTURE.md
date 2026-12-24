@@ -288,7 +288,7 @@ and callsign, `t` from 0.5 s before to 15 s after `wheelsAt`, and `notBefore` be
 
 | Name | Traffic | Notable truth |
 | --- | --- | --- |
-| `rush` | About 165: finals to both arrival runways every 2.8 nm, a departure every 40 s, parked, taxiing, 6 vehicles, 33 overflights, a helicopter | For ever |
+| `rush` | About 165: finals to both arrival runways every 2.8 nm, a departure every 40 s, parked, taxiing, 6 vehicles of which 2 are emergency ones, 33 overflights, a helicopter | For ever |
 | `thin` | About 20 of the same | For ever |
 | `empty` | None | For ever |
 | `arrival` | One from 12 nm to a stop on `defaultRunway` | Repeats |

@@ -47,6 +47,19 @@ test('the kind wins over a type code that contradicts it', () => {
   assert.deepEqual(steps(models, { kind: 'light' }), ['light generic-size'], 'no category and no type')
 })
 
+test('an emergency vehicle has its own shape, any other the service one, and one model for all still draws all', () => {
+  const van = (category?: string): ModelNeed => ({ kind: 'vehicle', ...(category ? { category } : {}) }), first = (models: UsableModel[], category?: string) => steps(models, van(category))[0]
+  const service = { ...shape('vehicle'), priority: -100 }, emergency = { ...shape('emergency'), priority: -100 }
+  for (const bundled of [[service, emergency], [emergency, service]]) {
+    assert.deepEqual(steps(bundled, van('C1')), ['emergency generic-size', 'vehicle generic-size'])
+    for (const category of ['C2', 'C3', undefined]) assert.deepEqual(steps(bundled, van(category)), ['vehicle generic-size'], category)
+  }
+  assert.deepEqual(steps([...shapes, service], van('C1')), ['vehicle generic-size', 'vehicle generic-size'], 'without an emergency model')
+  const mine = model('mine', [use('generic:vehicle', 'scaled')]), engine = model('my-engine', [use('generic:emergency', 'scaled')]), theirs = { ...mine, id: 'private', origin: 'private' as const, priority: -100 }
+  for (const own of [mine, theirs]) for (const category of ['C1', 'C2']) assert.equal(first([own, emergency, service], category), `${own.id} generic-size`)
+  assert.deepEqual([first([mine, engine, emergency, service], 'C1'), first([mine, engine, emergency, service], 'C2')], ['my-engine generic-size', 'mine generic-size'])
+})
+
 test('the drawn size is the type\'s, else the category\'s for a generic aeroplane, else the model\'s', () => {
   const size = (models: UsableModel[], need: ModelNeed) => { const { lengthM, spanM } = drawnSize(chooseModels(models, need, catalog)[0]!, need, catalog)!; return [lengthM, spanM] }
   assert.deepEqual(size(shapes, { type: 'E190', kind: 'jet', category: 'A3' }), [36.2, 28.7])

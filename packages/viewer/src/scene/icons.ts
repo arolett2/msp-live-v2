@@ -40,12 +40,19 @@ const DRAW: Record<AircraftKind, (g: CanvasRenderingContext2D) => void> = {
     for (const side of [-1, 1]) { g.moveTo(24 * side, -26); g.lineTo(-24 * side, 22) } // the rotor
     g.stroke()
   },
+  // A pickup: the windscreen is large and dark, so that also at 12 px it is plain which end is the front.
   vehicle(g) {
     g.lineWidth = 3
     g.strokeStyle = 'rgba(0,0,0,0.85)'
     g.beginPath()
-    g.roundRect(-10, -18, 20, 36, 5)
+    g.roundRect(-14, -28, 28, 56, [10, 10, 4, 4])
     outlined(g)
+    g.fillStyle = 'rgba(0,0,0,0.8)'
+    g.beginPath()
+    for (const [x, y] of [[-11, -14], [11, -14], [9, -4], [-9, -4]] as Point[]) g.lineTo(x, y)
+    g.fill()
+    g.fillStyle = 'rgba(0,0,0,0.35)'
+    g.fillRect(-9, 9, 18, 14)          // the bed
   },
 }
 function outlined(g: CanvasRenderingContext2D): void {

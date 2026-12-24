@@ -130,6 +130,8 @@ for (const pack of packs) {
       assert.equal(now.filter((truth) => truth.kind === 'heli').length, 1)
       assert.ok(Math.abs(count(now, 'arriving') - 10) <= 2, `${count(now, 'arriving')} arriving`)
     }
+    const vehicles = rush.batch(s(1800), rush.receivers[0]!.id).positions!.filter(({ category }) => category === 'C1' || category === 'C2')
+    assert.ok(vehicles.some(({ category }) => category === 'C1') && vehicles.some(({ category }) => category === 'C2'), 'emergency and service vehicles')
     const moved = rush.movements(s(1800))
     for (const runway of pack.simulator.arrivalRunways) { // one every 2.8 nm at 140 to 170 kt
       const landings = moved.filter((m) => m.direction === 'arrival' && m.runway === runway).length

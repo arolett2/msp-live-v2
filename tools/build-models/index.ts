@@ -1,4 +1,4 @@
-// Writes the 33 bundled aircraft models: node tools/build-models/index.ts
+// Writes the 34 bundled aircraft models: node tools/build-models/index.ts
 // No downloads and no measured drawings: every shape comes from the numbers in shapes.ts. The same input gives the same
 // bytes, in the repository that this script is in.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -32,10 +32,11 @@ function describe(bundled: Bundled, shape: Shape): AircraftModel {
 }
 // The simple file of a detailed model has the same picture at a quarter of the size, so both have the same colours.
 const pictured = (picture: Picture): Material => ({ name: 'livery', metallic: 1, roughness: 1, pictures: { colour: picture.colourPng(), surface: picture.reduced(2).surfacePng() } })
-type Drawn = Pick<Shape, 'body' | 'status' | 'gear' | 'propellers' | 'rotor'>
+type Drawn = Pick<Shape, 'body' | 'status' | 'gear' | 'propellers' | 'rotor' | 'finishes'>
 function partsOf(shape: Drawn, livery = LIVERY): Part[] {
   const body: Part = { name: 'body', meshes: [{ mesh: shape.body, material: livery }, { mesh: shape.status, material: STATUS }] }
   if (shape.propellers) body.meshes.push({ mesh: shape.propellers, material: PROPELLER })
+  body.meshes.push(...(shape.finishes ?? []))
   return [body, ...(shape.gear ? [{ name: 'gear', meshes: [{ mesh: shape.gear, material: livery }] }] : []),
     ...(shape.rotor ? [{ name: 'rotor', at: shape.rotor.at, meshes: [{ mesh: shape.rotor.mesh, material: LIVERY }] }] : [])]
 }

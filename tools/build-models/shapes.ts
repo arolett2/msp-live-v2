@@ -1,12 +1,14 @@
-// The 33 bundled models. 23 are built from one type's published dimensions; 10 are generic shapes, stretched to the
+// The 34 bundled models. 23 are built from one type's published dimensions; 11 are generic shapes, stretched to the
 // length and span of each type that has no model of its own.
 import type { Vec3 } from '@msp-live/model'
 import { a320 } from './a320.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
-import { BELLY, DARK, Mesh, ROTOR, VEHICLE, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
+import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
 import type { Colour, Section } from './parts.ts'
 import type { Picture } from './picture.ts'
+import type { Material } from './glb.ts'
+import { emergencyVehicle, serviceVehicle } from './vehicles.ts'
 
 export interface Shape {
   length: number; span: number
@@ -14,6 +16,7 @@ export interface Shape {
   status: Mesh                         // shows arriving or departing
   gear?: Mesh                          // hidden in cruise; without it the wheels always show
   propellers?: Mesh                    // see-through discs
+  finishes?: { mesh: Mesh; material: Material }[] // glass, metal and rubber, for a body that is not all paint
   rotor?: { mesh: Mesh; at: Vec3; turnsPerSecond: number }
   wheels: { at: Vec3; main: boolean }[]
   lights: Record<'leftWing' | 'rightWing' | 'tail' | 'beacon' | 'landing', Vec3>
@@ -238,23 +241,6 @@ function helicopter(): Shape {
     lights: { leftWing: [-1.1, 0, zc], rightWing: [1.1, 0, zc], tail: [0, -6.45, zc + 0.55], beacon: [0, -6.05, zc + 1.95], landing: [0, 2.9, zc - 0.3] },
   }
 }
-// Cab and body, with a light bar on the roof that shows the status colour.
-function vehicle(): Shape {
-  const body = new Mesh(), status = new Mesh()
-  box(body, [0, -0.6, 1.35], [2.3, 4.2, 2.1], VEHICLE)
-  box(body, [0, 2.15, 1.05], [2.3, 1.4, 1.5], VEHICLE)
-  box(body, [0, 2.86, 1.35], [2.0, 0.04, 0.6], DARK) // windscreen
-  box(status, [0, 2.0, 1.86], [1.4, 0.3, 0.14], WHITE)
-  for (const side of [1, -1]) {
-    box(body, [side * 1.16, 2.15, 1.4], [0.02, 1.0, 0.55], DARK)
-    for (const y of [-2.0, 1.9]) box(body, [side * 1.0, y, 0.38], [0.35, 0.76, 0.76], [0.12, 0.12, 0.13])
-  }
-  return {
-    length: 5.58, span: 2.35, body, status,
-    wheels: [{ at: [-1.0, -2.0, 0], main: true }, { at: [1.0, -2.0, 0], main: true }, { at: [0, 1.9, 0], main: false }],
-    lights: { leftWing: [-1.15, 2.6, 1.0], rightWing: [1.15, 2.6, 1.0], tail: [0, -2.7, 1.3], beacon: [0, 2.0, 2.0], landing: [0, 2.9, 1.0] },
-  }
-}
 
 export const BUNDLED: Bundled[] = [
   { id: 'a319', type: 'A319', relatives: ['A318'], build: a320({ length: 33.84, ahead: -1.6, neo: false, exits: [{ station: 14.3 }] }) },
@@ -289,5 +275,6 @@ export const BUNDLED: Bundled[] = [
   { id: 'turboprop', generic: 'turboprop', name: 'Turboprop', build: turboprop },
   { id: 'light', generic: 'light', name: 'Light aircraft', build: light },
   { id: 'heli', generic: 'heli', name: 'Helicopter', build: helicopter },
-  { id: 'vehicle', generic: 'vehicle', name: 'Airport vehicle', build: vehicle },
+  { id: 'vehicle', generic: 'vehicle', name: 'Service vehicle', build: serviceVehicle },
+  { id: 'emergency', generic: 'emergency', name: 'Emergency vehicle', build: emergencyVehicle },
 ]

@@ -1,6 +1,6 @@
 // Icon or model, and how large. The owner saw frames in which an aircraft was not drawn at all while the view closed in:
 // this is the old scripts/lod-sweep.cjs and the sizes of scripts/qa-visual.cjs (commit d10f0ca), for every kind of model.
-// The rule is js/lod.js:8-36. Sizes are those of the old catalog (js/types.js). Distances and px are worked out here.
+// The rule is js/lod.js:8-36, but for one change (C-140): an icon or a model, never both. Sizes are those of the old catalog (js/types.js). Distances and px are worked out here.
 import assert from 'node:assert/strict'
 import type { AircraftKind, AircraftId, Flight } from '@msp-live/model'
 import type { DrawnAircraft } from '@msp-live/viewer'
@@ -20,20 +20,19 @@ const TYPES: [type: string | undefined, category: string, lengthM?: number, span
 ]
 // js/motion.js: how much smaller or larger the smallest icon is for a size category; vehicles come first.
 const SMALLNESS: Record<string, number> = { A1: 0.7, A2: 0.85, A3: 1, A4: 1.1, A5: 1.25, A7: 0.8, C2: 0.55 }
-const smooth = (from: number, to: number, x: number) => { const u = Math.min(1, Math.max(0, (x - from) / (to - from))); return u * u * (3 - 2 * u) }
 const smallest = (onSurface: boolean, distanceM: number) => onSurface
   ? 22 - 11 * Math.min(1, Math.max(0, (distanceM - 3000) / 19_000)) : 28 - 8 * Math.min(1, Math.max(0, (distanceM - 3000) / 217_000))
 
-/** One aircraft from 20 km to 100 m, one frame at each distance. */
-const sweep = (stage: Stage, id: AircraftId, steps: number) => stage.run(async (t, [id, steps]) => {
+/** One aircraft from 20 km to 100 m, or back, one frame at each distance. */
+const sweep = (stage: Stage, id: AircraftId, steps: number, isBack = false) => stage.run(async (t, [id, steps, isBack]) => {
   const frames: { a: DrawnAircraft | undefined; camera: ReturnType<typeof t.camera> }[] = []
   for (let i = 0; i < steps; i++) {
-    t.lookAt(id, { headingDeg: 120, pitchDeg: -30, rangeM: 20_000 * (100 / 20_000) ** (i / (steps - 1)) })
+    t.lookAt(id, { headingDeg: 120, pitchDeg: -30, rangeM: 20_000 * (100 / 20_000) ** ((isBack ? steps - 1 - i : i) / (steps - 1)) })
     await t.clock.advance(17)
     frames.push({ a: t.aircraft(id), camera: t.camera() })
   }
   return frames
-}, [id, steps] as const, 90)
+}, [id, steps, isBack] as const, 90)
 
 acceptance('VIEW-5', 'from 20 km to 100 m every kind of aircraft is drawn in every frame, at its true size', { browser: true, samples: 33 * 36, timeoutMs: 280_000 }, async (check) => {
   // Half stand on the ground, half fly past.
@@ -62,13 +61,13 @@ acceptance('VIEW-5', 'from 20 km to 100 m every kind of aircraft is drawn in eve
   await stage.advance(1000, { drawEvery: 20 })
 
   await check.row('P-C05', async () => {
-    const seenIn = { icon: 0, both: 0, model: 0, enlarged: 0 }
+    const seenIn = { icon: 0, model: 0, changes: 0 }
     for (const [n, craft] of crafts.entries()) {
       const [, category, realLength, realSpan] = TYPES[n]!, name = craft.typeCode ?? (category === 'C2' ? 'vehicle' : 'unknown jet')
-      const frames = await sweep(stage, craft.aircraftId, 24)
+      const isBack = n % 4 > 1, frames = await sweep(stage, craft.aircraftId, 24, isBack)
       if (n % 8 === 7) await stage.advance(1000, { drawEvery: 60 }) // reports come in again
-      let opacityBefore = 1
-      const last = frames.at(-1)!.a?.model
+      let before: boolean | undefined, changes = 0
+      const last = frames.at(isBack ? 0 : -1)!.a?.model
       assert.ok(last, `${name}: at 100 m its model is drawn`)
       const longest = Math.max(last.lengthM, last.spanM)
       for (const { a, camera } of frames) {
@@ -78,17 +77,19 @@ acceptance('VIEW-5', 'from 20 km to 100 m every kind of aircraft is drawn in eve
         near(a.distanceM, distanceM, 0.01, 'distance')
         near(a.trueSizePx, truePx, 0.02, 'true size in px')
         assert.ok(a.icon || a.model, `${said}: icon or model is drawn`)
+        assert.ok(!(a.icon && a.model), `${said}: icon and model at once`)
 
         // A hair to either side of a limit is not judged.
-        if (truePx > 22.5) assert.ok(a.model, `${said}: the model is drawn from 22 px`)
-        if (truePx < 21.5) assert.ok(!a.model, `${said}: no model under 22 px`)
-        const opacity = 1 - smooth(26, 40, truePx)
-        assert.ok(Math.abs((a.icon?.opacity ?? 0) - opacity) < 0.06, `${said}: icon opacity ${(a.icon?.opacity ?? 0).toFixed(2)}, expected ${opacity.toFixed(2)}`)
-        assert.ok((a.icon?.opacity ?? 0) <= opacityBefore + 1e-6, `${said}: an icon that has begun to go does not come back`)
-        opacityBefore = a.icon?.opacity ?? 0
         const minimumPx = smallest(a.onSurface, distanceM) * SMALLNESS[category]!
-        if (a.icon && a.icon.opacity > 0.02) near(a.icon.sizePx, Math.max(minimumPx, truePx), 0.02, 'icon size')
-        assert.ok(Math.max(a.icon && a.icon.opacity > 0.05 ? a.icon.sizePx : 0, a.model ? Math.max(truePx, 26) : 0) >= Math.min(26, minimumPx) - 0.5, `${said}: large enough to see`)
+        // It changes where both are equally large, and going away a little later, so that it does not flicker there.
+        const changesAt = Math.max(26, minimumPx)
+        if (distanceM < 11_900 && truePx > changesAt * 1.02) assert.ok(a.model, `${said}: the model is drawn from ${changesAt.toFixed(1)} px`)
+        if (truePx < changesAt * (isBack ? 0.9 : 0.98)) assert.ok(!a.model, `${said}: no model under ${changesAt.toFixed(1)} px`)
+        if (a.icon) assert.ok(a.icon.opacity > 0.95, `${said}: the icon is whole, not ${a.icon.opacity.toFixed(2)}`)
+        if (before !== undefined && before !== (a.model !== undefined)) changes++
+        before = a.model !== undefined
+        if (a.icon) near(a.icon.sizePx, Math.max(minimumPx, truePx), 0.02, 'icon size')
+        assert.ok(Math.max(a.icon?.sizePx ?? 0, a.model ? Math.max(truePx, 26) : 0) >= Math.min(26, minimumPx) - 0.5, `${said}: large enough to see`)
 
         if (a.model) {
           if (realLength) near(a.model.lengthM, realLength, 0.02, 'model length in metres')
@@ -102,14 +103,14 @@ acceptance('VIEW-5', 'from 20 km to 100 m every kind of aircraft is drawn in eve
           }
           assert.equal(a.modelLoading, undefined, `${said}: it is the loaded one`)
         }
-        if (a.icon && a.model) seenIn.both++
-        else if (a.icon) seenIn.icon++
-        else seenIn.model++
-        if (a.model && truePx < 25.5) seenIn.enlarged++
+        if (a.model) seenIn.model++
+        else seenIn.icon++
         check.sample()
       }
+      assert.equal(changes, 1, `${name}: it changes once on the way`)
+      seenIn.changes++
     }
-    assert.ok(seenIn.icon > 200 && seenIn.both > 30 && seenIn.model > 200 && seenIn.enlarged >= 5, `every state was seen: ${JSON.stringify(seenIn)}`)
+    assert.ok(seenIn.icon > 200 && seenIn.model > 200 && seenIn.changes === crafts.length, `every state was seen: ${JSON.stringify(seenIn)}`)
   })
   console.log(`frames in which a model was still loading: ${waited}`)
 

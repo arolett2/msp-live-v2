@@ -158,7 +158,7 @@ export function reports(pack: AirportPack, runway: Runway, fly: Course, how: Rep
 // ---------------------------------------------------------------- the aircraft
 
 export interface Shape { type: string; generic: string; kind: AircraftKind; modelId: string; wheels: { at: Vec3; main: boolean }[]; scale: Vec3 }
-export const kindOf = (generic: string): AircraftKind => generic === 'heli' || generic === 'light' || generic === 'vehicle' ? generic : 'jet'
+export const kindOf = (generic: string): AircraftKind => generic === 'heli' || generic === 'light' || generic === 'vehicle' ? generic : generic === 'emergency' ? 'vehicle' : 'jet'
 
 export function bundledModels(): AircraftModel[] {
   const dir = join(repositoryRoot, 'visuals/aircraft')
@@ -173,7 +173,7 @@ export function bundledModels(): AircraftModel[] {
 export function bundledShapes(): Shape[] {
   const catalog = createCatalog(), shapes: Shape[] = []
   const models = bundledModels()
-  assert.equal(models.length, 33, 'the 33 bundled models are there')
+  assert.equal(models.length, 34, 'the 34 bundled models are there')
   for (const model of models) {
     assert.ok(model.sizeM && model.wheels?.length, `${model.id} says its size and its wheels`)
     const { length, span } = model.sizeM, wheels = model.wheels

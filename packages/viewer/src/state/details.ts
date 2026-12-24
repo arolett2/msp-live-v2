@@ -92,9 +92,14 @@ export function detailLines(flight: Flight, { pack, catalog, sources, now, estim
   return lines
 }
 
+// What the vehicle itself reports. What kind of truck it is, nobody says.
+const VEHICLES: Record<string, string> = { C1: 'Emergency vehicle', C2: 'Service vehicle' }
+const vehicleWords = ({ kind, category }: Flight): string | undefined => kind === 'vehicle' ? VEHICLES[category?.value ?? ''] ?? 'Airport ground vehicle' : undefined
+
 /** 'N101DX · A321 · AIRBUS A-321 · SAMPLE AIR' */
-export function identityWords({ kind, registration, typeCode, description, operator }: Flight): string {
-  return [kind === 'vehicle' ? 'Airport ground vehicle' : undefined, registration?.value, typeCode?.value, description?.value, operator?.value].filter(Boolean).join(' · ') || 'No registration data'
+export function identityWords(flight: Flight): string {
+  const { registration, typeCode, description, operator } = flight
+  return [vehicleWords(flight), registration?.value, typeCode?.value, description?.value, operator?.value].filter(Boolean).join(' · ') || 'No registration data'
 }
 
 /** For the ear: 'DAL101, A321, Arriving, 9,400 feet, 12.0 nautical miles from MSP' */
@@ -102,5 +107,5 @@ export function spokenWords(flight: Flight, pack: AirportPack): string {
   const { position, typeCode, role, goAround } = flight, { text, label } = altitudeWords(position)
   const height = label === 'on the ground' ? label : label === 'unknown' ? undefined : text.replace(/ ft$/, ' feet')
   const distance = `${createField(pack.center).nmFromCenter(position).toFixed(1)} nautical miles from ${pack.shortName}`
-  return [nameOf(flight), typeCode?.value, GROUPS[role.value].name + (goAround ? ', go-around' : ''), height, distance].filter(Boolean).join(', ')
+  return [nameOf(flight), typeCode?.value, (vehicleWords(flight) ?? GROUPS[role.value].name) + (goAround ? ', go-around' : ''), height, distance].filter(Boolean).join(', ')
 }

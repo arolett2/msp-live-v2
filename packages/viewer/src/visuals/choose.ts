@@ -10,6 +10,8 @@ export interface ModelChoice { model: UsableModel; step: 'airline-exact' | 'exac
 
 const LIGHT_TRIANGLES = 10_000
 
+type Step = [ModelChoice['step'], (use: UsableModel['draws'][number], model: UsableModel) => boolean]
+
 // What the aircraft was seen to be wins over a type code that says otherwise: a van or a helicopter sending an airliner's
 // code is not drawn as an airliner, nor at its size. Undefined: go by the kind and the category.
 function believed(need: ModelNeed, catalog: Catalog): TypeInfo | undefined {
@@ -18,25 +20,33 @@ function believed(need: ModelNeed, catalog: Catalog): TypeInfo | undefined {
   return need.kind === 'heli' && info.known && info.generic !== 'heli' ? undefined : info
 }
 
+// An emergency vehicle has a shape of its own, but whoever puts in one model for all vehicles gets it for that one too:
+// the emergency shape goes before the other only among models of the same standing.
+function vehicleSteps(models: readonly UsableModel[], category: string | undefined): Step[] {
+  const standing = ({ origin, priority = 0 }: UsableModel): string => `${origin} ${priority}`
+  const shapes = category === 'C1' ? ['emergency', 'vehicle'] : ['vehicle']
+  return [...new Set(models.map(standing))].flatMap((rank) => shapes.map((shape): Step => ['generic-size', (use, model) => use.type === `generic:${shape}` && standing(model) === rank]))
+}
+
 /** Best first. The page takes the first that loads; `light` leaves out those over 10,000 triangles without a farFile. */
 export function chooseModels(models: readonly UsableModel[], need: ModelNeed, catalog: Catalog, options?: { light?: boolean }): ModelChoice[] {
   const info = believed(need, catalog), byCategory = genericOfCategory(need.category)
   const type = info?.type, shapeOfType = info?.known ? info.generic : undefined
-  const shapesOfSize = need.kind === 'vehicle' || need.kind === 'heli' ? [need.kind] : [byCategory, need.kind === 'light' ? 'light' : 'narrowbody']
+  const shapesOfSize = need.kind === 'heli' ? [need.kind] : [byCategory, need.kind === 'light' ? 'light' : 'narrowbody']
 
-  const steps: [ModelChoice['step'], (use: UsableModel['draws'][number]) => boolean][] = [
+  const steps: Step[] = need.kind === 'vehicle' ? vehicleSteps(models, need.category) : [
     ['airline-exact', (use) => use.type === type && use.fit === 'exact' && use.airline !== undefined],
     ['exact', (use) => use.type === type && use.fit === 'exact'],
     ['airline-scaled', (use) => use.type === type && use.airline !== undefined],
     ['scaled', (use) => use.type === type],
     ['generic-type', (use) => use.type === `generic:${shapeOfType}`],
-    ...shapesOfSize.map((shape): typeof steps[number] => ['generic-size', (use) => use.type === `generic:${shape}`]),
+    ...shapesOfSize.map((shape): Step => ['generic-size', (use) => use.type === `generic:${shape}`]),
   ]
   const chosen = new Map<UsableModel, ModelChoice>()
   for (const [step, fits] of steps) for (const model of models) {
     if (chosen.has(model) || (options?.light && model.triangles > LIGHT_TRIANGLES && !model.farFile)) continue
     // A model in one airline's colours is for that airline only.
-    if (model.draws.some((use) => (use.airline === undefined || use.airline === need.airline) && fits(use))) chosen.set(model, { model, step })
+    if (model.draws.some((use) => (use.airline === undefined || use.airline === need.airline) && fits(use, model))) chosen.set(model, { model, step })
   }
   return [...chosen.values()]
 }
