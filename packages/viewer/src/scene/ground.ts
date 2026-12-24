@@ -119,8 +119,10 @@ function paintedSurface(pack: AirportPack, shapes: readonly Shape[]): ImageryPro
   const all = boxOf(shapes.flatMap(({ ring }) => ring)), from = toLatLon({ x: all.west - MARGIN_M, y: all.south - MARGIN_M }), to = toLatLon({ x: all.east + MARGIN_M, y: all.north + MARGIN_M })
 
   function paint(x: number, y: number, level: number): HTMLCanvasElement {
-    const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!
+    const canvas = document.createElement('canvas')
     canvas.width = canvas.height = TILE_PX
+    // Kept in plain memory, since Cesium reads each one once. From the graphics card that took five times as long.
+    const pen = canvas.getContext('2d', { willReadFrequently: true })!
     // One step of longitude is as long everywhere on this flat map, so metres go to pixels by a stretch and a shift.
     const { west, south, east, north } = scheme.tileXYToRectangle(x, y, level), degrees = 180 / Math.PI, field = createField(center)
     const low = field.toXY({ lon: west * degrees, lat: south * degrees }), high = field.toXY({ lon: east * degrees, lat: north * degrees })
