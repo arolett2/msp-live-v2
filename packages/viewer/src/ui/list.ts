@@ -4,7 +4,7 @@ import { NO_TYPES, feetWords } from '@msp-live/engine/shared'
 import type { AircraftId, Clock, Ms } from '@msp-live/model'
 import { altitudeWords } from '@msp-live/model'
 import { feedStatus } from '../state/feed-status.ts'
-import { GROUPS, emptyListMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
+import { GROUPS, listMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
 import type { ListAction, ListMessage, ListRow } from '../state/list.ts'
 import { selectAircraft } from '../state/selection.ts'
 import type { Store, UiState } from '../state/store.ts'
@@ -45,7 +45,7 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
 
   const drawRow = ({ aircraftId, flight, hiddenBy, stale }: ListRow, { sort, selected }: UiState): HTMLButtonElement => {
     const { button, name, mark, type, height } = rows.get(aircraftId) ?? makeRow(aircraftId)
-    const called = nameOf(flight), { symbol, colour } = GROUPS[flight.role.value], code = flight.typeCode?.value ?? '', altitude = altitudeWords(flight.position).text
+    const called = nameOf(flight), { symbol, colour, name: group } = GROUPS[flight.role.value], code = flight.typeCode?.value ?? '', altitude = altitudeWords(flight.position).text
     setText(name, `${symbol} ${called}${flight.goAround ? ' ↺' : ''}`)
     name.className = `c-${colour}`
     if (!hiddenBy) name.nextSibling?.remove(), mark.remove()
@@ -59,6 +59,7 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     const description = !sized ? '' : old ? ', stale position' : length ? `, length ${length}` : ', length unavailable'
     setTitle(button, sized ? `${called}${description}, ${altitude}` : '')
     button.setAttribute('aria-label', `${called}${code && `, ${code}`}, ${altitude}${description}${hiddenBy ? `, filtered out by the ${hiddenBy === 'type' ? 'aircraft-type' : 'group'} filter` : ''}`)
+    button.setAttribute('aria-description', group) // the page says it by a symbol and a colour
     button.setAttribute('aria-selected', String(aircraftId === selected))
     button.classList.toggle('old', old)
     button.classList.toggle('filtered', !!hiddenBy)
@@ -135,7 +136,7 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     const listed = traffic ? listRows(traffic, ui, pack, catalog, shown.now()) : []
     const waiting = traffic?.kind !== 'replay' && (live?.positions.lastOkAt === undefined || feedStatus(state, clock.now()).failing)
     const offer = quietOffer?.()
-    drawMessage(emptyListMessage(listed, traffic, ui, { pack, catalog, waiting, ...(offer && { quietOffer: offer.label }) }))
+    drawMessage(listMessage(listed, traffic, ui, { pack, catalog, waiting, ...(offer && { quietOffer: offer.label }) }))
     drawRows(listed, ui)
   }
 

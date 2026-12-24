@@ -57,7 +57,7 @@ function page(hash: string, remembered: Record<string, string> = {}) {
   let now: Ms = 0, timers: { due: Ms; fn: () => void }[] = []
   const kept = storage(remembered), did: string[] = [], written: string[] = [], listeners: (() => void)[] = []
   const flights = new Map<string, Flight>()
-  const state = { ui: { following: false, lighting: 'auto' } as UiState, film: undefined as object | undefined }
+  const state = { ui: { following: false, lighting: 'auto' } as UiState, film: undefined as object | undefined, connection: { state: 'open' } }
   const store = {
     state, shown: { flights }, on: (_: string, fn: () => void) => { listeners.push(fn); return () => {} },
     setUi(change: Partial<UiState>) { state.ui = { ...state.ui, ...change }; for (const fn of listeners) fn() },
@@ -108,6 +108,20 @@ test('it waits 60 s for an aircraft, and keeps the link in the address meanwhile
   never.flights.set(B.aircraftId, flight(B.aircraftId, 'TST404'))
   never.advance(2000)
   assert.deepEqual([never.did.length, never.hash], [2, ''], 'and is then forgotten')
+})
+
+test('the 60 s run only while traffic comes in, not in a hidden tab', () => {
+  const it = page('#sel=DAL300&follow=1')
+  it.advance(20_000)
+  it.state.connection.state = 'paused'
+  it.advance(300_000)
+  assert.deepEqual([it.did, it.hash], [[], '#sel=DAL300&follow=1'])
+  it.state.connection.state = 'open'
+  it.advance(39_000)
+  assert.deepEqual(it.did, [])
+  it.flights.set(A.aircraftId, A)
+  it.advance(300)
+  assert.deepEqual(it.did, ['follow icao:a00300'])
 })
 
 test('a clock that the server sets back at the start makes nobody wait longer', () => {

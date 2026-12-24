@@ -232,7 +232,7 @@ test('bad rows and the age of the content are in the health; no secret or addres
   const { rejectedRows, dataAt, lastOkAt } = scheduler.health()[0]!
   assert.deepEqual([rejectedRows, dataAt, lastOkAt], [{ count: 2, at: START, sample: 'row [address]' }, START - 5000, START])
   await clock.advance(2 * SECOND)
-  assert.equal(scheduler.health()[0]!.rejectedRows, undefined, 'the last reply had none')
+  assert.deepEqual(scheduler.health()[0]!.rejectedRows, { count: 2, at: START, sample: 'row [address]' }, 'the next reply had none; its age says how old the news is')
   await clock.advance(2 * SECOND)
   assert.equal(log[0], 'feed: with [secret] at [address]')
   assert.match(log.at(-1)!, /^2026-01-15T18:00:04\.000Z feed: plugin-error \(Error: GET \[address\] failed\); failure 1, not asked for 5 s$/)

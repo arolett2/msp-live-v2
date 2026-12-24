@@ -21,7 +21,6 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 
 | File | Holds | Ports |
 | --- | --- | --- |
-| `not-built.ts` | The placeholder; deleted when nothing uses it | |
 | `index.ts` | Passes on `spec/contracts.ts`, the only place contracts are written. Import them from `@msp-live/model` | |
 | `geometry.ts` | A flat map around one airport: distance, bearing, offset, place along a runway. Used by engine, simulator and motion | js/geo.js; js/runways.js:23-41 |
 | `altitude.ts` | Corrected altitude; height for the rules; height for drawing | js/config.js:5-8; js/traffic.js:71-84 |
