@@ -40,7 +40,7 @@ const visible = (page: Page): Promise<Record<LayerSlot, number>> => page.evaluat
 
 acceptance('VIS-1', 'each layer in turn gives way to a plain one, and comes back', { browser: true, samples: 26, timeoutMs: 280_000 }, async (check) => {
   const feed = controlledSource((now) => batchOf(now, rows(now)))
-  const opened = await openViewer(check, { sources: [feed.source], settings: { map: 'plain' } }, { width: 1100, height: 700 }), { page } = opened
+  const opened = await openViewer(check, { sources: [feed.source], settings: { map: 'plain' } }, { width: 1100, height: 780 }), { page } = opened // lower than 760, the list folds away beside open details (P-E15)
   await page.evaluate((night) => (viewerTest as TestSurface).clock.setSky(night), START + 12 * 3_600_000) // midnight there, so that the airport is lit
   await skip(page, 40_000)             // a trail grows
   const row = (m: Mover) => page.locator(`#acList .row[data-id="${m.id}"]`)

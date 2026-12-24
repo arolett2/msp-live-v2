@@ -153,7 +153,7 @@ acceptance('VIEW-12', 'every control has a name, says its state, and gives the f
   assert.ok(names('button').length > 20, `${names('button').length} buttons`)
   assert.equal(names('option').length, 8)
   assert.equal(names('listbox').length, 1)
-  assert.ok(names('option').some((name) => /DAL101/.test(name) && /arriving/i.test(name)), names('option').join(' | '))
+  assert.ok(names('option').includes('DAL101, A321, 9,400 ft'), names('option').join(' | ')) // js/ui/list.js:98
   assert.ok((await attribute(page, '#scene', 'aria-label')) !== undefined, 'the map says what it is')
   check.sample(4)
   // States are said, not only coloured.

@@ -59,6 +59,12 @@ acceptance('VIEW-7', 'every string of every reply is shown as text, and no unsaf
       return { ...reply, sources: reply.sources.map((s) => ({ ...s, attributionUrl: 'javascript:window.evil=1', rejectedRows: { count: 2, at: START, sample: evil('row') }, lastOkAt: START, state: 'ok' })) }
     },
   } }), { page } = viewer
+  // The server has no such aircraft, so the test answers for it when the page asks about the selected one.
+  let asked = 0
+  await page.context().route((url) => decodeURIComponent(url.pathname) === '/api/v1/flights/icao:a00100', async (route) => {
+    asked++
+    await route.fulfill({ json: { apiVersion: 1, airport: 'kmsp', mode: 'live', serverNow: START, flight: poison(flying), track: [] } })
+  })
   await harmless(viewer, 'the page as it opens')
   await click(page, '#helpOk')
   await says(page, '.brand', evil(kmsp().appName))
@@ -77,6 +83,7 @@ acceptance('VIEW-7', 'every string of every reply is shown as text, and no unsaf
   assert.ok(it['squawk']?.includes(evil('1200')), it['squawk'])
   assert.ok(it['role']?.includes(evil('MSP')), it['role'])
   await says(page, '#announce', evil('DAL100'))
+  assert.ok(asked > 0, 'the page asked about the selected aircraft')
   await harmless(viewer, 'the details')
   check.sample(6)
   // Hovering and tooltips.

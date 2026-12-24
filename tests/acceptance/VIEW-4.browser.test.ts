@@ -62,14 +62,13 @@ function rightWords({ now, status, level }: Reading, feeds: Feed[]): void {
   }
   assert.fail(`"${status}" (${level}) at ${problems[0]} after the last good answer`)
 }
-/** The number in the banner is the time to the next attempt, which the feeds have noted by now. */
+/** The number in the banner is the time to the next attempt, which the feeds have noted by now. One that is due at this
+ * very moment, or in the 250 ms by which the server may be ahead, may have failed already: then it is the one after. */
 function countsDown(shown: { now: Ms; seconds: number }[], feeds: Feed[]): void {
   const attempts = feeds.flatMap(({ polls }) => polls).sort((a, b) => a - b)
   for (const { now, seconds } of shown) {
-    const right = [now, now - 300].some((at) => {
-      const next = attempts.find((t) => t >= at)
-      return next !== undefined && Math.abs((next - at) / 1000 - seconds) <= 1
-    })
+    const right = [now, now - 300].some((at) => [attempts.find((t) => t >= at), attempts.find((t) => t > Math.min(now, at + 250))].some((next) =>
+      next !== undefined && Math.abs((next - at) / 1000 - seconds) <= 1))
     assert.ok(right, `the banner says ${seconds} s at ${now}; attempts at ${attempts.filter((t) => Math.abs(t - now) < 60_000)}`)
   }
   assert.ok(new Set(shown.map(({ seconds }) => seconds)).size >= 5, `it counts down: ${shown.map(({ seconds }) => seconds)}`)

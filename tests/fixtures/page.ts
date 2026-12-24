@@ -131,6 +131,16 @@ export const setBox = async (page: Page, selector: string, to: boolean): Promise
   if ((await checked(page, selector)) !== to) await click(page, selector)
   assert.equal(await checked(page, selector), to, `${selector} is switched`)
 }
+/** What a turn of the wheel leaves goes on pushing, less and less, for under 2 s of the real clock, however little the held one
+ * moves. A camera at the limit of the zoom stands still all the same, so its place does not tell when that is over. */
+export const atRest = async (page: Page): Promise<void> => {
+  await page.waitForTimeout(2000)
+  await advance(page, 100, { drawEvery: 1 })
+  const before = await on(page, (t) => t.camera())
+  await advance(page, 500, { drawEvery: 4 })
+  const now = await on(page, (t) => t.camera())
+  assert.ok(metresBetween(before, now) < 0.01 && Math.abs(before.heightM - now.heightM) < 0.01, 'the wheel still pushes the camera after 2 s')
+}
 export const moved = async (page: Page, what: string): Promise<void> => { // an eased move takes about 1.8 s
   await advance(page, 250)
   await until(page, `${what}: the camera arrives`, () => on(page, (t) => t.camera().moving), false, 5000)
@@ -183,7 +193,8 @@ export const listMessage = async (page: Page): Promise<{ text: string; action: s
 export const saysOf = async (page: Page): Promise<string | undefined> => { const message = await listMessage(page); return message && `${message.text}${message.action ? ` [${message.action}]` : ''}` }
 
 export const panelId = async (page: Page): Promise<string | undefined> => await shown(page, '#panel') ? attribute(page, '#panel', 'data-id') : undefined
-export const following = (page: Page): Promise<boolean> => pressed(page, '#btnFollow')
+// As the button says. It is part of the details, so without them it is away, unseen and as it last was: then the camera tells.
+export const following = async (page: Page): Promise<boolean> => await shown(page, '#btnFollow') ? pressed(page, '#btnFollow') : on(page, (t) => t.camera().following !== undefined)
 export const field = (page: Page, name: string): Promise<string | undefined> => text(page, `#pFields dd[data-field="${name}"]`)
 export const fields = (page: Page): Promise<Record<string, string>> => page.evaluate(() =>
   Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pFields dd[data-field]')].map((dd) => [dd.dataset['field'], (dd.textContent ?? '').replace(/\s+/g, ' ').trim()])))

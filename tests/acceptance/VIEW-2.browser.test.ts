@@ -11,14 +11,15 @@ const HEADINGS = [0, 120, 215, 300]
 const onScreen = (a: DrawnAircraft, width: number, height: number) => a.screen !== undefined && a.screen.x > 0 && a.screen.y > 0 && a.screen.x < width && a.screen.y < height
 const everyone = (stage: Stage) => stage.run((t) => ({ camera: t.camera(), aircraft: t.drawn().map((id) => t.aircraft(id)!) }))
 
-/** How far a direction on screen is from the aircraft's own. On the surface it lies level. In the air the nose is raised by an attitude that only
+/** How far a direction on screen is from the aircraft's own. On the surface it lies level, except at take-off and
+ * landing speed: on its main wheels it may be 8 degrees nose up (js/pose.js:45-52). In the air the nose is raised by an attitude that only
  * a model tells; without one, any that motion may draw (-6 to 16 degrees, js/pose.js:50) will do, and the 12 degrees of the next check hold it to the path. */
 function offNose(eye: Eye, a: DrawnAircraft, deg: number): number {
-  const pitches = a.onSurface ? [0] : a.model ? [a.model.pitchDeg] : Array.from({ length: 45 }, (_, i) => i / 2 - 6)
+  const pitches = a.onSurface ? (a.groundSpeedKt < 60 ? [0] : a.model ? [a.model.pitchDeg] : Array.from({ length: 17 }, (_, i) => i / 2)) : a.model ? [a.model.pitchDeg] : Array.from({ length: 45 }, (_, i) => i / 2 - 6)
   return Math.min(...pitches.map((pitch) => between(deg, noseOnScreen(eye, a, a.trackingHeightM, a.headingDeg, pitch))))
 }
 
-acceptance('VIEW-2', 'on a rush, icons point where the aircraft point and go, from four sides', { browser: true, samples: 4 * 40, timeoutMs: 180_000 }, async (check) => {
+acceptance('VIEW-2', 'on a rush, icons point where the aircraft point and go, from four sides', { browser: true, samples: 4 * 40, timeoutMs: 260_000 }, async (check) => {
   const width = 1024, height = 768
   const stage = await openStage(check, { simulate: 'rush' }, { width, height }), pack = testPack('kmsp'), canvas = await canvasOf(stage.page)
   await stage.advance(5000, { drawEvery: 100 })
@@ -28,11 +29,14 @@ acceptance('VIEW-2', 'on a rush, icons point where the aircraft point and go, fr
     // Back from the field along the view, as the old check stood.
     const back = placeAt(pack, -far * Math.sin((headingDeg * Math.PI) / 180), -far * Math.cos((headingDeg * Math.PI) / 180))
     await stage.place({ ...back, heightM: up, headingDeg, pitchDeg, rollDeg: 0 })
+    // Far out the "Back to" chip comes, and the middle of the picture moves down below it. The camera's, not the aircraft's.
+    await stage.advance(1500, { drawEvery: 20 })
     const first = await everyone(stage)
     await stage.advance(6000, { drawEvery: 60 })
     const second = await everyone(stage), eye = eyeOf(first.camera), where = `camera at ${up} m looking ${headingDeg}`
     assert.ok(between(first.camera.headingDeg, headingDeg) < 0.1 && Math.abs(first.camera.pitchDeg - pitchDeg) < 0.1 && Math.abs(first.camera.heightM - up) < 1, `${where}: the camera is there, ${JSON.stringify(first.camera)}`)
     assert.ok(Math.abs(second.camera.lat - first.camera.lat) < 1e-7 && Math.abs(second.camera.lon - first.camera.lon) < 1e-7, 'and stayed there')
+    assert.ok(Math.hypot(second.camera.pictureCentre.x - first.camera.pictureCentre.x, second.camera.pictureCentre.y - first.camera.pictureCentre.y) < 0.1, `${where}: the middle of the picture stayed too`)
 
     // The places on the screen are true ones: one lens, the camera's own, fits them all.
     const visible = first.aircraft.filter((a) => onScreen(a, width, height)), lens = lensOf(eye, visible.map((a) => ({ at: earth(a, a.trackingHeightM), screen: a.screen! })))

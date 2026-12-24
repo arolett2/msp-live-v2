@@ -26,7 +26,7 @@ const CASES: Case[] = [
 const CRAFTS: Craft[] = CASES.map(({ type }, i) => ({ aircraftId: craftId(i), callsign: `BAD${i}`, typeCode: type, category: 'A3', eastM: 1500 + 120 * (i % 4), northM: -2500 + 120 * Math.floor(i / 4), heightM: 0, ground: true, speedKt: 0, trackDeg: 60 }))
 const craftOf = (id: string) => CRAFTS[CASES.findIndex((one) => one.id === id)]!
 
-acceptance('MDL-2', 'each fault is named, usable models are drawn, broken ones give way', { browser: true, samples: CASES.length * 3, timeoutMs: 280_000 }, async (check) => {
+acceptance('MDL-2', 'each fault is named, usable models are drawn, broken ones give way', { browser: true, samples: CASES.length * 3 + 4, timeoutMs: 280_000 }, async (check) => {
   const stage = await openStage(check, { sources: [fleet(PACK, () => CRAFTS).source] }, { width: 800, height: 600 }), { server } = stage, { root } = server, files = temporaryFolder('glb')
   await stage.advance(3000, { drawEvery: 60 })
 
@@ -104,6 +104,7 @@ acceptance('MDL-2', 'each fault is named, usable models are drawn, broken ones g
       assert.ok((await item.first().innerText({ timeout: 5000 })).trim().length > 10, `${id}: in words there`)
     }
     assert.equal(await models.page.locator(`#models button[data-model="${id}"]`).count(), CASES.find((one) => one.id === id)!.drawn ? 1 : 0, `${id}: offered on the models page only when usable`)
+    check.sample()
   }
   await models.page.context().close()
 
@@ -114,8 +115,8 @@ acceptance('MDL-2', 'each fault is named, usable models are drawn, broken ones g
     await stage.look(aircraftId, { headingDeg: 0, pitchDeg: -89, rangeM: 90 })
     const { a, camera } = await stage.run((t, id) => ({ a: t.aircraft(id)!, camera: t.camera() }), aircraftId), picture = await pictureOf(stage.page)
     let x = 0, y = 0, n = 0
-    // Ground traffic is orange (#ffb14a); the body, the wings and the ground are grey.
-    for (let dx = -220; dx <= 220; dx += 2) for (let dy = -220; dy <= 220; dy += 2) { const [r, g, b] = picture.at(a.screen!.x + dx, a.screen!.y + dy); if (r > g + 15 && g > b + 25) { x += dx; y += dy; n++ } }
+    // Ground traffic is orange (#ffb14a); the body and the wings are grey, and no map tile of the harness has more red than 179.
+    for (let dx = -220; dx <= 220; dx += 2) for (let dy = -220; dy <= 220; dy += 2) { const [r, g, b] = picture.at(a.screen!.x + dx, a.screen!.y + dy); if (r > 200 && r > g + 15 && g > b + 25) { x += dx; y += dy; n++ } }
     assert.ok(n >= 10, `${id}: its fin is seen in the status colour, ${n} places`)
     const nose = (noseOnScreen(eyeOf(camera), a, a.trackingHeightM, trackDeg, 0) * Math.PI) / 180, forward = (x / n) * Math.sin(nose) - (y / n) * Math.cos(nose)
     assert.ok(forward < -0.25 * a.model!.lengthPx, `${id}: at the tail, ${forward.toFixed(0)} px from the middle of ${a.model!.lengthPx.toFixed(0)}`)

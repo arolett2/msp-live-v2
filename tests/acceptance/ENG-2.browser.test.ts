@@ -14,9 +14,10 @@ acceptance('ENG-2', 'the details panel says "Go-around" while, and only while, t
   await act('choose the aircraft in the list', page.locator(`#acList .row[data-id="${only.aircraftId}"]`).click())
   await advance(page, 300)
   assert.equal(await page.locator('#panel').getAttribute('data-id'), only.aircraftId)
+  // As written: the style may show it in capitals.
   const badge = async (): Promise<string | undefined> => {
     const el = page.locator('#pBadge')
-    return await el.count() && await el.isVisible() ? (await el.innerText()).trim() : undefined
+    return await el.count() && await el.isVisible() ? (await el.textContent())?.trim() : undefined
   }
   await check.row('P-B03', async () => {
     let shown = 0, not = 0
