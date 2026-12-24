@@ -1,0 +1,20 @@
+diff --git a/packages/viewer/src/ui/help.ts b/packages/viewer/src/ui/help.ts
+index 30c6b4b..7d71658 100644
+--- a/packages/viewer/src/ui/help.ts
++++ b/packages/viewer/src/ui/help.ts
+@@ -22,7 +22,6 @@ export function startHelp({ store, memory }: { store: Store; memory: Memory }):
+   let returnTo: Element | null = null
+   const show = (mode: 'welcome' | 'help'): void => {
+     store.setUi({ popover: undefined }) // which gives the focus back to its button, and that is where Help returns to
+-    returnTo = document.activeElement
+     card.dataset['mode'] = mode
+     title.textContent = mode === 'welcome' ? `Live aircraft at ${pack.shortName}` : 'Help'
+     ok.textContent = mode === 'welcome' ? 'Got it' : 'Close'
+@@ -31,6 +30,7 @@ export function startHelp({ store, memory }: { store: Store; memory: Memory }):
+     card.scrollTop = 0
+     opener.setAttribute('aria-expanded', 'true')
+     if (mode === 'help') ok.focus({ preventScroll: true }) // the first-run card does not take the focus from whoever is already typing
++    returnTo = document.activeElement
+   }
+   const close = (giveFocusBack: boolean): void => {
+     if (card.hidden) return

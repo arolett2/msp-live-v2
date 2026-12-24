@@ -1,0 +1,13 @@
+diff --git a/packages/motion/src/sun.ts b/packages/motion/src/sun.ts
+index 09ac79c..49401e8 100644
+--- a/packages/motion/src/sun.ts
++++ b/packages/motion/src/sun.ts
+@@ -17,7 +17,7 @@ export function sunElevationDeg(now: number, lat: number, lon: number): number {
+ 
+ /** 0 at sunset or above, 1 at -6 degrees or below, smooth between. */
+ export function nightFactor(elevationDeg: number): number {
+-  const u = Math.min(1, Math.max(0, -elevationDeg / 6)) // -6 degrees: the end of civil twilight
++  const u = Math.min(1, Math.max(0, -elevationDeg / 12)) // -12 degrees: the end of nautical twilight
+   return u * u * (3 - 2 * u)
+ }
+ /** The share of night to draw next. The sun moves in every frame of a dusk; its lights are not coloured anew each time. */

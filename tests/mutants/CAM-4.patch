@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/run-takeoff.ts b/packages/viewer/src/camera/run-takeoff.ts
+index 4d545b0..5651cf9 100644
+--- a/packages/viewer/src/camera/run-takeoff.ts
++++ b/packages/viewer/src/camera/run-takeoff.ts
+@@ -26,7 +26,7 @@ export const takeoffRules: SubjectCameraRules = {
+ 
+ function runTakeoff(film: Film, choice: Choice, { store, shown }: CameraParts): Runner {
+   const { pack } = store.state, field = createField(pack.center)
+-  film.aim({ ...choice, mayCoast: false })
++  film.aim({ ...choice, mayCoast: true })
+   let { runway } = choice, rollSeen = false, climbAt: Ms | undefined
+   // The runway's direction, or without one its own.
+   const bearing = (): number => pack.runwayEnds.find(({ name }) => name === runway)?.trueBearingDeg ?? film.subject?.pose?.headingDeg ?? 0

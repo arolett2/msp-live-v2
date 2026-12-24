@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/move.ts b/packages/viewer/src/camera/move.ts
+index 6101120..bfeb839 100644
+--- a/packages/viewer/src/camera/move.ts
++++ b/packages/viewer/src/camera/move.ts
+@@ -158,7 +158,7 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
+       const { headingDeg } = shotOf(camera.positionWC, camera.directionWC, camera.upWC)
+       const shot = ({ lat, lon, trackingHeightM: heightM, onSurface }: DrawnPose): Shot =>
+         ({ at: { lat, lon, heightM }, headingDeg, pitchDeg: GO.pitchDeg, rangeM: onSurface ? GO.surfaceM : GO.airM })
+-      go(GO_MS, () => shot(pose = motion.drawn.get(id) ?? pose!))
++      look(GO_MS, shot(pose))
+     },
+     moveTo(pose, durationMs) {
+       store.setUi({ following: false })

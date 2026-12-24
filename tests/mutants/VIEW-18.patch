@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/ground.ts b/packages/viewer/src/scene/ground.ts
+index 3949754..4d19aa4 100644
+--- a/packages/viewer/src/scene/ground.ts
++++ b/packages/viewer/src/scene/ground.ts
+@@ -71,7 +71,7 @@ export const groundLayer: SceneLayer = {
+     return {
+       update({ night }) {
+         const { height } = camera.positionCartographic, { map: { drawnSurface }, ui, film } = store.state, clear = !ui.hudHidden && !film?.close
+-        surface.show = drawnSurface === 'always' || (drawnSurface !== 'never' && height < drawnSurface.belowM)
++        surface.show = drawnSurface === 'always' || (drawnSurface !== 'never' && height < 3000)
+         taxiLines.show = ui.layers.surface && clear
+         rings.show = clear && height > RING_ABOVE_M
+         centrelines.show = clear
