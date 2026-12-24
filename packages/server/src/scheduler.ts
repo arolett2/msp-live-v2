@@ -68,6 +68,7 @@ interface Runner {
   setup: ConfiguredSource
   config: ConfigValues
   requests: Requests
+  hosts: Set<string>                   // of its settings and requests; not for the log
   active: boolean                      // the core is asking it: on, and not a standby at rest
   attempts: Set<Attempt>               // one at most, except for lookups
   startedAt: Ms | undefined            // of the last poll
@@ -91,7 +92,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
 
   const runners = options.sources.map((setup) => {
     const r: Runner = {
-      setup, config: setup.config, active: setup.enabled && !setup.standby, attempts: new Set(),
+      setup, config: setup.config, hosts: new Set(Object.values(setup.config).flatMap(hostsIn)), active: setup.enabled && !setup.standby, attempts: new Set(),
       requests: createRequests({
         sourceId: setup.source.id, limits: setup.source.limits, maxReplyBytes: SCHEDULE.maxReplyBytes, clock, fetch: options.fetch, counts,
         // For a lookup that is running when another one fails: its next page must not go out during the wait.
@@ -147,7 +148,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
 
   // The app's own fault must not look like the plugin's, nor stop the polling.
   function guarded(what: string, run: () => void): void {
-    try { run() } catch (error) { options.log(`${what} could not be used: ${error instanceof Error ? error.stack : String(error)}`) }
+    try { run() } catch (error) { options.log(`${what} could not be used: ${faultOf(error)}`) }
   }
 
   // ---------------------------------------------------------------- when to ask
@@ -217,7 +218,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   // Runs the plugin. `check` turns what it gave into something usable or throws; `use` gets that, unless the attempt was
   // over before. An error in `use` is ours, and is not blamed on the plugin.
   function begin<T, U>(r: Runner, ask: (ctx: SourceContext, attempt: Attempt) => Promise<T>, check: (value: T) => U, use: (attempt: Attempt, value: U) => void, onEnd?: () => void): void {
-    const { source, secrets } = r.setup, abort = new AbortController()
+    const { source } = r.setup, abort = new AbortController()
     const attempt: Attempt = {
       abort, signal: abort.signal, wholeReply: source.mode !== 'stream', failure: undefined, over: false, pending: 0, onEnd,
       refused(failure) {
@@ -234,7 +235,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       attempt.cancelWatchdog = clock.setTimer(() => attempt.refused(new RequestFailed('timeout', `no answer from the plugin for ${timeoutMs / 1000} s`)), timeoutMs)
     }
     const ctx: SourceContext = {
-      config: r.config, pack, signal: abort.signal, now: clock.now, log: (message) => options.log(`${source.id}: ${clean(message, secrets)}`),
+      config: r.config, pack, signal: abort.signal, now: clock.now, log: (message) => options.log(`${source.id}: ${clean(message, r)}`),
       // Once the attempt is over a request never settles, whatever became of it. A rejection would be an unhandled one in
       // whatever the plugin built on it and no longer waits for, and a plugin that tries again on every error would get
       // one rejection after another without the rest of the server ever having a turn.
@@ -242,6 +243,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         const reply = new Promise<Response>((resolve, reject) => {
           if (attempt.over) return
           attempt.pending++
+          for (const host of hostsIn(url)) r.hosts.add(host)
           attempt.cancelWatchdog?.()
           const settle = (how: () => void): void => {
             if (--attempt.pending === 0) watch()
@@ -290,7 +292,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     }
     if (batch) {
       r.dataAt = batch.readAt ?? now
-      r.rejectedRows = batch.rejected && { count: batch.rejected.count, at: now, sample: clean(batch.rejected.sample, r.setup.secrets) }
+      r.rejectedRows = batch.rejected && { count: batch.rejected.count, at: now, sample: clean(batch.rejected.sample, r) }
     }
     const { id, mode } = r.setup.source, delivers = batch !== undefined && mode !== 'lookup'
     refresh(delivers)
@@ -312,7 +314,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       const { source } = r.setup, isShort = word === 'rate-limited' && retryAfterMs > 0 && source.mode === 'poll'
       r.backoffUntil = now + (retryInMs ?? Math.max(retryAfterMs, isShort ? Math.min(backoff, source.intervalMs) : backoff))
       const seconds = Math.ceil((Math.max(r.backoffUntil, restsUntil(r)) - now) / 1000)
-      options.log(`${new Date(now).toISOString()} ${r.setup.source.id}: ${word} (${clean(message, r.setup.secrets)}); failure ${r.failures}, not asked for ${seconds} s`)
+      options.log(`${new Date(now).toISOString()} ${r.setup.source.id}: ${word} (${clean(message, r)}); failure ${r.failures}, not asked for ${seconds} s`)
     } else r.backoffUntil = Math.max(r.backoffUntil, now + retryAfterMs)
     r.requests.refuseQueued(failure)
     refresh()
@@ -401,6 +403,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       const r = find(sourceId)
       halt(r)
       r.config = { ...r.config, ...change }
+      for (const host of Object.values(change).flatMap(hostsIn)) r.hosts.add(host)
       r.failures = r.backoffUntil = 0
       r.startedAt = r.outcome = r.lastOkAt = r.dataAt = r.lastError = r.rejectedRows = undefined
       refresh()
@@ -441,8 +444,32 @@ function checkAnswer(value: unknown): LookupOutcome {
 const rowsIn = (batch: unknown): number =>
   Object.values(batch ?? {}).reduce<number>((sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0), 0)
 
-// For the terminal and the API: one short line without secrets and addresses.
-function clean(message: unknown, secrets: string[]): string {
+// An error of ours, for the log. Its message can hold a path or an address, so only its kind and its place in our files are
+// told. A plugin's file is always index.ts, so its folder is named too.
+export function faultOf(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error
+  const { code, name, stack = '' } = error as NodeJS.ErrnoException, place = /(?:(?<=\/(?:sources|plugins)\/)[\w-]+\/)?[\w.-]+\.ts:\d+/.exec(stack)?.[0]
+  return `${code ?? name}${place ? ` at ${place}` : ''}`
+}
+
+function hostsIn(value: unknown): string[] {
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || !URL.canParse(value)) return []
+  const { host, hostname } = new URL(value)
+  return host === '' ? [] : [host, hostname]
+}
+
+// What names a place on the disk or in the network, in the order in which it is taken out. A path in quotes can hold spaces.
+const PLACES: [RegExp, string][] = [
+  [/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[address]'],
+  [/(['"`])(?:~?\/|[a-z]:\\|\\\\).*?\1/gi, '$1[path]$1'],
+  [/(^|[\s'"`(=:,])(?:~?\/|[a-z]:\\|\\\\)[^\s'"`),;]+/gi, '$1[path]'],
+  [/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '[address]'],
+  [/(?<![\w:])(?=[0-9a-f:]*::|(?:[0-9a-f]{1,4}:){7})\[?[0-9a-f:]*[0-9a-f](?:\]:\d+)?/gi, '[address]'],
+  [/\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*):\d+\b/gi, '[address]'],
+]
+
+// For the terminal and the API: one short line without secrets, addresses and paths.
+function clean(message: unknown, { setup: { secrets }, hosts }: Pick<Runner, 'setup' | 'hosts'>): string {
   let text = String(message)
   // The longest first: one secret can be a part of another.
   const forms = secrets.filter((s) => s !== '').flatMap((s) => [s, encodeURIComponent(s)]).sort((a, b) => b.length - a.length)
@@ -453,5 +480,7 @@ function clean(message: unknown, secrets: string[]): string {
     while (kept >= 4 && !text.endsWith(form.slice(0, kept))) kept--
     if (kept >= 4) text = `${text.slice(0, -kept)}[secret]`
   }
-  return text.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[address]').replace(/\s+/g, ' ').slice(0, 200)
+  for (const [pattern, word] of PLACES) text = text.replace(pattern, word)
+  for (const host of [...hosts].sort((a, b) => b.length - a.length)) text = text.replaceAll(host, '[address]')
+  return text.replace(/\s+/g, ' ').slice(0, 200)
 }

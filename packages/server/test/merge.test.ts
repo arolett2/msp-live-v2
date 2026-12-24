@@ -507,6 +507,23 @@ test('an aircraft that a partial source alone has reported for over a minute has
   assert.equal(goneAt(m, 72 * S, 200 * S), 101 * S)
 })
 
+test('while nobody asks, what the last answer listed grows old and goes; an answer in time keeps it', () => {
+  const m = setUp([{ id: 'a' }])
+  m.say(0, 'a', [row(0)])
+  assert.equal(goneAt(m, S, 200 * S), 90 * S, 'absent from 60 s on, and gone 30 s later')
+  m.say(3600 * S, 'a', [row(3600 * S, east(0))])
+  assert.ok(m.track())
+
+  const other = setUp([{ id: 'a' }])
+  other.say(0, 'a', [row(0), row(0, { aircraftId: OTHER, ...east(3000) })])
+  for (let at = S; at < 80 * S; at += S) other.tick(at)
+  other.say(80 * S, 'a', [row(80 * S)])
+  for (let at = 81 * S; at < 90 * S; at += S) other.tick(at)
+  assert.ok(other.track() && other.track(OTHER))
+  other.tick(90 * S)
+  assert.ok(other.track() && !other.track(OTHER))
+})
+
 test('a source at rest again no longer counts', () => {
   const m = setUp([{ id: 'a' }, { id: 'spare' }])
   m.say(0, 'spare', [row(0)])

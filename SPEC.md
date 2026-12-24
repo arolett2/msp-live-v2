@@ -98,6 +98,14 @@ ENG-6P does not excuse them.
 | C-60 | Low over the threshold, a runway that was only guessed can overrule the route database | Only a runway it was lined up with can | A guess is no proof | RES-5; unit test `resolve.test.ts` |
 | C-61 | Any callsign that begins with an airline's three letters gets that airline's name | Only a callsign in the form of a flight number does | "ICEMAN" is not Icelandair | Unit test `schedule.test.ts` |
 | C-62 | When the computer's clock is set back, a stored route answer is used for longer than it lasts | Its age counts in either direction, and it is asked for again | An old answer looked current | Unit test `route-book.test.ts` |
+| C-63 | An empty `from` or `to` in a request for history is read as the year 1970 | It is refused with 400 | A mistake in a request looked like an empty hour | API-1 |
+| C-64 | An empty `?synthetic=` is answered with the real recording | An empty `?simulation=` is refused with 400 | Who asks for made-up traffic must never get real traffic | Unit test `api.test.ts` |
+| C-65 | Seeded history: both scenarios number their aircraft from the same start, so a parked jet of the quiet hour goes on as another aircraft in the rush | The aircraft of the quiet hour have ids of their own | A flight could be made of two aircraft | Unit test `history-fill.test.ts` |
+| C-66 | `seed-history --hours abc` or `--hours 0` silently makes 4 hours | It is refused, with the option and the value | A typing mistake went unnoticed, as in C-44 | Unit test `history-fill.test.ts` |
+| C-67 | `seed-history --force` writes each hour into the folder as it is made, so a run that is stopped leaves a mixture | Everything is made first, then the files are replaced one by one | What was there should survive a run that fails | Read in the code; `history-fill.test.ts` covers which files are replaced, not an interruption |
+| C-68 | When the computer's clock was ahead for a while, nothing is recorded until that time is reached. A restart does not help, because the last time is read from the files | Frames from the future are left out when history is loaded | Days without history, and no message | Unit test `history.test.ts` |
+| C-69 | An hour file that cannot be read at the start, if only for a moment, is replaced by the next save of that hour | A file the disk does not give is tried again, and not written over meanwhile. One that is damaged is still replaced | Too many open files cost up to an hour of record | Unit test `history.test.ts` |
+| C-70 | A client that asks for many files on one connection and reads none has all of them kept in memory for it, without a limit | One reply at a time for each connection; a reply of which nothing is taken for 30 s is given up; at most 100 connections | 200 small requests held over 1 GB. Measured on our own server; the old code has no limit either | Unit test `http.test.ts` |
 
 ### Design changes
 

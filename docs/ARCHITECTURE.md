@@ -72,11 +72,11 @@ Imports go downwards only: `model`, then `source-kit` and `engine`, then `server
 | `live.ts` | Current flights; what changed; 15 min tracks | js/flightview.js:52-73 |
 | `history.ts` | Frames and movements in memory and hourly files | server/history.mjs:149-388 |
 | `saved-state.ts` | State kept over a restart | new |
-| `simulated-history.ts` | History made for `?simulation=` | server/http.mjs:66-80 |
+| `simulated-history.ts` | History made for `?simulation=`, in steps, so that everything else goes on | server/http.mjs:66-80 |
 | `stream.ts` | Messages to open streams | new |
 | `visuals.ts`, `glb.ts` | Finding and checking models and maps | new |
 | `api.ts` | One request to one reply, no sockets; static files too | server/http.mjs:22-55,95-142 |
-| `http.ts` | The port, size limits, compression | server/http.mjs:22-65 |
+| `http.ts` | The port, limits for size, connections and stalled clients, compression | server/http.mjs:22-65 |
 | `app.ts` | `createApp`: joins the above | server.mjs |
 | `start.ts`, `main.ts` | `npm start`, whose options `readArgs` reads; only `main.ts` touches the real clock, network and environment | server.mjs |
 
@@ -456,8 +456,8 @@ Only `start` and `typecheck` are in `package.json` now. Each other script is add
 
 **What `start()` does**, in order: read `config.json` or `CONFIG_PATH`; load `airports/<airport>`; find sources in
 `sources/` and `plugins/`; join them with their settings; find visuals in `visuals/` and `plugins/visuals/` and choose
-the map; build the pages; `createApp`; listen; print the address, each source that is off with the reason, and any map
-of unconfirmed terms. A problem prints one plain sentence and exits with 1.
+the map; build the pages; `createApp`, which names a map of unconfirmed terms; listen; print the address and each source
+that is off with the reason. A problem prints one plain sentence and exits with 1.
 
 **`--simulate <scenario>`** turns on the one simulated source with that scenario and seed, and turns every other source
 off, whatever the settings say. So it needs no internet and no `plugins/` folder. `mode` is `simulated` in every reply, and
