@@ -131,6 +131,16 @@ export const setBox = async (page: Page, selector: string, to: boolean): Promise
   if ((await checked(page, selector)) !== to) await click(page, selector)
   assert.equal(await checked(page, selector), to, `${selector} is switched`)
 }
+/** What a turn of the wheel leaves goes on pushing, less and less, for under 2 s of the real clock, however little the held one
+ * moves. A camera at the limit of the zoom stands still all the same, so its place does not tell when that is over. */
+export const atRest = async (page: Page): Promise<void> => {
+  await page.waitForTimeout(2000)
+  await advance(page, 100, { drawEvery: 1 })
+  const before = await on(page, (t) => t.camera())
+  await advance(page, 500, { drawEvery: 4 })
+  const now = await on(page, (t) => t.camera())
+  assert.ok(metresBetween(before, now) < 0.01 && Math.abs(before.heightM - now.heightM) < 0.01, 'the wheel still pushes the camera after 2 s')
+}
 export const moved = async (page: Page, what: string): Promise<void> => { // an eased move takes about 1.8 s
   await advance(page, 250)
   await until(page, `${what}: the camera arrives`, () => on(page, (t) => t.camera().moving), false, 5000)

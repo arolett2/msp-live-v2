@@ -5,7 +5,7 @@ import type { AircraftId, Ms } from '@msp-live/model'
 import type { Page } from 'playwright'
 import { acceptance } from '../harness/index.ts'
 import {
-  A1, A2, D1, G2, LIST, P2, V1, advance, at, attribute, checked, circling, click, crowd, crowdId, eventually, fill, focus, focused, following, holds, kmsp, litViews, metresBetween, moved, near, nearAngle, on,
+  A1, A2, D1, G2, LIST, P2, V1, advance, at, atRest, attribute, checked, circling, click, crowd, crowdId, eventually, fill, focus, focused, following, holds, kmsp, litViews, metresBetween, moved, near, nearAngle, on,
   openGroup, openViewer, panelId, press, recording, rolling, row, rowIds, select, serve, setBox, shown, sky, skySources, standing, startBrowser, tabStops, text, until, value,
 } from '../fixtures/page.ts'
 import { MIN, SEC, START, move } from '../fixtures/resolving.ts'
@@ -34,20 +34,10 @@ const drag = async (page: Page, by: { x: number; y: number }, button: 'left' | '
     await page.mouse.move(from.x + (by.x * i) / 4, from.y + (by.y * i) / 4)
     await advance(page, 50, { drawEvery: 1 })
   }
-  await advance(page, 200, { drawEvery: 4 }) // a rest before letting go, so that it does not glide on
+  await advance(page, 200, { drawEvery: 4 })
+  await page.waitForTimeout(450) // Cesium lets the map glide on after a press of less than 0.4 s, and it reads the real clock
   await page.mouse.up({ button })
   await advance(page, 300, { drawEvery: 4 })
-}
-// A turn of the wheel goes on pushing for a while.
-const atRest = async (page: Page): Promise<void> => {
-  let before = await camera(page)
-  for (let i = 0; i < 20; i++) {
-    await advance(page, 500, { drawEvery: 4 })
-    const now = await camera(page)
-    if (metresBetween(before, now) < 0.01 && Math.abs(before.heightM - now.heightM) < 0.01) return
-    before = now
-  }
-  assert.fail('the camera is still moving 10 s after the wheel')
 }
 const wheel = async (page: Page, deltaY: number): Promise<void> => {
   await page.mouse.wheel(0, deltaY)
@@ -247,11 +237,11 @@ acceptance('VIEW-10', 'the mouse moves the map, and the wheel stops at 12 m and 
     await page.mouse.move(x, y)
     await start()
     for (let i = 0; i < 3; i++) await wheel(page, -120)
-    await advance(page, 500, { drawEvery: 4 })
+    await atRest(page)
     const nearer = await camera(page)
     assert.ok(nearer.heightM < 3600, `the wheel up: ${nearer.heightM} m`)
     for (let i = 0; i < 6; i++) await wheel(page, 120)
-    await advance(page, 500, { drawEvery: 4 })
+    await atRest(page)
     assert.ok((await camera(page)).heightM > nearer.heightM + 400, 'the wheel down')
     check.sample(2)
     // Right: nearer one way and farther the other, without turning.

@@ -10,6 +10,7 @@ import {
   START, act, advance, advanceUntil, batchOf, drawn, flightsOf, hex, movers, noErrors, openViewer, settled, skip, soon,
 } from '../fixtures/frame-page.ts'
 import type { Mover } from '../fixtures/frame-page.ts'
+import { atRest } from '../fixtures/page.ts'
 
 interface Reads { surface: number; own: number; picks: number }
 type Counting = typeof globalThis & { ownReads?: number }
@@ -190,7 +191,7 @@ acceptance('VIEW-14', 'pointing and clicking find the aircraft that is there', {
     await page.mouse.wheel(0, 300)
     await advance(page, 60, { drawEvery: 1 })
     assert.equal(await tip(), undefined, 'the camera moves, so the tip goes'); check.sample()
-    await advance(page, 1_500)
+    await atRest(page)
     const again = await bring(PARKED.id, middle)
     await page.mouse.move(again.x + 60, again.y)
     assert.ok(await hover(again))
