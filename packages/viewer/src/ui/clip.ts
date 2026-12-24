@@ -14,16 +14,18 @@ export interface ClipParts {
   clock: Clock                         // for the timer
   shown: { now(): Ms }                 // the playhead
   recorded: { readonly movements: readonly Movement[] } // every recorded flight, as the search last read them
+  film(): Promise<boolean>             // the open clip with its camera; false: there is not enough of it
 }
 
 const REFRESH_MS = 200
 const MOST_BYTES = 2_000_000
 const BAD_FILE = 'Use a JSON array up to 2 MB with time, kind, source, text and hex or callsign.'
 const COPIED = 'Flight link copied. It works while the recording is retained.'
+const TOO_LITTLE = 'Insufficient footage for this camera. Continuing the recorded track.'
 const HOW_TO = 'Import a permitted transcript or ACARS log. Files stay in this tab. No live connection.'
 const BASIS = { example: 'fictional', aircraft: 'aircraft + time match', callsign: 'possible callsign match' }
 
-export function startClip({ store, clock, shown, recorded }: ClipParts): void {
+export function startClip({ store, clock, shown, recorded, film }: ClipParts): void {
   const bar = byId('clip'), says = byId('clipNote'), link = byId<HTMLInputElement>('clipLinkText'), camera = byId('clipCam'), toggle = byId('clipRadio')
   const box = byId('radioBox'), feed = byId('radioFeed'), clear = byId('radioClear'), load = byId('radioLoad'), file = byId<HTMLInputElement>('radioFile')
   const { pack: { timeZone } } = store.state
@@ -88,6 +90,12 @@ export function startClip({ store, clock, shown, recorded }: ClipParts): void {
   store.on('replay', change)
 
   byId('clipBack').onclick = () => byId('btnFlights').click()
+  camera.onclick = async () => {
+    const id = flight?.id
+    let filmed = false
+    try { filmed = await film() } catch (error) { console.error('The clip could not be filmed.', error) }
+    if (flight?.id === id) note(filmed ? '' : TOO_LITTLE)
+  }
   byId('clipLink').onclick = async () => {
     if (!flight) return
     const { id } = flight, url = new URL(location.href)
