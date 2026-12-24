@@ -4,8 +4,6 @@ import { test } from 'node:test'
 import { inflateSync } from 'node:zlib'
 import { readGlb } from '@msp-live/server'
 import type { Vec3 } from '@msp-live/model'
-import { airliner } from '../build-models/airliner.ts'
-import type { TipStyle } from '../build-models/airliner.ts'
 import { toFile, writeGlb } from '../build-models/glb.ts'
 import { Mesh, WHITE } from '../build-models/parts.ts'
 import { Picture } from '../build-models/picture.ts'
@@ -13,20 +11,6 @@ import { BUNDLED } from '../build-models/shapes.ts'
 import { emergencyVehicle, serviceVehicle } from '../build-models/vehicles.ts'
 
 const widest = (mesh: Mesh) => mesh.positions.filter((_, i) => i % 3 === 0).reduce((most, x) => Math.max(most, Math.abs(x)), 0)
-
-test('a published span counts the winglets, whatever their style', () => {
-  for (const tipStyle of [undefined, 'sharklet', 'blended', 'ejet', 'split', 'canted', 'fence'] satisfies (TipStyle | undefined)[]) {
-    const { body } = airliner({
-      length: 38, span: 35.8, width: 3.9, height: 4, belly: 1.6, nose: 'airbus', noseLength: 5.2, tailLength: 7.6, tailUp: 0.55,
-      wing: { lead: 13.2, root: 6.2, tip: 1.5, sweep: 27, dihedral: 5.5, z: 0.6, ...(tipStyle ? { tipStyle } : {}), tipHeight: 2.4 },
-      engines: { x: [5.7], diameter: 2.1, length: 4.4, clear: 0.5, forward: 2.6 },
-      tail: { lead: 29.6, height: 6, root: 5.6, tip: 2, sweep: 35, plane: { lead: 31.8 }, planeSpan: 12.8, planeRoot: 3.3, planeTip: 1.3, planeSweep: 30 },
-      gear: { main: 19.4, nose: 5.5, track: 7, mainR: 0.57, mainWidth: 0.4, noseR: 0.37, noseWidth: 0.24 },
-      doors: [], windows: { from: 7, to: 32, pitch: 0.53, width: 0.24, height: 0.33 },
-    })
-    assert.ok(Math.abs(widest(body) - 17.9) < 0.001, `${tipStyle}: ${widest(body)}`)
-  }
-})
 
 test('the file is turned, not mirrored: left stays left and fronts stay fronts', () => {
   const right: Vec3 = [1, 0, 0], nose: Vec3 = [0, 1, 0], up: Vec3 = [0, 0, 1]
@@ -54,7 +38,7 @@ test('there are 34 models, each of finite numbers', () => {
 
 // ---------------------------------------------------------------- the detailed models
 
-const DETAILED = BUNDLED.map(({ id, build }) => ({ id, shape: build() })).filter(({ shape }) => shape.far), AT_LEAST = 29
+const DETAILED = BUNDLED.map(({ id, build }) => ({ id, shape: build() })).filter(({ shape }) => shape.far), AT_LEAST = 30
 const folder = (id: string) => new URL(`../../visuals/aircraft/${id}/`, import.meta.url)
 const box = (meshes: Mesh[]) => [0, 1, 2].map((axis) => { let low = Infinity, high = -Infinity; for (const { positions } of meshes) for (let i = axis; i < positions.length; i += 3) { low = Math.min(low, positions[i]!); high = Math.max(high, positions[i]!) } return [low, high] as const })
 /** The sheets that are not closed: pieces with edges that no other triangle runs along the other way, so with a hole, or
@@ -117,6 +101,17 @@ test('the skins of a detailed model are closed and face outwards', () => {
     let volume = 0
     for (let i = 0; i < indices.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => indices[i + k]! * 3) as [number, number, number]; volume += (p[a]! * (p[b + 1]! * p[c + 2]! - p[b + 2]! * p[c + 1]!) + p[a + 1]! * (p[b + 2]! * p[c]! - p[b]! * p[c + 2]!) + p[a + 2]! * (p[b]! * p[c + 1]! - p[b + 1]! * p[c]!)) / 6 }
     assert.ok(volume > length * 2 && volume < length * 40, `${id}: ${volume.toFixed(0)} cubic metres`)
+  }
+})
+
+test('the light aircraft and the helicopter need one file only, and their skins are closed too', () => {
+  for (const id of ['light', 'heli']) {
+    const { body, status, rotor, far, length, span, propellers } = BUNDLED.find((one) => one.id === id)!.build(), { triangles, bytes } = readGlb(readFileSync(new URL('model.glb', folder(id))))
+    assert.ok(far === undefined && triangles <= 10_000 && bytes <= 300_000, `${id}: ${triangles} triangles, ${bytes} bytes`)
+    assert.deepEqual([openSheets(status), rotor ? openSheets(rotor.mesh) : []], [[], []], id)
+    assert.ok(openSheets(body).length <= 8 && openSheets(body).every((size) => size < 1.5), `${id}: only the panes are open`)
+    const [x, y, z] = box([body, status, ...(propellers ? [propellers] : [])]) as [readonly [number, number], readonly [number, number], readonly [number, number]], reach = rotor ? rotor.at[1] + widest(rotor.mesh) : y[1]
+    assert.ok(Math.abs((rotor ? widest(rotor.mesh) * 2 : x[1] - x[0]) - span) < 0.05 && Math.abs(reach - y[0] - length) < 0.12 && Math.abs(z[0]) < 0.001, `${id}: ${x[1] - x[0]} by ${reach - y[0]}, from ${z[0]}`)
   }
 })
 

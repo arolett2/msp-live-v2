@@ -5,6 +5,7 @@
   "name": "Turboprop",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "generic:turboprop",
@@ -18,17 +19,17 @@
   "wheels": [
     {
       "at": [
-        -4.32,
+        -4.25,
         0,
-        0.3
+        0.1
       ],
       "main": true
     },
     {
       "at": [
-        4.32,
+        4.25,
         0,
-        0.3
+        0.1
       ],
       "main": true
     },
@@ -36,36 +37,36 @@
       "at": [
         0,
         0,
-        11.2
+        10.6
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      13.5,
-      3.302,
-      2
+      13.319,
+      3.966,
+      1.743
     ],
     "rightWing": [
-      -13.5,
-      3.302,
-      2
+      -13.319,
+      3.966,
+      1.743
     ],
     "tail": [
       0,
-      2.565,
-      -13.5
+      2.825,
+      -12.9
     ],
     "beacon": [
       0,
-      3.302,
-      0
+      4.07,
+      1.356
     ],
     "landing": [
       0,
-      1,
-      11.6
+      1.22,
+      11
     ]
   },
   "credit": "Made for this project by tools/build-models",
