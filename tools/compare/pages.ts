@@ -33,9 +33,9 @@ const FRAME_MS = 100                   // of held time between two frames of a p
 const LOADED_MS = 60_000               // of real time for a page to start, or for one moment to load
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-// Both apps ask for the tiles of one map, at the same addresses. They are answered here.
-export const MAP_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const TILE = new RegExp(`^${MAP_URL.slice(0, MAP_URL.indexOf('{')).replaceAll('.', '\\.')}(\\d+)/(\\d+)/(\\d+)$`)
+// The tiles of either app's map are answered here, by their place on Earth. The new one gets a map that does not exist.
+export const MAP_URL = 'https://map.example/tile/{z}/{y}/{x}'
+const TILE = /\/tile\/(\d+)\/(\d+)\/(\d+)$/
 
 // A browser context in which only this app's own server is really asked.
 async function openContext(browser: Browser, url: string, kept: Kept): Promise<BrowserContext> {
@@ -201,7 +201,10 @@ export async function openNewViewer(browser: Browser, url: string, startMs: Ms, 
     still: () => on(page, (t) => t.settled()),
     openView: (name) => click(page, `#viewButtons button[data-view="${name}"]`),
     async setLight(light) {
-      for (let i = 0; i < 3 && await on(page, (t) => t.scene().lighting) !== light; i++) await click(page, '#btnNight')
+      for (let i = 0; await on(page, (t) => t.scene().lighting) !== light; i++) {
+        if (i === 3) throw new Error(`#btnNight does not lead to ${light}`)
+        await click(page, '#btnNight')
+      }
     },
     async film() {
       const film = await on(page, (t): FilmReport | null => t.film() ?? null)
