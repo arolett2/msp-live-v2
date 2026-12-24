@@ -153,6 +153,9 @@ function start({ pack, map, serverNow }: AirportReply): void {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
   const frames = createFrameLoop({ shown: shown.now, server: clock.now }, steps)
+  // Back to live is at once: the live aircraft are there before anything asks for them, not first an empty sky.
+  let replaying = false
+  store.on('replay', () => { if (replaying !== (replaying = store.state.replay !== undefined) && !replaying) frames.run() })
   scene.preRender.addEventListener(frames.run)
   scene.renderError.addEventListener((_: unknown, error: unknown) => failed('drawing')(error))
 
