@@ -273,7 +273,7 @@ const main = async (): Promise<void> => {
     if (stop.signal.aborted) process.exit(1) // asked twice
     console.error('Stopping, and closing what was opened.')
     stop.abort(new Error(`Stopped by ${signal}. Nothing was written.`))
-    opened.close().catch(() => {})     // ends whatever the measurement waits for; below it is closed again, and a problem told
+    opened.close().catch((error: Error) => console.error(error.message)) // ends whatever the measurement waits for
   })
   // A dark screen draws nothing, and nobody touches this computer for an hour. It ends with this process.
   if (!headless && process.platform === 'darwin') spawn('/usr/bin/caffeinate', ['-d', '-i', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => console.warn('Keep the screen from going dark.')).unref()
