@@ -39,7 +39,7 @@ export const TESTS: TestEntry[] = [
 // What the page shows, though the test is a server test. Proved in <test>.browser.test.ts, at this step.
 export const PAGE_ROWS: Record<string, number> = {
   'P-A07': 5, 'P-A08': 5, 'P-B03': 5, 'P-B06': 5, 'P-B07': 5, 'P-B09': 5, 'P-B12': 5, 'P-B13': 5, 'P-B14': 5, 'P-B15': 5,
-  'P-B16': 5, 'P-B17': 5, 'P-B18': 5, 'P-C06': 5, 'P-C09': 5, 'P-C11': 5, 'P-C12': 5, 'P-C13': 5, 'P-E18': 5,
+  'P-B16': 5, 'P-B17': 5, 'P-B18': 5, 'P-B21': 5, 'P-C06': 5, 'P-C09': 5, 'P-C11': 5, 'P-C12': 5, 'P-C13': 5, 'P-E18': 5,
   'P-G08': 6, 'P-G09': 6, 'P-G12': 6, 'P-G13': 6, 'P-G18': 6, 'P-I07': 6,
 }
 

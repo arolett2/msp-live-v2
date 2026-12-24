@@ -38,7 +38,8 @@ export interface SchedulerOptions {
   counts: RequestCounts
   pollWhenIdle: boolean                // history is on and recordWhenIdle: otherwise nothing is polled when idle
   onBatch(batch: ReceivedBatch): void
-  onStandings(standings: SourceStanding[]): void // before the batch of the same attempt, and only on a change
+  // Only on a change. `batchFollows`: onBatch comes next, in the same turn, so whoever tells others waits for that.
+  onStandings(standings: SourceStanding[], batchFollows: boolean): void
   log(line: string): void
 }
 export interface Scheduler {
@@ -131,7 +132,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
 
   // Call after every change of an outcome: starts and rests the standbys, then tells the app what changed.
   let told = ''
-  function refresh(): void {
+  function refresh(batchFollows = false): void {
     for (const r of runners) {
       if (!r.setup.enabled || !r.setup.standby || r.active === isNeeded(r)) continue
       r.active = !r.active
@@ -142,7 +143,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     const now = standings(), text = JSON.stringify(now)
     if (stopped || text === told) return
     told = text
-    guarded('the change of sources', () => options.onStandings(now))
+    guarded('the change of sources', () => options.onStandings(now, batchFollows))
   }
 
   // The app's own fault must not look like the plugin's, nor stop the polling.
@@ -293,9 +294,9 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       r.dataAt = batch.readAt ?? now
       r.rejectedRows = batch.rejected && { count: batch.rejected.count, at: now, sample: clean(batch.rejected.sample, r) }
     }
-    refresh()
-    const { id, mode } = r.setup.source
-    if (batch && mode !== 'lookup' && !stopped) guarded(`the batch of ${id}`, () => options.onBatch({ source: id, mode, receivedAt: now, batch }))
+    const { id, mode } = r.setup.source, delivers = batch !== undefined && mode !== 'lookup'
+    refresh(delivers)
+    if (delivers && !stopped) guarded(`the batch of ${id}`, () => options.onBatch({ source: id, mode, receivedAt: now, batch }))
   }
 
   // `retryInMs` is for a made-up outage, which says itself how long to wait.
@@ -435,7 +436,7 @@ function whyFailed(error: unknown, { failure }: Attempt): RequestFailed {
 
 function checkAnswer(value: unknown): LookupOutcome {
   const { found, unknown } = (value ?? {}) as { found?: unknown; unknown?: unknown }
-  if (typeof found === 'object' && found !== null) return { found: checkRoute(found) }
+  if (found !== undefined) return { found: checkRoute(found) }
   if (unknown === true) return { unknown: true }
   throw new BadPayload('the answer is neither found nor unknown')
 }

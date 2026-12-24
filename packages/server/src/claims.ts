@@ -28,6 +28,7 @@ const ROW_KEPT_MS = 24 * 3_600_000     // a stream's rows are kept this long pas
 interface Copy {                       // what one source said last, kind by kind
   readAt: Partial<Record<Kind, Ms>>
   rows: ScheduleRow[]; index: ScheduleIndex
+  saidAt?: Map<string, Ms>             // of a stream: when each row was last sent
   weather?: WeatherReport
   bulletins: Bulletin[]
   links: AirportInfoReply['links']
@@ -79,7 +80,11 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
       const { schedule, weather: report, bulletins, links } = batch
       if (schedule) {
         copy.rows = joined(copy.rows, schedule, (row) => row.rowId)
-        if (adds) copy.rows = copy.rows.filter((row) => receivedAt - row.scheduledAt < ROW_KEPT_MS)
+        if (adds) {
+          copy.rows = copy.rows.filter((row) => receivedAt - row.scheduledAt < ROW_KEPT_MS)
+          const now = new Set(schedule.map((row) => row.rowId)), before = copy.saidAt
+          copy.saidAt = new Map(copy.rows.map(({ rowId }) => [rowId, now.has(rowId) ? readAt : before!.get(rowId)!]))
+        }
         copy.index = indexSchedule(copy.rows)
       }
       if (report && !(adds && copy.weather && copy.weather.observedAt > report.observedAt)) copy.weather = report
@@ -90,7 +95,7 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
     setStandings(next) { standings = new Map(next.map((standing) => [standing.id, standing])) },
     schedule() {
       const found = said('schedule'), fresh = found.find(({ isOld, readAt }) => !isOld && clock.now() - readAt <= SCHEDULE_STALE_MS)
-      if (fresh) return { state: 'ok', source: fresh.source, asOf: fresh.readAt, index: fresh.copy.index }
+      if (fresh) return { state: 'ok', source: fresh.source, asOf: fresh.readAt, index: fresh.copy.index, ...(fresh.copy.saidAt ? { saidAt: fresh.copy.saidAt } : {}) }
       const [last] = found.sort((a, b) => b.readAt - a.readAt)
       if (last) return { state: 'stale', source: last.source, asOf: last.readAt }
       return { state: whyNothing('schedule') }

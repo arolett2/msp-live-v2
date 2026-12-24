@@ -121,12 +121,11 @@ export const checkBatch = (batch: unknown, provides: Kind[]): Batch => {
   return out as Batch
 }
 
-const end: Read = (v) => { const read = place(v) as object; return Object.keys(read).length > 0 ? read : undefined }
-const routeRow = row({ callsign: text } satisfies Needed<RouteInfo, Read>, { airline: text, origin: end, destination: end } satisfies Extra<RouteInfo, Read>)
-
-// The answer of a lookup, by the same rules: only known fields, and what is empty or unusable is left out.
-export const checkRoute = (route: unknown): RouteInfo => {
-  const got = routeRow(route)
+const knownPlace: Read = (v) => { const read = place(v) as object; return Object.keys(read).length > 0 ? read : undefined }
+const routeRow = row({ callsign: text } satisfies Needed<RouteInfo, Read>, { airline: text, origin: knownPlace, destination: knownPlace } satisfies Extra<RouteInfo, Read>)
+// What a lookup found, without anything that is not in the contract. Throws BadPayload when it is no route at all.
+export const checkRoute = (found: unknown): RouteInfo => {
+  const got = routeRow(found)
   if ('bad' in got) throw new BadPayload(`the route: ${got.bad}`)
   return got.value as RouteInfo
 }

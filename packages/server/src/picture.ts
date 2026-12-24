@@ -1,9 +1,9 @@
 // A merge and an engine that belong together. There are two when some positions may not be recorded: one sees every
 // source and feeds the API, the other sees only recordable sources and feeds history and the saved state. Each has its
 // own merge, because which report wins must not depend on a source that may not be recorded (HIS-2).
-import { createEngine, seedEngine } from '@msp-live/engine'
+import { aircraftIn, createEngine, seedEngine } from '@msp-live/engine'
 import { createField } from '@msp-live/model'
-import type { AircraftId, AirportPack, Movement, Ms, RecordedAircraft, RecordedFrame, RecordedStatus, RunwayInUse } from '@msp-live/model'
+import type { AircraftId, AirportPack, Fact, Movement, Ms, RecordedAircraft, RecordedFrame, RecordedStatus, RunwayFact, RunwayInUse } from '@msp-live/model'
 import { HISTORY } from './history.ts'
 import { createMerge } from './merge.ts'
 import type { MergeEvent, MergeSettings, Track } from './merge.ts'
@@ -16,6 +16,7 @@ export interface Picture {
   tick(now: Ms): void
   tracks(): ReadonlyMap<AircraftId, Track>
   status(id: AircraftId): RecordedStatus | undefined
+  runwayToward(id: AircraftId): Fact<RunwayFact> | undefined
   runwaysInUse(now: Ms): RunwayInUse[]
   takeMovements(): Movement[]
   clockSuspect(sourceId: string): boolean
@@ -35,6 +36,8 @@ export interface PictureOptions {
 }
 
 const KEPT_AFTER_REMOVAL_MS = 60_000
+// As long as an aircraft can stay known without a restart: 30 s after its last report, or 60 s more when it was watched.
+const UNHEARD_MS = 90_000
 const REPORT_COUNTS_MS = 60_000        // an older report counts as absent (SPEC section 7)
 
 export const createPicture = (options: PictureOptions): Picture => {
@@ -45,12 +48,24 @@ export const createPicture = (options: PictureOptions): Picture => {
   const merge = createMerge({ pack, priority: options.priority, ...(options.merge ? { settings: options.merge } : {}), ...(saved ? { tracks: saved.tracks } : {}) })
   // Aircraft from the saved state that no source has reported since: known, and not shown.
   const unseen = new Set(saved?.tracks.map((track) => track.aircraftId))
+  // Aircraft that only the engine knows: from recorded frames, or removed and watched when the state was saved. No merge
+  // will say that these have gone, so they are let go when sources have worked for a while and not brought them back.
+  const waiting = new Set(from ? aircraftIn(engine.save()).filter((id) => !merge.tracks().has(id)) : [])
+  let isWorking = false, workedMs = 0, countedTo: Ms | undefined
+  const countWork = (now: Ms): void => {
+    if (isWorking && countedTo !== undefined) workedMs += Math.max(0, now - countedTo)
+    countedTo = now
+    if (workedMs <= UNHEARD_MS) return
+    for (const id of waiting) engine.remove(id)
+    waiting.clear()
+  }
   const leaving = new Map<AircraftId, Ms>() // when an aircraft that somebody was watching was removed
 
   const follow = (events: MergeEvent[], now: Ms): void => {
     for (const event of events) {
       if (event.type === 'accepted') {
         leaving.delete(event.track.aircraftId)
+        waiting.delete(event.track.aircraftId)
         engine.accept(event.input)
       } else if (event.type === 'removed') {
         unseen.delete(event.aircraftId)
@@ -79,14 +94,20 @@ export const createPicture = (options: PictureOptions): Picture => {
         if (track && receivedAt - track.position.observedAt <= REPORT_COUNTS_MS) unseen.delete(aircraftId)
       }
     },
-    setStandings(standings, now) { follow(merge.setStandings(standings, now), now) },
+    setStandings(standings, now) {
+      countWork(now)
+      isWorking = standings.some(({ working, provides }) => working && provides.includes('positions'))
+      follow(merge.setStandings(standings, now), now)
+    },
     tick(now) {
+      countWork(now)
       follow(merge.tick(now), now)
       for (const [id, since] of leaving) if (now - since >= KEPT_AFTER_REMOVAL_MS) { leaving.delete(id); engine.remove(id) }
       engine.tick(now)
     },
     tracks,
     status: engine.status,
+    runwayToward: engine.runwayToward,
     runwaysInUse: engine.runwaysInUse,
     takeMovements: engine.takeMovements,
     clockSuspect: merge.clockSuspect,

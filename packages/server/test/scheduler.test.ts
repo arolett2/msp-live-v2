@@ -138,6 +138,18 @@ test('lookups: an answer to an older question does not end the wait after a fail
   run.scheduler.stop()
 })
 
+test('lookups: a route is taken in its own shape only', async () => {
+  const say = async (value: unknown): Promise<LookupOutcome> => {
+    const run = await runScheduler([configured(lookupSource({}, async () => ({ found: value }) as never))]), answer = await run.scheduler.lookup('routes', 'A1')
+    run.scheduler.stop()
+    return answer
+  }
+  const route = { callsign: 'A1', airline: 'Sample Air', origin: { iata: 'BBB', icao: 'XBBB' }, destination: { name: 'Elsewhere' } }
+  assert.deepEqual(await say(route), { found: route })
+  assert.deepEqual(await say({ callsign: 'A1', airline: 7, origin: 'BBB', destination: { iata: 5, city: 'Town' }, extra: 1 }), { found: { callsign: 'A1', destination: { city: 'Town' } } })
+  for (const none of [{}, [], { callsign: 7 }]) assert.deepEqual(await say(none), { failed: true }, JSON.stringify(none))
+})
+
 test('lookups: an answer that is none, a hang, and a source that is off', async () => {
   const cases: [LookupSource['lookup'], string][] = [[async () => ({}) as LookupOutcome as never, 'bad-payload'], [() => new Promise(() => {}), 'timeout'], [() => { throw new Error('x') }, 'plugin-error']]
   for (const [lookup, word] of cases) {

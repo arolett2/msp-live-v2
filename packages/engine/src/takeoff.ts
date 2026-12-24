@@ -46,6 +46,7 @@ export interface TakeoffSample {
 }
 export interface TakeoffTrack extends TakeoffState { // plain JSON
   t?: Ms; groundSpeedKt?: number
+  unsaidAt?: Ms                        // a later report that did not say whether it is on the ground
   peakKt: number
   runwayAltFt?: number                 // reported after the ground flag cleared, still on the runway
   flew: boolean
@@ -107,4 +108,4 @@ export const stepTakeoff = (track: TakeoffTrack, sample: TakeoffSample): Takeoff
   return track
 }
 // No report for 20 s: whatever it was doing is unknown.
-export const takeoffIsStale = (track: TakeoffTrack, now: Ms): boolean => track.t !== undefined && now - track.t > TAKEOFF.staleMs
+export const takeoffIsStale = (track: TakeoffTrack, now: Ms): boolean => track.t !== undefined && now - Math.max(track.t, track.unsaidAt ?? 0) > TAKEOFF.staleMs
