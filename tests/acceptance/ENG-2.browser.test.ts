@@ -5,7 +5,7 @@ import { createScenario } from '../../sources/simulator/index.ts'
 import { acceptance, scenarioSource, testPack } from '../harness/index.ts'
 import { SECOND, START, act, advance, get, noErrors, openViewer, readings, skip } from '../fixtures/frame-page.ts'
 
-acceptance('ENG-2', 'the details panel says "Go-around" while, and only while, there is one', { browser: true, samples: 100, timeoutMs: 170_000 }, async (check) => {
+acceptance('ENG-2', 'the details panel says "Go-around" while, and only while, there is one', { browser: true, step: 5, samples: 100, timeoutMs: 170_000 }, async (check) => {
   const pack = testPack('kmsp'), truth = createScenario('go-around', 7, pack, { startMs: START })
   const opened = await openViewer(check, { sources: [scenarioSource(createScenario('go-around', 7, pack, { startMs: START }), { idleIntervalMs: 2000 })], settings: { map: 'plain' } }, { width: 1200, height: 800 }), { page } = opened
   await advance(page, 8_000, { frameMs: 100 })
