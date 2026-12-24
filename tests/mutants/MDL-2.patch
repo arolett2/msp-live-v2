@@ -1,0 +1,15 @@
+diff --git a/packages/server/src/visuals.ts b/packages/server/src/visuals.ts
+index 95137ba..f6c6d38 100644
+--- a/packages/server/src/visuals.ts
++++ b/packages/server/src/visuals.ts
+@@ -106,8 +106,8 @@ function trianglesOf({ files }: Item, name: string, most: number, report: Report
+   if (file.bytes > LIMITS.bytes) { report(`${name} is ${(file.bytes / 1024 / 1024).toFixed(1)} MB. The most is ${LIMITS.bytes / 1024 / 1024} MB`); return undefined }
+   try {
+     const { triangles } = readGlb(readFileSync(file.path))
+-    if (triangles <= most) return triangles
+-    report(`${name} has ${triangles.toLocaleString('en-US')} triangles. The most is ${most.toLocaleString('en-US')}`)
++    if (triangles > most) report(`${name} has ${triangles.toLocaleString('en-US')} triangles. The most is ${most.toLocaleString('en-US')}`)
++    return triangles
+   } catch (error) {
+     if (!(error instanceof BadPayload)) throw error
+     report(`${name} cannot be used: ${error.message}`)

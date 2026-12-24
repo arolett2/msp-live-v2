@@ -1,0 +1,19 @@
+diff --git a/packages/motion/src/motion.ts b/packages/motion/src/motion.ts
+index f8e8886..50abb91 100644
+--- a/packages/motion/src/motion.ts
++++ b/packages/motion/src/motion.ts
+@@ -278,12 +278,12 @@ function draw(field: Field, pack: Pack, state: State, frame: MotionFrame, film:
+   // ---- place. A new report never lands exactly where prediction had put the aircraft. Easing straight onto it changed
+   // the drawn speed by a third at every report, and drew some steps backwards. So the difference is carried as an offset
+   // that fades over 2 s. (After an outage it would be kilometres: then it is eased in about 1 s instead.)
+-  const mode = coast ? 'coasting' : hold ? 'holding' : 'predicted', { rate, offset } = state
++  const mode = coast ? 'coasting' : hold ? 'holding' : 'predicted', { rate } = state
+   // At the 180th meridian: the turn of longitude nearest to where it is drawn.
+   const next: Place = { lat: target.lat, lon: target.lon - 360 * Math.round((target.lon - state.at.lon) / 360), heightM }
+   if (there || mode === 'holding' || (frame.easeFast && state.mode !== 'coasting')) state.offset = NOTHING
+   else if (state.handover || state.mode !== mode) {
+-    const carried = (key: keyof Place): number => offset[key] + state.target[key] + rate[key] * elapsedS - next[key]
++    const carried = (key: keyof Place): number => state.target[key] + rate[key] * elapsedS - next[key]
+     state.offset = { lat: carried('lat'), lon: carried('lon'), heightM: carried('heightM') }
+   } else if (elapsedS > 0) {
+     const speed = (key: keyof Place): number => (next[key] - state.target[key]) / elapsedS

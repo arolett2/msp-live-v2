@@ -29,7 +29,8 @@ acceptance('CAM-2', 'gap-arrival: the subject coasts, says it is estimated, cuts
     // The last report is 15 s before the wheels touch, and the prediction from it lasts about ten.
     const first = estimated[0]!
     assert.ok(first && first.now > silentFrom + 6000 && first.now < silentFrom + 14_000, `estimated from ${(first?.now - silentFrom) / SEC} s into the gap`)
-    assert.ok(gap.filter(({ now }) => now > first.now).every(({ me }) => me!.estimated), 'and until the reports are back')
+    // The held server goes ahead of the page in steps of 250 ms, so the first report may be here that much early.
+    assert.ok(gap.filter(({ now }) => now > first.now && now <= heardAgain - 250).every(({ me }) => me!.estimated), 'and until the reports are back')
     for (const { me } of estimated) assert.ok(Math.abs(lane().where(me!).acrossM) <= 40, `${lane().where(me!).acrossM} m from the centreline`)
     assert.ok(Math.abs(lane().where(estimated.at(-1)!.me!).acrossM) < 5, 'it ends on the centreline')
     for (let i = 1; i < estimated.length; i++) assert.ok(lane().where(estimated[i]!.me!).alongM - lane().where(estimated[i - 1]!.me!).alongM > -0.05, 'never backward')
