@@ -116,3 +116,38 @@ test('without a subject the camera stays; the sunny side, and a wide aircraft', 
   assert.deepEqual([sunSide(300), sunSide(120), sunSide(170)], [-1, 1, 1])
   assert.deepEqual([filmedLength({}), filmedLength({ lengthM: 30, spanM: 28 }), filmedLength({ lengthM: 20, spanM: 40 })], [35, 30, 36])
 })
+test('the hand takes over without a jump, also from a long lens, goes round, and stays out of the ground and the aircraft', () => {
+  for (const heightM of [300, 4]) {
+    const { camera, shots, from, fovDeg } = newCamera(), who = () => ({ pose: at({ trackingHeightM: heightM }), lengthM: LENGTH })
+    shots.fixedTrack({ ...field.offset(HOME, 0, 400), heightM: 6 }, who, { fill: 0.3, minFovDeg: 8 })
+    for (let i = 0; i < 300; i++) shots.step(16)
+    const before = { place: from(heightM), lens: fovDeg(), direction: Cartesian3.clone(camera.directionWC) }
+    assert.ok(before.lens < 25, `a long lens: ${before.lens}`)
+    assert.equal(shots.hold(who), true)
+    // The first frame changes the lens by little, and the size of the aircraft by nothing.
+    const size = (): number => Math.hypot(...from(heightM)) * Math.tan(CesiumMath.toRadians(fovDeg()) / 2), sizeBefore = size()
+    shots.step(16)
+    assert.ok(Math.abs(size() / sizeBefore - 1) < 0.01, `${sizeBefore} and ${size()}`)
+    assert.ok(Cartesian3.angleBetween(before.direction, camera.directionWC) < 0.02)
+    for (let i = 0; i < 600; i++) shots.step(16)
+    assert.ok(Math.abs(size() / sizeBefore - 1) < 0.02 && Math.round(fovDeg()) === 60, 'the normal lens, and as large')
+    // A quarter round, and then as low and as near as it goes.
+    const [x0, y0] = from(heightM) as [number, number]
+    shots.turn(90, 0)
+    for (let i = 0; i < 200; i++) shots.step(16)
+    const [x1, y1] = from(heightM) as [number, number]
+    assert.ok(Math.abs(x0 * x1 + y0 * y1) < 0.02 * (x0 ** 2 + y0 ** 2), `${[x0, y0]} and ${[x1, y1]}`)
+    shots.turn(0, -500); shots.zoom(1e-6)
+    for (let i = 0; i < 300; i++) shots.step(16)
+    const low = from(0)
+    assert.ok(low[2]! >= 1 && Math.abs(Math.hypot(...from(heightM)) - LENGTH * 0.75) < 1, `${low}, ${Math.hypot(...from(heightM))} m away`)
+    shots.zoom(1e6); shots.turn(0, 500)
+    for (let i = 0; i < 300; i++) shots.step(16)
+    assert.ok(Math.abs(Math.hypot(...from(heightM)) - LENGTH * 25) < 5 && from(heightM)[2]! > 24 * LENGTH, 'from above, far off')
+    // The film's own shot again.
+    shots.letGo()
+    shots.chase(who, 3.5, 0.8)
+    shots.step(16)
+    near(from(heightM), [-140, 0, 32])
+  }
+})

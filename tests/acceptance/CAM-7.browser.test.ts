@@ -7,15 +7,15 @@ import type { Page } from 'playwright'
 import { acceptance } from '../harness/index.ts'
 import type { Check } from '../harness/index.ts'
 import type { Actor, CameraName, Flown } from '../fixtures/camera-page.ts'
-import { KEYS, cameraOn, cast, film, flownRecording, follow, later, overlay, sameAsBefore, snapshot, start } from '../fixtures/camera-page.ts'
+import { KEYS, cameraOn, cast, drag, film, flownRecording, follow, later, overlay, sameAsBefore, snapshot, start } from '../fixtures/camera-page.ts'
 import { departure, landing } from '../fixtures/flying.ts'
 import {
   A1, G2, P1, advance, attribute, click, eventually, fill, following, litViews, map, metresBetween, on, openGroup, openViewer, panelId, press, select, setBox, shown, sky, skySources, text, until,
 } from '../fixtures/page.ts'
 import { MIN, NM, SEC, START } from '../fixtures/resolving.ts'
 
-const WAYS = ['Escape', 'click', 'wheel', 'end'] as const
-type Way = (typeof WAYS)[number]
+const WAYS = ['Escape', 'button', 'looking', 'end'] as const // 'looking': by Esc, from a view of the viewer's own (C-143)
+type Way = (typeof WAYS)[number] | 'click' | 'wheel'
 const FINAL = landing(135, -0.95 * NM, 60), LEAVES = later(departure('regional', 50), 4)
 
 // The parked DAL606 is selected and followed, so the camera stands still. Everything else that a camera may disturb is
@@ -66,6 +66,13 @@ const goes = async ({ page, actors, now }: Bench, camera: CameraName, way: Way, 
     await advance(page, 5000) // the card, at most 4.5 s
   } else {
     if (way === 'Escape') await press(page, 'Escape')
+    else if (way === 'button') await click(page, '#filmExit')
+    else if (way === 'looking') {
+      await drag(page, 160, 40)
+      await advance(page, 600, { frameMs: 50 })
+      assert.equal((await film(page))?.byHand, true, 'it looks around')
+      await press(page, 'Escape')
+    }
     else {
       // In the middle of the picture, where the subject is: a click there would select it.
       const middle = await page.evaluate(() => { const box = document.querySelector('#scene canvas')!.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 } })
@@ -123,7 +130,7 @@ const waysOf = async (check: Check, where: Awaited<ReturnType<typeof bench>>, ca
 }
 
 for (const camera of ['arrival', 'takeoff'] as const) {
-  acceptance('CAM-7', `the ${camera} camera, left by Esc, click, wheel and its own end, live and mid-replay`, { samples: 8, browser: true, timeoutMs: 600_000 }, async (check) => {
+  acceptance('CAM-7', `the ${camera} camera, left by Esc, its button, Esc while looking around, and its own end, live and mid-replay`, { samples: 8, browser: true, timeoutMs: 600_000 }, async (check) => {
     for (const replay of [false, true]) {
       const where = await bench(check, { follow: true, replay })
       const { ui } = await snapshot(where.page)
@@ -192,7 +199,10 @@ acceptance('CAM-7', 'one camera after another, a click that selects nothing, and
   await advance(page, 1000)
   const middle = await on(page, (t) => t.aircraft(t.film()!.subject!)!.screen!)
   assert.equal(await on(page, (t, at) => t.pick(at), middle), actors[1]!.aircraftId, 'a click there would select it'); check.sample()
-  await page.mouse.click(middle.x, middle.y)
+  await page.mouse.click(middle.x, middle.y) // it ends nothing and chooses nothing: C-143
+  await advance(page, 500)
+  assert.deepEqual([await cameraOn(page), await panelId(page), (await film(page))?.byHand], ['takeoff', undefined, undefined])
+  await click(page, '#filmExit')
   await advance(page, 2500)
   sameAsBefore(await snapshot(page), before, 'two cameras, one click')
   assert.deepEqual([await panelId(page), await shown(page, '#blk-filters')], [undefined, true]); check.sample(2)

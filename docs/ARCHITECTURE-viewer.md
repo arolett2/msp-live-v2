@@ -83,6 +83,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `scene/pick.ts` | Hover and click | `js/main.js:51-100` |
 | `camera/pose.ts`, `camera/session.ts` | Camera units; save and restore round every camera | `js/demo/takeoff.js:74-103`, `js/demo/tour.js:62-90` |
 | `camera/studio.ts` | One film at a time: cuts, captions, record; what is remembered and how it is put back | `js/demo/tour.js:62-90` |
+| `camera/by-hand.ts` | Drag, wheel and two fingers in Arrival and Takeoff Cam: round the aircraft, nearer and farther | new |
 | `camera/cameras.ts`, `camera/ending.ts` | Buttons and keys of the cameras; which key, click or wheel ends one, and swallowing the rest of that gesture | the same |
 | `camera/subject-camera.ts` | What Arrival and Takeoff share: choice, offers, waiting, replays of their own | `js/demo/chase.js`, `takeoff.js` |
 | `camera/views.ts` | View list, the next Close-up, how far a view is | `js/camera.js`, `js/ui/compass.js` |
@@ -215,7 +216,7 @@ Arrival, Takeoff and Tour each have a pure rules file and a runner. The runner a
 - If one camera replaces another, the first snapshot is kept.
 - `end('finished')` for the Tour goes to the pack's first view instead. Everything else is still restored.
 - `handleInput` sees keys, clicks and wheel before anything else. If it returns true the event is over, so the click that
-  ends a camera selects nothing. The rest of the same click, key or turn of the wheel is swallowed too (`ending.ts`).
+  ends the Tour selects nothing. The rest of the same click, key or turn of the wheel is swallowed too (`ending.ts`).
 - `film.subject` lets motion coast (arrivals only). When the server drops that aircraft, motion keeps it up to 45 s, and
   the runner uses the last `Flight` it had. It is not in the list or the counts.
 - **The picture's centre.** While `film` is set the free area is the whole canvas and the shift is 0, because the controls are
@@ -427,7 +428,8 @@ lengths."
 | `#caption` | | "Lost contact with …"; "That replay did not show a take-off", "That replay did not show an arrival" (2.5 s, reason `nothing-shown`) |
 | `#shotInset` | "shot 2/4 · side" | |
 | `#endCard` | | `data-reason` = an `EndReason`. "… landed 30L …"; "… touchdown not observed …"; "Lost contact with … · no take-off recorded"; "… take-off rejected: …"; "… still holding on Rwy … after 4 minutes" |
-| `#exitHint` | "Esc or click to exit" | |
+| `#exitHint` | "Esc or click to exit" in the Tour, "Drag to look around · scroll to zoom · Esc to exit" in the others | |
+| `#filmView` `#filmExit` | Buttons in Arrival and Takeoff Cam: back to its own shots, there while the viewer looks around; and leave | |
 | `#demoBadge` | "SIMULATED"; "REPLAY T"; "SIMULATED ARRIVAL"; "SIMULATED DEPARTURE" | `data-simulated` |
 | `.lb.top` `.lb.bot` `#dip` | Letterbox bars; the dark dip | |
 | `#blk-offer .offer-msg` | "No arrivals inside 25 nm right now."; "No aircraft lined up or rolling on an MSP runway right now. *DAL1* is *why*."; "No traffic has been recorded yet. …" | |
@@ -545,7 +547,7 @@ machine with a globe and nothing else: about 130 to 220 ms a frame at 1440x900, 
 | RPL-1 | `#rwyUse` and glow at a frame with runways in use; `#timeline` attributes, `#replayBadge`, rows, `t.snapshot()`, `aircraft().trail` |
 | COM-1 | `#radioFile`, `#radioFeed`, `#clipNote`; request list; storage empty of it |
 | GND-1, GND-2, GND-3 | The `/ground.html` table |
-| CAM-1 to CAM-5, CAM-8 | Tracks from `controlledSource` where no scenario has the case (server document, section 5); `#chrome` opacity 0 and no clicks; `pictureCentre` in the middle of the canvas; `t.film()` (`shots[].distanceM`, `ended`), `#ltSub [data-part]`, `#endCard[data-reason]`, `#blk-offer`; samples for jumps |
+| CAM-1 to CAM-5, CAM-8, CAM-9 | Tracks from `controlledSource` where no scenario has the case (server document, section 5); `#chrome` opacity 0 and no clicks; `pictureCentre` in the middle of the canvas; `t.film()` (`shots[].distanceM`, `ended`), `#ltSub [data-part]`, `#endCard[data-reason]`, `#blk-offer`; samples for jumps |
 | CAM-6 | `t.film().shots` (name, branch), `#caption`, `#ltTitle`, `#demoBadge` |
 | CAM-7 | One part starts live, takes `last-recorded`, leaves by Esc and must be live again; `pictureCentre` back; `t.snapshot()` before and after, camera within 1 m and 0.1°, replay time within 1 s; `#panel[data-id]` |
 | PAR-1P, PAR-3P | Page contract on the new side, ids of the same name on the old; `t.setCamera` for equal views |

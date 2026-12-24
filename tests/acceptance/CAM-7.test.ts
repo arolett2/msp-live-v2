@@ -40,7 +40,7 @@ const restored = async (asked: Asked): Promise<Asked['restored']> => {
   return asked.restored
 }
 
-acceptance('CAM-7', 'every way of leaving gives back exactly what was there, once', { samples: 60 }, async (check) => {
+acceptance('CAM-7', 'every way of leaving gives back exactly what was there, once', { samples: 52 }, async (check) => {
   const reasons: EndReason[] = ['left', 'finished', 'lost', 'rejected', 'abandoned', 'holding', 'nothing-shown']
   for (const camera of CAMERAS) for (const replay of [false, true]) {
     const snapshot = before(replay)
@@ -61,7 +61,7 @@ acceptance('CAM-7', 'every way of leaving gives back exactly what was there, onc
       assert.deepEqual([handle.ended, cameras.active, asked.film], [true, undefined, undefined], what)
       check.sample()
     }
-    for (const input of [key('Escape'), on('click'), on('wheel')]) {
+    for (const input of camera === 'tour' ? [key('Escape'), on('click'), on('wheel')] : [key('Escape')]) {
       const { session: cameras, asked } = session(snapshot)
       const handle = await cameras.begin(filming(camera), { letterbox: false })
       assert.equal(cameras.handleInput(input), true, 'the event does nothing else: the click selects nothing')
@@ -106,8 +106,9 @@ acceptance('CAM-7', 'which keys, clicks and turns of the wheel end which camera'
     for (const input of [key('u'), key('U'), key('c', true), key('l', true), key('+', true)]) { assert.equal(endsCamera('tour', input), false, `the Tour: ${JSON.stringify(input)}`); check.sample() }
   })
   for (const camera of ['arrival', 'takeoff'] as const) {
-    for (const input of [key('Escape'), on('click'), on('wheel')]) { assert.equal(endsCamera(camera, input), true, `${camera}: ${JSON.stringify(input)}`); check.sample() }
-    for (const input of [key('x'), key('u'), key('f'), key('1'), key('c', true), on('click', false), on('wheel', false)]) { assert.equal(endsCamera(camera, input), false, `${camera}: ${JSON.stringify(input)}`); check.sample() }
+    assert.equal(endsCamera(camera, key('Escape')), true, camera); check.sample()
+    // On the map they look around: C-143.
+    for (const input of [on('click'), on('wheel'), key('x'), key('u'), key('f'), key('1'), key('c', true), on('click', false), on('wheel', false)]) { assert.equal(endsCamera(camera, input), false, `${camera}: ${JSON.stringify(input)}`); check.sample() }
   }
   // The same through the session: an event that ends nothing is left to the page, and without a camera every event is.
   const { session: cameras, asked } = session(before(false))

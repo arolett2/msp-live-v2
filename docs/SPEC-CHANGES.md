@@ -68,6 +68,7 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 59 | P-C05: the icon fades from 40 to 26 px while the model is drawn from 22 px | One or the other, never both (C-140) | The owner saw both at once | Done |
 | 60 | Section 6: 33 bundled models, one of them for all ground vehicles | 34: emergency vehicles have their own (C-141, decision 126) | The owner asked for better vehicles | Done |
 | 61 | Section 6 and MDL-3: a bundled model has at most 10,000 triangles, and `farFile` goes by distance alone | A bundled model may have 40,000 if its `farFile` has at most 10,000; the detailed one is drawn only from 250 px on (C-142) | The owner asked for realistic models. Smaller than that the two look alike | Done |
+| 62 | CAM-7: a click or the wheel leaves Arrival and Takeoff Cam | They look around instead; CAM-9 is new (C-143) | The owner asked to move round the aircraft without leaving | Done |
 
 ## Considered and not changed
 

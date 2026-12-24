@@ -31,6 +31,13 @@ export interface Shots {
   /** Along a smooth line through these places, slow at both ends. It takes `durationMs` of real time however slow the
    * frames are. 'camera': from where the camera is. */
   flyPath(waypoints: readonly (Waypoint | 'camera')[], durationMs: Ms): void
+  /** The viewer's own hand, instead of any shot: round the subject, which stays in the middle. It begins with the picture
+   * that is there. False: there is nobody to look at. */
+  hold(who: Who): boolean
+  turn(headingDeg: number, upDeg: number): void
+  zoom(factor: number): void
+  /** The hand is taken away. What begins next is a cut. */
+  letGo(): void
   /** No shot: the camera stays, with its normal lens. */
   stop(): void
   step(realElapsedMs: number): void
@@ -39,8 +46,13 @@ export interface Shots {
 const NORMAL_LENS = Math.PI / 3, LENS_S = 0.6 // time constant of a zoom
 const UNKNOWN_M = 35                   // the length of an aircraft of an unknown type
 const LONGEST_STEP_S = 0.1
+const HAND_S = 0.1, AIM_S = 0.35        // time constants: of what the hand does, and of bringing the subject to the middle
+const HAND = { nearest: 0.75, farthest: 25, lowestM: 1.5, steepestDeg: 89 } // the distances in lengths of the subject
 const { toRadians, toDegrees, clamp } = CesiumMath
-const { add, subtract, multiplyByScalar, cross, normalize, clone, distance, magnitudeSquared } = Cartesian3
+const { add, subtract, multiplyByScalar, cross, dot, normalize, clone, distance, magnitude, magnitudeSquared } = Cartesian3
+
+/** Where the camera stands round the subject, in radians and metres. `up`: how far above it. */
+interface Round { heading: number; up: number; range: number }
 
 /** For the lens and the distances: as long as it looks, also when it is wider than long. */
 export const filmedLength = ({ lengthM, spanM }: { lengthM?: number; spanM?: number }): number => lengthM === undefined ? UNKNOWN_M : Math.max(lengthM, (spanM ?? 0) * 0.9)
@@ -53,6 +65,9 @@ export function sunSide(bearingDeg: number): 1 | -1 {
 export function createShots(camera: Camera, field: Field): Shots {
   let shot: ((dt: number, realElapsedMs: number) => void) | undefined
   let lens = NORMAL_LENS               // what the real one is eased to
+  // `range` is for the normal lens. Through a longer one the camera stands farther off, so that taking over from one
+  // changes nothing at first, and the subject keeps its size while the lens goes back.
+  let held: { who: Who; to: Round; now: Round; aimOff: Cartesian3 } | undefined
 
   const begin = (next: NonNullable<typeof shot>): void => { shot = next }
   // The shots that ride along frame by distance. Straight after a long lens they would show a tail and nothing else.
@@ -77,6 +92,22 @@ export function createShots(camera: Camera, field: Field): Shots {
       const at = placeOf(subject.pose), { offset, aim } = frame(subject, at)
       look(add(at, spring(offset, dt), new Cartesian3()), aim)
     })
+  }
+
+  // As low as it may stand at this distance: not in the ground.
+  const lowest = ({ pose }: ShotSubject, rangeM: number): number => Math.asin(clamp((HAND.lowestM - pose.trackingHeightM) / rangeM, -1, 1))
+  const farther = (): number => Math.tan(NORMAL_LENS / 2) / Math.tan(lensOf(camera).fov! / 2)
+  function stepHeld({ who, to, now, aimOff }: NonNullable<typeof held>, dt: number): void {
+    const subject = who()
+    if (!subject) return
+    const share = 1 - Math.exp(-dt / HAND_S), at = placeOf(subject.pose), { east, north, up } = basis(at)
+    now.heading += (to.heading - now.heading) * share
+    now.range *= (to.range / now.range) ** share
+    const rangeM = now.range * farther()
+    now.up = Math.max(now.up + (to.up - now.up) * share, lowest(subject, rangeM))
+    multiplyByScalar(aimOff, Math.exp(-dt / AIM_S), aimOff)
+    const level = -Math.cos(now.up) * rangeM
+    look(add(at, sum([east, Math.sin(now.heading) * level], [north, Math.cos(now.heading) * level], [up, Math.sin(now.up) * rangeM]), new Cartesian3()), add(at, aimOff, new Cartesian3()))
   }
 
   return {
@@ -135,15 +166,38 @@ export function createShots(camera: Camera, field: Field): Shots {
         look(along(places, share), along(aims, share))
       })
     },
+    hold(who) {
+      const subject = who()
+      if (!subject) return false
+      const at = placeOf(subject.pose), { east, north, up } = basis(at), off = subtract(camera.positionWC, at, new Cartesian3()), rangeM = Math.max(1, magnitude(off))
+      const from: Round = { heading: Math.atan2(-dot(off, east), -dot(off, north)), up: Math.asin(clamp(dot(off, up) / rangeM, -1, 1)), range: rangeM / farther() }
+      const aim = add(camera.positionWC, multiplyByScalar(camera.directionWC, rangeM, new Cartesian3()), new Cartesian3())
+      held = { who, now: from, to: { ...from }, aimOff: subtract(aim, at, aim) }
+      lens = NORMAL_LENS
+      this.zoom(1)                     // a shot may stand outside of what the hand may do
+      return true
+    },
+    turn(headingDeg, upDeg) {
+      const subject = held?.who()
+      if (!held || !subject) return
+      held.to.heading += toRadians(headingDeg)
+      held.to.up = clamp(held.to.up + toRadians(upDeg), lowest(subject, held.to.range), toRadians(HAND.steepestDeg))
+    },
+    zoom(factor) {
+      const subject = held?.who()
+      if (held && subject) held.to.range = clamp(held.to.range * factor, subject.lengthM * HAND.nearest, subject.lengthM * HAND.farthest)
+    },
+    letGo() { held = undefined },
     stop() {
-      shot = undefined
+      shot = held = undefined
       normalLens()
     },
     step(realElapsedMs) {
-      if (!shot) return
+      if (!shot && !held) return
       const dt = Math.min(LONGEST_STEP_S, realElapsedMs / 1000), real = lensOf(camera)
-      shot(dt, realElapsedMs)
+      if (!held) shot!(dt, realElapsedMs)
       real.fov = Math.abs(real.fov! - lens) > 1e-4 ? real.fov! + (lens - real.fov!) * (1 - Math.exp(-dt / LENS_S)) : lens
+      if (held) stepHeld(held, dt)     // after the lens, which its distance depends on
     },
   }
 }

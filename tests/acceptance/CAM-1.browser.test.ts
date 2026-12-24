@@ -187,13 +187,13 @@ acceptance('CAM-1', 'a cut dips to dark for a quarter of a second; the exit hint
     const later = await dips()
     assert.equal(later.length, 2); for (const ms of later) near(ms, 250, 40, 'each cut'); check.sample(2)
     const live = await overlay(page)
-    assert.deepEqual([live.hint, live.badge, live.badgeSimulated, live.letterbox], ['Esc or click to exit', '', false, false]); check.sample()
+    assert.deepEqual([live.hint, live.badge, live.badgeSimulated, live.letterbox], ['Drag to look around · scroll to zoom · Esc to exit', '', false, false]); check.sample()
     await page.context().close()
 
     const { page: made } = await open(await serve(check, { simulate: 'arrival' }), { width: 640, height: 400 })
     await advance(made, 3000)
     await start(made, 'arrival')
-    await follow(made, 5000, { at: async (seen) => { assert.deepEqual([seen.badge, seen.badgeSimulated, seen.hint], ['SIMULATED', true, 'Esc or click to exit']); check.sample() } })
+    await follow(made, 5000, { at: async (seen) => { assert.deepEqual([seen.badge, seen.badgeSimulated, seen.hint], ['SIMULATED', true, 'Drag to look around · scroll to zoom · Esc to exit']); check.sample() } })
     // The badge is there without the controls too.
     assert.ok((await film(made))?.subject)
     check.sample()

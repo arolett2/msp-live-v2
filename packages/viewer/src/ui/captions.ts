@@ -23,6 +23,7 @@ export interface Captions {
   endCard(text: string, reason?: EndReason): void
   badge(badge: Badge | undefined): void
   dip(darkness: number): void          // 0 to 1
+  byHand(looking: boolean): void       // the button back to the film's own shots
 }
 
 export function createCaptions(): Captions {
@@ -42,10 +43,13 @@ export function createCaptions(): Captions {
         else demo.dataset[key] = value
       }
       byId('exitHint').hidden = !film
+      setText(byId('exitHint'), film && film.camera !== 'tour' ? 'Drag to look around · scroll to zoom · Esc to exit' : 'Esc or click to exit')
+      byId('filmExit').hidden = !film || film.camera === 'tour'
       if (film && letterbox === undefined) return
       if (!film) document.body.classList.remove('letterbox')
       captions.lowerThird(undefined)
       captions.badge(undefined)
+      captions.byHand(false)
       for (const clear of [captions.caption, captions.inset, captions.endCard]) clear('')
     },
     lowerThird(words) {
@@ -83,6 +87,7 @@ export function createCaptions(): Captions {
       say(badgeBox, badge?.text ?? '')
       badgeBox.dataset['simulated'] = String(badge?.simulated === true)
     },
+    byHand(looking) { byId('filmView').hidden = !looking },
     dip(darkness) { dark.style.opacity = String(darkness) },
   }
   return captions

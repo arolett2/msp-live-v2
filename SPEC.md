@@ -169,6 +169,7 @@ ENG-6P does not excuse them.
 | C-140 | The icon fades out while the model is already drawn, so for a stretch of the zoom both are seen | One or the other, never both. They change where they are equally large, and going away a little later, so nothing flickers | It looked like two aircraft | VIEW-5; unit test `lod.test.ts` |
 | C-141 | Every ground vehicle is the same yellow box, and its panel says only "Airport ground vehicle" | An emergency vehicle is a fire truck and any other a pickup, as the reported category has it, and the panel says which. What kind of truck it really is, nobody reports | The owner asked for it | MDL-3; unit tests `choose.test.ts` |
 | C-142 | The airliners are plain shapes of about 2,300 triangles | Detailed ones of 18,000 to 28,000, with a light file for all but close-ups. The light aircraft and the helicopter have one file | The owner asked for more realistic models | MDL-3; unit tests `build-models.test.ts` |
+| C-143 | A click or the wheel on the map ends Arrival and Takeoff Cam | They look around: a drag goes round the aircraft, the wheel or two fingers go nearer and farther, and the film goes on. A button leads back to its own shots. It ends by Esc, its key or a button. Who still looks around at its end stays with the aircraft | The owner asked for it | CAM-9, CAM-7; unit tests `by-hand.test.ts` |
 
 ### Design changes
 
@@ -770,8 +771,9 @@ Rules for all of them:
 | CAM-4 | `gap-departure`: 30 s gap | No coasting; ends after 20 s: "Lost contact · no take-off recorded" |
 | CAM-5 | Rejected take-off, runway crossing, landing rollout, four-minute hold | Rejection reported; crossing and rollout refused; hold ends as listed |
 | CAM-6 | Tour on rush, thin and empty, with and without history | Seven beats; the right fallback each time; no false claim about traffic |
-| CAM-7 | Leave each camera by Esc, click, wheel and natural end, starting live and mid-replay | View, lens, panels, filters, selection, Follow and replay state all restored; the click selects nothing. Only a Tour that plays to its end differs: it finishes on Airport |
+| CAM-7 | Leave Arrival and Takeoff Cam by Esc, their button and natural end, and the Tour by Esc, click and wheel, starting live and mid-replay | View, lens, panels, filters, selection, Follow and replay state all restored; the click selects nothing. Only a Tour that plays to its end differs: it finishes on Airport |
 | CAM-8 | No candidate; no known runway; a gap on base leg; a gap over 45 s | Offers shown; does not start; ends after 20 s; ends at 45 s. One that returns after 40 s carries on with the same runway |
+| CAM-9 | Drag, wheel and click in Arrival and Takeoff Cam | The camera goes round the aircraft, which stays in the middle, without a jump, never into the ground or the aircraft; the film's shots go on and a button leads back to them; at the end it stays with the aircraft until left |
 
 ### Compared with the old app (private)
 
@@ -826,7 +828,7 @@ Each gate also reruns everything before it. No step waits for a person.
 | 4. API | All endpoints, stream, simulated history, lookups on request | SRC-6, API-1 to API-7, HIS-1, HIS-5, HIS-6 |
 | 5. Viewer core | Scene, models with their tools and README section, motion, labels, panel, list, filters, layout, keys, night | VIEW-1 to VIEW-16, VIEW-18, MOT-1 to MOT-3, MDL-1 to MDL-5, VIS-1 |
 | 6. Ground, replay, search | Ground map, timeline, flight search, clips, messages | GND-1 to GND-3, RPL-1, COM-1, VIEW-17 |
-| 7. Cameras | Arrival, Takeoff, Tour | CAM-1 to CAM-8 |
+| 7. Cameras | Arrival, Takeoff, Tour | CAM-1 to CAM-9 |
 | 8. Private and parity | Private plugins, owner settings | PAR-1P to PAR-3P, PERF-1 |
 | 9. Release candidate | README, licence, credits, full rerun, mutants, clean clone, both fresh-agent checks | All commands; every parity row; PUB-1 to PUB-6 |
 

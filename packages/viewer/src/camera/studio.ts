@@ -14,6 +14,8 @@ import type { FilmState, Traffic } from '../state/store.ts'
 import type { FilmReport } from '../testing/surface.ts'
 import { createCaptions } from '../ui/captions.ts'
 import type { Badge, LowerThird } from '../ui/captions.ts'
+import { byId } from '../ui/elements.ts'
+import type { Looker } from './by-hand.ts'
 import type { CameraMoves } from './move.ts'
 import type { CameraSubject, EndReason } from './pose.ts'
 import { createCameraSession } from './session.ts'
@@ -86,6 +88,8 @@ export interface Studio {
   /** In the 'camera' step of a frame, after the moves between views. */
   step(frame: FrameInfo): void
   handleInput(input: SessionInput): boolean
+  /** The viewer's hand in Arrival and Takeoff Cam. The film goes on meanwhile: its shots, words and end card. */
+  readonly looker: Looker
   /** For motion, before this frame's places are worked out. */
   readonly filmed: MotionFrame['filmed']
   /** For the layers: the traffic with the subject in it, also after the server has let that go. */
@@ -103,6 +107,7 @@ export type StudioParts = Pick<Parts, 'store' | 'clock' | 'shown' | 'widget' | '
 }
 
 const DIP_MS = 250, WORDS_MS = 250
+const TURN_DEG_PER_PX = 0.25
 
 export function createStudio({ store, clock, shown, widget, motion, moves, replay, firstView }: StudioParts): Studio {
   const { camera, screenSpaceCameraController: hand } = widget.scene, { pack } = store.state
@@ -178,6 +183,8 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
 
   function createFilm(name: FilmState['camera'], handle: SessionHandle) {
     let over = false, startedAt = shown.now(), shot = '', wordsIn = 0
+    let looking = false, inset = '', placeShot = (): void => {} // the viewer's hand has the camera; what the film would show
+    let stays: EndReason | undefined   // it is over, but the viewer goes on looking
     let runner: Runner | undefined, badge: Badge | undefined
     let subject: { aircraftId: AircraftId; name: string; runway: string; mayCoast: boolean; flight: Flight } | undefined
     const wait: { cancel(): void } = { cancel() {} }
@@ -188,9 +195,10 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
     }
     const write = (): void => {
       wordsIn = WORDS_MS
-      if (!over) captions.lowerThird(runner?.words())
+      if (!over || stays) captions.lowerThird(runner?.words())
       drawBadge()
     }
+    const drawInset = (): void => captions.inset(!over && looking ? 'your view' : over ? '' : inset)
     const self = {
       get over() { return over || handle.ended },
       get startedAt() { return startedAt },
@@ -220,11 +228,13 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
           delete report.subject
           if (subject) report.subject = subject.aircraftId
           handle.setShot({ camera: name, shot, close: next.close, ...(subject ? { subject: subject.aircraftId } : {}) })
-          captions.inset(next.inset ?? '')
-          place()
+          inset = next.inset ?? ''
+          drawInset()
+          placeShot = place
+          if (!looking) place()
           write()
         }
-        if (!first && !next.noDip) { dip = { passedMs: 0, atDark: change }; return }
+        if (!first && !next.noDip && !looking) { dip = { passedMs: 0, atDark: change }; return }
         if (first) dip = { passedMs: DIP_MS / 2 }
         change()
       },
@@ -249,12 +259,43 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
         over = true
         report = { ...(shot ? report! : { camera: name, shot, cutting: false, startedAt, shots: [] }), ended: { reason, at: shown.now(), card: words } }
         captions.lowerThird(undefined)
-        captions.inset('')
+        drawInset()
         if (reason === 'nothing-shown') captions.caption(words)
         else { captions.caption(''); captions.endCard(words, reason) }
-        wait.cancel = clock.setTimer(() => void self.end(reason), forMs)
+        wait.cancel = clock.setTimer(() => {
+          if (!looking || !self.subject?.pose) return void self.end(reason)
+          stays = reason               // whoever looks around is not sent away. Esc or a button, or when it is gone
+          captions.endCard('')
+          write()
+        }, forMs)
       },
       end: (reason: EndReason) => handle.end(reason),
+
+      get canLook() { return name !== 'tour' && shot !== '' && !handle.ended },
+      get looking() { return looking },
+      look(): boolean {
+        if (looking) return true
+        if (!self.canLook || !shots.hold(self.who)) return false
+        looking = true
+        captions.byHand(true)
+        drawInset()
+        return true
+      },
+      backToFilm(): void {
+        if (!looking) return
+        if (stays) return void self.end(stays)
+        const before = dip?.atDark, back = (): void => {
+          before?.()
+          if (handle.ended || !looking) return
+          looking = false
+          shots.letGo()
+          placeShot()
+          captions.byHand(false)
+          drawInset()
+        }
+        if (before) dip!.atDark = back
+        else dip = { passedMs: 0, atDark: back }
+      },
 
       /** It is gone, by whatever way. The record is this film's only from its first shot on. */
       leave(reason: 'left' | 'replaced') {
@@ -264,6 +305,7 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       step(frame: FrameInfo) {
         if (subject) subject = { ...subject, flight: store.shown?.flights.get(subject.aircraftId) ?? subject.flight }
         if (!over) runner?.step(frame)
+        if (stays && !self.subject?.pose) return void self.end(stays)
         if ((wordsIn -= frame.realElapsedMs) <= 0) write()
       },
       get filmed(): MotionFrame['filmed'] { return subject && { aircraftId: subject.aircraftId, mayCoast: subject.mayCoast, runway: subject.runway } },
@@ -282,6 +324,9 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
     captions.dip(share < 0.5 ? share * 2 : Math.max(0, 2 - share * 2))
     if (share >= 1) dip = undefined
   }
+
+  byId('filmView').addEventListener('click', () => film?.backToFilm())
+  byId('filmExit').addEventListener('click', () => void film?.end('left'))
 
   let withSubject: { traffic: Traffic; flight: Flight; both: Traffic } | undefined
   return {
@@ -307,6 +352,11 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       shots.step(frame.realElapsedMs)
     },
     handleInput: (input) => session.handleInput(input),
+    looker: {
+      get active() { return film?.canLook === true },
+      turn(rightPx, downPx) { if (film?.look()) shots.turn(rightPx * TURN_DEG_PER_PX, downPx * TURN_DEG_PER_PX) },
+      zoom(factor) { if (film?.look()) shots.zoom(factor) },
+    },
     get filmed() { return film?.filmed },
     shown() {
       const traffic = store.shown, flight = film?.subject?.flight
@@ -316,7 +366,7 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       }
       return withSubject.both
     },
-    get report() { return report && { ...report, cutting: dip !== undefined && !report.ended } },
+    get report() { return report && { ...report, cutting: dip !== undefined && !report.ended, ...(film?.looking ? { byHand: true as const } : {}) } },
     get restoring() { return restoring },
     settled: () => session.settled(),
   }

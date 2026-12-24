@@ -111,6 +111,7 @@ export interface FilmReport {
   subject?: AircraftId
   shot: string                         // the active shot or beat
   cutting: boolean                     // in the 250 ms dip
+  byHand?: true                        // the viewer looks around: the shots go on, and are not on screen
   startedAt: Ms
   shots: { name: string; branch?: string; at: Ms; distanceM?: number }[] // distance to the threshold at the cut
   ended?: { reason: EndReason; at: Ms; card?: string } // kept after the camera is gone, until the next one starts

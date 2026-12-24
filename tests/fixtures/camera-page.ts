@@ -88,6 +88,15 @@ export const start = async (page: Page, camera: CameraName): Promise<FilmReport>
   return (await film(page))!
 }
 
+// From the middle of the picture, in small steps as a hand makes them.
+export const drag = async (page: Page, rightPx: number, downPx: number): Promise<void> => {
+  const { x, y } = await page.evaluate(() => { const box = document.querySelector('#scene canvas')!.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 } })
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + (rightPx * i) / 10, y + (downPx * i) / 10)
+  await page.mouse.up()
+}
+
 // ---------------------------------------------------------------- every frame
 
 export interface FrameSeen {

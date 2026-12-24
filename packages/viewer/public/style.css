@@ -348,6 +348,10 @@ body:not(.letterbox) #shotInset { top: 16px; }
 #exitHint { position: absolute; right: 18px; bottom: calc(8% + 12px); font-size: 11.5px; color: rgba(255, 255, 255, 0.75);
   background: rgba(0, 0, 0, 0.45); padding: 3px 9px; border-radius: 999px; }
 body:not(.letterbox) #exitHint { bottom: 16px; }
+#filmButtons { position: absolute; right: 18px; bottom: 46px; z-index: 9; display: flex; gap: 6px; }
+#filmButtons button { font-size: 13px; padding: 6px 12px; background: rgba(8, 12, 18, 0.82); }
+body.film:not(.letterbox) #scene canvas { cursor: grab; touch-action: none; }
+body.film:not(.letterbox) #scene canvas:active { cursor: grabbing; }
 #demoBadge { position: absolute; left: 50%; top: calc(8% + 54px); transform: translateX(-50%); font-weight: 800; letter-spacing: 0.12em;
   font-size: 12px; color: #fff; background: #7b3fe4; padding: 3px 12px; border-radius: 999px; }
 #demoBadge:not([data-simulated="true"]) { background: #12385f; box-shadow: 0 0 0 1px rgba(124, 196, 255, 0.6); }
@@ -421,7 +425,7 @@ body.night #blk-layers .lightbtn { background: rgba(255, 210, 74, 0.2); border-c
 #hudToggle { display:none; position:absolute; z-index:10; left:12px; bottom:12px; opacity:.65; }
 body:is(.film,.hud-hidden) #hudToggle { display:block; }
 #hudToggle:is(:focus-visible,:hover) { opacity:1; }
-body.hud-hidden :is(#chrome,#tip,#skipLink,#lowerThird,#caption,#shotInset,#exitHint) { visibility:hidden; }
+body.hud-hidden :is(#chrome,#tip,#skipLink,#lowerThird,#caption,#shotInset,#exitHint,#filmButtons) { visibility:hidden; }
 body.hud-hidden:not(.film) :is(#replayBadge,#simChip,#banner) { visibility:visible; }
 body.hud-hidden :is(#replayBadge,#simChip) { position:fixed; left:50%; top:12px; transform:translateX(-50%); }
 body.hud-hidden #demoBadge { top:calc(8% + 12px); }

@@ -26,7 +26,7 @@ export const TESTS: TestEntry[] = [
   ...group(5, 'verify', false, 'MDL-3', 'MOT-1', 'MOT-2', 'MOT-3'),
   ...group(5, 'verify:perf', true, 'MDL-4'),
   ...group(6, 'verify', true, 'GND-1', 'GND-2', 'GND-3', 'RPL-1', 'COM-1', 'VIEW-17'),
-  ...group(7, 'verify', true, 'CAM-1', 'CAM-2', 'CAM-3', 'CAM-4', 'CAM-5', 'CAM-6', 'CAM-7', 'CAM-8'),
+  ...group(7, 'verify', true, 'CAM-1', 'CAM-2', 'CAM-3', 'CAM-4', 'CAM-5', 'CAM-6', 'CAM-7', 'CAM-8', 'CAM-9'),
   ...group(8, 'verify:private', true, 'PAR-1P', 'PAR-2P', 'PAR-3P'),
   ...group(8, 'verify:perf', true, 'PERF-1'),
   ...group(9, 'verify', false, 'PUB-1', 'PUB-2'),

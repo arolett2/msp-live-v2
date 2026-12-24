@@ -92,10 +92,10 @@ export function createCameraSession(parts: SessionParts): CameraSession {
   }
 }
 
-/** Any key, click or wheel ends the Tour, except U and shortcuts with Ctrl, Alt or Cmd. The other two end by Esc, and
- * by a click or wheel on the map; their other keys do what they always do. */
+/** Any key, click or wheel ends the Tour, except U and shortcuts with Ctrl, Alt or Cmd. The other two end by Esc: a drag
+ * and the wheel look around in them (by-hand.ts), and their other keys do what they always do. */
 export function endsCamera(camera: FilmState['camera'], input: SessionInput): boolean {
-  if (camera !== 'tour') return input.kind === 'key' ? input.key === 'Escape' : input.onMap
+  if (camera !== 'tour') return input.kind === 'key' && input.key === 'Escape'
   // Shift comes before a capital U, and alone it says nothing.
   return input.kind !== 'key' || !(input.withModifier || ['u', 'U', 'Shift'].includes(input.key))
 }
