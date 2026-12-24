@@ -1,6 +1,6 @@
 // What is under the pointer, and what a click chooses. A pick draws the scene again and reads back from the graphics
 // card, so they are few: one when the pointer comes to rest, some while it moves, none while the camera does.
-import { Cartesian2, Matrix4, ScreenSpaceEventHandler, ScreenSpaceEventType } from 'cesium'
+import { Cartesian2, Cartesian3, ScreenSpaceEventHandler, ScreenSpaceEventType } from 'cesium'
 import type { AircraftId, Flight, Ms } from '@msp-live/model'
 import { altitudeWords } from '@msp-live/model'
 import type { Parts } from '../parts.ts'
@@ -18,7 +18,7 @@ export function startPicking({ store, clock, widget }: Pick<Parts, 'store' | 'cl
   const { scene } = widget, { camera, canvas } = scene, tip = byId('tip')
   let pointer: { x: number; y: number } | undefined // in the window, while it is over the map
   let pending = false, isWarm = false, movedAt: Ms = 0, pickedAt: Ms = 0, cameraMovedAt: Ms = 0
-  const view = new Matrix4()
+  const place = new Cartesian3(), direction = new Cartesian3(), up = new Cartesian3()
 
   const idOf = (hit: unknown): AircraftId | undefined => {
     const id = (hit as { id?: Partial<PickId> } | undefined)?.id?.aircraftId
@@ -37,16 +37,19 @@ export function startPicking({ store, clock, widget }: Pick<Parts, 'store' | 'cl
     }
     tip.dataset['id'] = flight.aircraftId
     tip.replaceChildren(...wordsOf(flight))
-    const { width, height } = tip.getBoundingClientRect(), place = (at: number, size: number, end: number): string => `${Math.max(0, Math.min(at + FROM_POINTER_PX, end - size - FROM_EDGE_PX))}px`
-    tip.style.left = place(pointer.x, width, innerWidth)
-    tip.style.top = place(pointer.y, height, innerHeight)
+    const { width, height } = tip.getBoundingClientRect(), fit = (at: number, size: number, end: number): string => `${Math.max(0, Math.min(at + FROM_POINTER_PX, end - size - FROM_EDGE_PX))}px`
+    tip.style.left = fit(pointer.x, width, innerWidth)
+    tip.style.top = fit(pointer.y, height, innerHeight)
   }
 
   // After the frame, for a pick is a frame of its own. Not a timer, because what counts is what has been drawn.
   scene.postRender.addEventListener(() => {
     const now = clock.now(), { ui: { following, hovered }, film } = store.state
-    if (!Matrix4.equalsEpsilon(view, camera.viewMatrix, 1e-9)) {
-      Matrix4.clone(camera.viewMatrix, view)
+    // Rounding moves a camera that stands still by less than this.
+    if (Cartesian3.distance(place, camera.positionWC) > 1e-4 || Cartesian3.distance(direction, camera.directionWC) > 1e-9 || Cartesian3.distance(up, camera.upWC) > 1e-9) {
+      Cartesian3.clone(camera.positionWC, place)
+      Cartesian3.clone(camera.directionWC, direction)
+      Cartesian3.clone(camera.upWC, up)
       cameraMovedAt = now
       if (!following) {                // the camera of Follow never stands still
         if (hovered !== undefined) hover(undefined)

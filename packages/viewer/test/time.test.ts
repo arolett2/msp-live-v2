@@ -26,7 +26,7 @@ function make({ held = true, movable = true, state = 'open' as StoreState['conne
       return { apiVersion: 1, airport: 'test', mode: 'simulated', serverNow, epoch: 'e1', seq: sent }
     },
   })
-  return { clock, page, asked, frames, loop }
+  return { clock, page, asked, frames, loop, startAgain(at: number) { serverNow = at } }
 }
 
 test('advance moves the server first, waits for its messages, and then runs the frames up to there', async () => {
@@ -34,6 +34,17 @@ test('advance moves the server first, waits for its messages, and then runs the 
   await page.advance(600, { frameMs: 100 })
   assert.deepEqual(asked.map(({ advanceMs }) => advanceMs), [250, 250, 100])
   assert.deepEqual(frames.map(([at, , seq]) => [at, seq]), [[100, 1], [200, 1], [300, 2], [400, 2], [500, 2], [600, 3]])
+})
+
+test('a server that was started again catches up with the page, one that is only left behind does not', async () => {
+  const { page, asked, clock, startAgain } = make()
+  await page.advance(100)
+  await page.advance(5000, { server: false, frameMs: 100 })
+  await page.advance(100)
+  startAgain(NOW + 2000)
+  await page.advance(200)
+  assert.equal(clock.now(), NOW + 5400)
+  assert.deepEqual(asked.map(({ advanceMs }) => advanceMs), [100, 100, 200, 3200])
 })
 
 test('frames are counted from the start, end exactly at the end, and only some are drawn', async () => {
