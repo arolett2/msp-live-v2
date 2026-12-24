@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/aircraft-lights.ts b/packages/viewer/src/scene/aircraft-lights.ts
+index 46dcabb..1c3bd12 100644
+--- a/packages/viewer/src/scene/aircraft-lights.ts
++++ b/packages/viewer/src/scene/aircraft-lights.ts
+@@ -20,7 +20,7 @@ const POINTS: Record<Point, { name: LightName; colour: Color; px: number }> = {
+ const ALL = Object.keys(POINTS) as Point[]
+ const BEACON = { everyMs: 1000, litMs: 110 }, SLOW_BEACON = { everyMs: 2000, litMs: 900 }
+ const STROBE = { everyMs: 1300, flashes: [[0, 60], [140, 200]] } as const
+-const LANDING = { belowM: 3000 * FT_M, sinkingFpm: -2 / (FT_M / 60), rollingKt: 40 }
++const LANDING = { belowM: 3000 * FT_M, sinkingFpm: -2, rollingKt: 40 }
+ const SMALLER_AWAY = new NearFarScalar(200, 1, 20_000, 0.45)
+ 
+ const isLit = (now: Ms, { everyMs, litMs }: typeof BEACON): boolean => now % everyMs < litMs

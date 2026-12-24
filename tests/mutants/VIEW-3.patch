@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/frame.ts b/packages/viewer/src/scene/frame.ts
+index 678396f..955ba2a 100644
+--- a/packages/viewer/src/scene/frame.ts
++++ b/packages/viewer/src/scene/frame.ts
+@@ -2,7 +2,7 @@
+ // The order is the point: the old app moved the camera before it knew where the aircraft were.
+ import type { Ms } from '@msp-live/model'
+ 
+-export const FRAME_STEPS = ['clock', 'replay', 'traffic', 'motion', 'camera', 'picture-centre', 'layers', 'overlay', 'sample'] as const
++export const FRAME_STEPS = ['clock', 'replay', 'traffic', 'camera', 'motion', 'picture-centre', 'layers', 'overlay', 'sample'] as const
+ export type FrameStep = (typeof FRAME_STEPS)[number]
+ 
+ export interface FrameInfo {

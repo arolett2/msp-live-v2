@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/state/filters.ts b/packages/viewer/src/state/filters.ts
+index 880d3af..52e21dd 100644
+--- a/packages/viewer/src/state/filters.ts
++++ b/packages/viewer/src/state/filters.ts
+@@ -18,7 +18,7 @@ export function hiddenBy(flight: Flight, filters: Filters, catalog: Catalog): Hi
+ }
+ /** Shown on the map: not hidden, or selected. */
+ export function isShown(flight: Flight, filters: Filters, catalog: Catalog, selected: AircraftId | undefined): boolean {
+-  return flight.aircraftId === selected || hiddenBy(flight, filters, catalog) === undefined
++  return flight.aircraftId === selected || hiddenBy(flight, filters, catalog) !== 'group'
+ }
+ 
+ /** What the type filter and the sort by size look at. */

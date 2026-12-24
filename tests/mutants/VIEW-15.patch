@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/state/stream.ts b/packages/viewer/src/state/stream.ts
+index 928aa38..ef2b9a1 100644
+--- a/packages/viewer/src/state/stream.ts
++++ b/packages/viewer/src/state/stream.ts
+@@ -57,7 +57,7 @@ export function createStreamClient(options: {
+     cancel()
+     cancel = clock.setTimer(lose, SILENT_MS)
+     // Before the store tells anyone of the new traffic: whoever draws it then must know.
+-    if (message.type === 'snapshot' && awayLong) { jump = true; awayLong = false }
++    if (message.type === 'snapshot' && awayLong) jump = true
+     let fits = true
+     try { fits = store.applyStream(message) } finally { say({ state: 'open', lastMessageAt: clock.now() }) } // a part of the page that fails is no lost server
+     if (!fits) connect()

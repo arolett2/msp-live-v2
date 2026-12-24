@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/ground.ts b/packages/viewer/src/scene/ground.ts
+index 3949754..3d04191 100644
+--- a/packages/viewer/src/scene/ground.ts
++++ b/packages/viewer/src/scene/ground.ts
+@@ -36,7 +36,7 @@ export const groundLayer: SceneLayer = {
+       const at = points.map(lonLat), positions = at.map(([lon, lat], i) => Cartesian3.fromDegrees(lon, lat, heightsM[i] ?? heightsM[0]))
+       // Cesium measures from the side of a ball round the line. This makes it the distance to the middle: a line 2 km long
+       // does not stay a kilometre longer than the short ones beside it.
+-      const reach = reachM === undefined ? {} : { distanceDisplayCondition: new DistanceDisplayCondition(0, Math.sqrt(Math.max(0, reachM ** 2 - BoundingSphere.fromPoints(positions).radius ** 2))) }
++      const reach = reachM === undefined ? {} : { distanceDisplayCondition: new DistanceDisplayCondition(0, reachM) }
+       lines.push({ kind, name, at, heightM: heightsM[0]!, line: to.add({ positions, width, material, ...reach }) })
+     }
+     const taxiLines = collection(), rings = collection(), centrelines = collection(), glow = collection()

@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/scene/pick.ts b/packages/viewer/src/scene/pick.ts
+index fd67efd..5619a92 100644
+--- a/packages/viewer/src/scene/pick.ts
++++ b/packages/viewer/src/scene/pick.ts
+@@ -61,7 +61,7 @@ export function startPicking({ store, clock, widget }: Pick<Parts, 'store' | 'cl
+       isWarm = true                    // the first pick prepares its shaders, which takes hundreds of milliseconds
+       scene.pick(new Cartesian2(5, 5))
+     }
+-    if (!pending || !pointer || film || (!following && now - cameraMovedAt < CAMERA_STILL_MS)) return
++    if (!pending || !pointer || film || (following && now - cameraMovedAt < CAMERA_STILL_MS)) return
+     if (now - movedAt < POINTER_STILL_MS && now - pickedAt < EVERY_MS) return
+     pending = false
+     pickedAt = now
