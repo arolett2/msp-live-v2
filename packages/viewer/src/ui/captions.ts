@@ -104,7 +104,7 @@ export function lowerThirdWords({ flight, pose, now, pack, runway, ageFrom = 800
     ['state', state],
     ['altitude', !state && (estimate ? `${(Math.round(estimate.altMslFt / 10) * 10).toLocaleString('en-US')} ft` : altitudeWords(position).text.replace('—', ''))],
     ['speed', speedKt !== undefined && `${Math.round(speedKt)} kt`],
-    ['distance', arriving && pose && toThreshold(pack, name, pose)],
+    ['distance', arriving && !down && pose && toThreshold(pack, name, pose)],
     ['age', !estimate && ageMs > ageFrom && `report ${Math.round(ageMs / 1000)} s old`],
     ['estimate', estimate && `position estimated${estimate.onSurface && !down ? ' · touchdown not observed' : ''}`],
   ]
