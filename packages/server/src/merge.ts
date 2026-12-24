@@ -32,6 +32,7 @@ export interface Merge {
 const OLDEST_MS = 60_000               // an older report counts as absent
 const STREAM_SILENCE_MS = 60_000       // a stream that has not mentioned an aircraft for this long has lost it
 const NEW_START_MS = 60_000            // after this long without news, a source has to prove itself again
+const ITS_OWN_MS = 60_000              // after this long as the only one to report an aircraft, a partial source has made it its own
 const REACH = 1.25                     // of the pack's feedNm
 // Feeds give the age of a position in tenths of a second, so one report sent again seems to move by up to 0.1 s: 14,500
 // of the 54,000 repeats in the 11 December recording. A new position comes half a second later at the earliest.
@@ -41,18 +42,19 @@ const SAME_REPORT_MS = 500
 interface Voice {
   last?: LatLon & { reportTime: Ms; observedAt: Ms } // its last report; reportTime is on the provider's clock
   listed: boolean                      // the last good answer of a poll source had the aircraft
-  silentMs: Ms                         // age of the last report of a stream, not counting time in which the stream was failing
+  silentMs: Ms                         // age of the last report of a stream, not counting time in which the stream failed and the aircraft was held
+  heardAt: Ms                          // observedAt of its newest report
   direct: boolean
   goodSince: Ms; newsAt: Ms            // its present run of reports: the first and the last, as received
   doubt?: AcceptedPosition | undefined // its last report, when that was rejected as a jump
-  said: Partial<Record<IdentityField, { value: string; at: Ms }>> // `at`: when it last said so
+  // `at`: when it last said so. `weighed`: the value has had its chance to be the newest
+  said: Partial<Record<IdentityField, { value: string; at: Ms; weighed: boolean }>>
 }
 interface Known {
   track?: Track | undefined            // absent once removed. The rest is kept while a source still mentions the aircraft:
                                        // a late or repeated old report must not bring it back
   accepted?: { observedAt: Ms; source: string }
   voices: Map<string, Voice>
-  lastListedBy: string
   mentionedAt: Ms
   missingMs: Ms                        // the 30 s countdown
   heldMs: Ms                           // held while some source worked
@@ -77,11 +79,11 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
   let working = new Map<string, SourceStanding>() // positions sources only
   let countedTo: Ms | undefined
 
-  const newVoice = (): Voice => ({ listed: true, silentMs: Infinity, direct: false, goodSince: 0, newsAt: -Infinity, said: {} })
+  const newVoice = (): Voice => ({ listed: true, silentMs: Infinity, heardAt: -Infinity, direct: false, goodSince: 0, newsAt: -Infinity, said: {} })
   for (const track of options.tracks ?? []) {
     const { source, observedAt, receivedAt } = track.position
     known.set(track.aircraftId, {
-      track, accepted: { observedAt, source }, voices: new Map([[source, { ...newVoice(), silentMs: 0 }]]), lastListedBy: source, mentionedAt: receivedAt, missingMs: 0, heldMs: 0,
+      track, accepted: { observedAt, source }, voices: new Map([[source, { ...newVoice(), silentMs: 0, heardAt: observedAt }]]), mentionedAt: receivedAt, missingMs: 0, heldMs: 0,
     })
     shown.set(track.aircraftId, track)
   }
@@ -99,6 +101,8 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     return place(a.source) !== place(b.source) ? place(a.source) < place(b.source) : a.source < b.source
   }
 
+  const isBetter = (current: AcceptedPosition, source: string, direct: boolean): boolean => outranks({ direct, source }, { direct: isDirect(current.method), source: current.source })
+
   const isJump = (a: AcceptedPosition, b: AcceptedPosition): boolean => {
     const from = field.toXY(a), to = field.toXY(b)
     const fastest = Math.max(a.groundSpeedKt ?? 0, b.groundSpeedKt ?? 0) * KT_MS
@@ -114,8 +118,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     if (!track) return true
     const current = track.position
     if (source !== current.source && observedAt - current.observedAt < limits.switchAfterMs) {
-      const better = outranks({ direct: voice.direct, source }, { direct: isDirect(current.method), source: current.source })
-      if (!better || receivedAt - voice.goodSince < limits.preferAfterMs) return false
+      if (!isBetter(current, source, voice.direct) || receivedAt - voice.goodSince < limits.preferAfterMs) return false
     }
     if (!isJump(current, report) || (doubt && !isJump(doubt, report))) return true
     voice.doubt = report
@@ -126,7 +129,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
 
   // The newest value of each field. A source that repeats what it said before has no news: otherwise two sources that
   // disagree about a type would change it back and forth with every answer. Its value counts again when the source of
-  // the present one has not said so for a minute.
+  // the present one has not said so for a minute. A value that came too late to be the newest is still news the next time.
   const identify = (aircraft: Known, voice: Voice, row: PositionReport, source: string, at: Ms): IdentityFacts => {
     const before = aircraft.track?.identity ?? {}
     const after = { ...before }
@@ -134,13 +137,15 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     for (const name of IDENTITY_FIELDS) {
       const value = row[name], said = voice.said[name], has = before[name]
       if (!value || (said && at < said.at)) continue
-      voice.said[name] = { value, at }
+      const repeats = said?.value === value && said.weighed
+      const now = { value, at, weighed: true }
+      voice.said[name] = now
       if (has?.value === value) continue
       if (has) {
         const holder = aircraft.voices.get(has.source)?.said[name]
         const confirmedAt = holder?.value === has.value ? holder.at : has.asOf
-        if (at < confirmedAt) continue
-        if (said?.value === value && at - confirmedAt <= NEW_START_MS) continue
+        if (at < confirmedAt) { now.weighed = repeats; continue }
+        if (repeats && at - confirmedAt <= NEW_START_MS) continue
       }
       after[name] = { value, basis: 'reported', source, asOf: at }
       changed = true
@@ -162,12 +167,11 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     const observedAt = repeated ? last.observedAt : ours
     if (receivedAt - observedAt > OLDEST_MS || !(field.nmFromCenter(row) <= pack.range.feedNm * REACH)) return undefined
 
-    if (!aircraft) known.set(aircraftId, aircraft = { voices: new Map(), lastListedBy: source, mentionedAt: receivedAt, missingMs: 0, heldMs: 0 })
+    if (!aircraft) known.set(aircraftId, aircraft = { voices: new Map(), mentionedAt: receivedAt, missingMs: 0, heldMs: 0 })
     let voice = aircraft.voices.get(source)
     if (!voice) aircraft.voices.set(source, voice = newVoice())
     heard.add(aircraftId)
     voice.listed = true
-    aircraft.lastListedBy = source
     // A poll says "it is here now". A stream says "it was here then", and may say so late or twice.
     const age = mode === 'poll' ? 0 : receivedAt - observedAt
     voice.silentMs = Math.min(voice.silentMs, age)
@@ -176,14 +180,16 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     const identity = identify(aircraft, voice, row, source, observedAt)
     if (!repeated) {
       voice.last = { lat, lon, reportTime: row.observedAt, observedAt }
+      voice.heardAt = Math.max(voice.heardAt, observedAt)
       // The run counts for the rank it was sent with, or a source that is received directly now and then would win and
-      // lose the aircraft again and again.
-      const direct = isDirect(row.method)
-      if (receivedAt - voice.newsAt >= NEW_START_MS || direct !== voice.direct) voice.goodSince = receivedAt
+      // lose the aircraft again and again. One that ranks higher either way goes on.
+      const direct = isDirect(row.method), current = aircraft.track?.position
+      const sameRank = direct === voice.direct || (current && isBetter(current, source, direct) && isBetter(current, source, voice.direct))
+      if (receivedAt - voice.newsAt >= NEW_START_MS || !sameRank) voice.goodSince = receivedAt
       voice.newsAt = receivedAt
       voice.direct = direct
 
-      const report = positionOf(row, source, observedAt, receivedAt, aircraft.track?.position)
+      const report = positionOf(row, source, observedAt, receivedAt, current)
       if (accepts(aircraft, voice, report)) {
         aircraft.accepted = { observedAt, source }
         const track = show(aircraft, { aircraftId, kind: kindOf(identity.category?.value), position: report, identity, held: false })
@@ -199,9 +205,14 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
 
   // 'listed': a working poll source has it. 'missing': one that may say so does not, and the countdown runs. 'held':
   // nobody who works can tell. A partial source or a stream does not see everything, so it decides only about aircraft
-  // that it was the last to have.
+  // of its own: those that no source which is down now had reported within a minute of the last report of one that works.
   const situation = (aircraft: Known): 'listed' | 'missing' | 'held' => {
-    let someoneCanTell = working.has(aircraft.lastListedBy)
+    let byWorking = -Infinity, byOthers = -Infinity
+    for (const [source, { heardAt }] of aircraft.voices) {
+      if (working.has(source)) byWorking = Math.max(byWorking, heardAt)
+      else byOthers = Math.max(byOthers, heardAt)
+    }
+    let someoneCanTell = byWorking - byOthers >= ITS_OWN_MS // false when none that works ever had it
     for (const standing of working.values()) {
       if (standing.mode !== 'poll') continue
       if (aircraft.voices.get(standing.id)?.listed) return 'listed'
@@ -216,8 +227,8 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     countedTo = now
     if (passed === 0) return
     for (const aircraft of known.values()) {
-      for (const [source, voice] of aircraft.voices) if (working.has(source)) voice.silentMs += passed
       const state = situation(aircraft)
+      for (const [source, voice] of aircraft.voices) if (state !== 'held' || working.has(source)) voice.silentMs += passed
       if (state === 'missing') aircraft.missingMs += passed
       if (state === 'held' && working.size > 0) aircraft.heldMs += passed
     }

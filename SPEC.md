@@ -84,6 +84,12 @@ excuses exactly these on the recorded morning.
 | C-47 | A runway without a recorded width is 45 m wide, and nothing says so. All four at MSP had that number | The published widths: 61 m for 12R/30L, 46 m for the others | Runways are now drawn at true width | Unit test `load-pack.test.ts` |
 | C-48 | Simulated rush: a new departure could start on top of one already waiting | The regular flow starts after the first three have had their turn | Two aircraft in one place | Unit test `scenario.test.ts` |
 | C-49 | Simulated rush: a landed aircraft could follow a taxiway back onto a runway and park there | Only stretches of taxiway clear of every runway are used | The same | Unit test `scenario.test.ts` |
+| C-50 | A feed's reply without a usable clock is stamped with the server's own time | It is refused as unusable | Its age is unknown, and it looked fresh | Unit test `reading.test.ts` |
+| C-51 | Any 200 reply from adsbdb without a route means "unknown callsign", kept for 6 h | Only its words for that, or a 404, do. Anything else is an error, kept for 60 s | "Could not answer" is not "unknown" | SRC-1; unit test `adsbdb.test.ts` |
+| C-52 | A Retry-After of `0x10` or `1e3` is read as seconds, a date without a zone as local time, and a date by our clock alone | Only plain seconds and real dates, without a zone as UTC, and also by the provider's own clock | A misread wait means asking too early | SRC-3; unit test `scheduler.test.ts` |
+| C-53 | Redirects are followed | They are not; the source shows an error | Each was a request nobody counted | Unit test `scheduler.test.ts` |
+| C-54 | A report up to 500 ms older than the last one is accepted | Never an older one | An aircraft could step back | MRG-2; unit test `merge.test.ts` |
+| C-55 | The age of a reply is capped at 15 s | No cap | An older cached copy looked fresher than it was | MRG-3; unit test `provider-clock.test.ts` |
 
 ### Design changes
 

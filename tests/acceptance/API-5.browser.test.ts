@@ -25,7 +25,7 @@ const chip = (page: Page) => page.evaluate(() => {
 })
 const SHOWN = { text: 'SIMULATED TRAFFIC', seen: true, inside: true, onTop: true, controls: 0 }
 
-acceptance('API-5', 'simulated traffic has a badge that cannot be dismissed', { browser: true, samples: 11 }, async (check) => {
+acceptance('API-5', 'simulated traffic has a badge that cannot be dismissed', { browser: true, step: 5, samples: 11 }, async (check) => {
   const opened = await openViewer(check, { simulate: 'rush', settings: { map: 'plain' } }, { width: 1200, height: 800 }), { page, server, browser } = opened
   const still = async (what: string): Promise<void> => { await advance(page, 700); assert.deepEqual(await chip(page), SHOWN, what); check.sample() }
   await check.row('P-E18', async () => {
@@ -67,7 +67,7 @@ acceptance('API-5', 'simulated traffic has a badge that cannot be dismissed', { 
   }
 })
 
-acceptance('API-5', 'live traffic has no such badge', { browser: true, samples: 3 }, async (check) => {
+acceptance('API-5', 'live traffic has no such badge', { browser: true, step: 5, samples: 3 }, async (check) => {
   const scenario = createScenario('rush', 7, testPack('kmsp'), { startMs: START }) // the same traffic, from a source that does not say it is simulated
   const opened = await openViewer(check, { sources: [scenarioSource(scenario)], settings: { map: 'plain' } }, { width: 1200, height: 800 }), { page } = opened
   await check.row('P-E18', async () => {
