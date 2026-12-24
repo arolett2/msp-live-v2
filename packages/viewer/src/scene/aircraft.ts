@@ -1,7 +1,7 @@
 // Slot 'aircraft': icons from far, models from near, the ring under what stands on the ground, and aircraft lights. It
 // writes how much room each one takes on the screen, for the labels.
 import {
-  BillboardCollection, BlendOption, BoundingSphere, Cartesian2, Cartesian3, Cartographic, Color, ComponentDatatype, Geometry, GeometryAttribute, GeometryInstance,
+  BillboardCollection, BoundingSphere, Cartesian2, Cartesian3, Cartographic, Color, ComponentDatatype, Geometry, GeometryAttribute, GeometryInstance,
   Material, MaterialAppearance, Math as CesiumMath, Matrix4, Primitive, PrimitiveCollection, PrimitiveType, SceneTransforms, Transforms,
 } from 'cesium'
 import type { Billboard, GeometryAttributes, Scene } from 'cesium'
