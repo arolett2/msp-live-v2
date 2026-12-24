@@ -353,21 +353,22 @@ acceptance('SRC-2', 'one upstream request however many tabs', { samples: 2 }, as
 ### tools/verify.ts
 
 `tools/acceptance-run.ts` runs one test file and reads its results; `tools/verify-rules.ts` compares the lists and judges.
-`tools/mutants.ts` uses both.
+`tools/mutants.ts` uses both. For `verify:install`, `tools/clean-clone.ts` first follows the README in a temporary folder, with
+this repository as the address and outside the network guard; PUB-4 gets the result, and the clone is removed at the end.
 
 `node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID]`. The npm
 scripts pass the command.
 
 1. Check the registry. Run `tsc`.
 2. For each due ID, run its file in its own process: `node --import tests/harness/no-network.ts --test <file>`. First the
-   Node files, one per processor; then the browser files, one per four processors. A file is stopped after 10 minutes.
+   Node files, one per processor; then the browser files, one per four processors. A file is stopped after 10 minutes, PERF-1 after 75 and PUB-4 after 140.
 3. Each part appends a `PartResult` as one JSON line to the file named in `MSP_RESULTS`.
 4. Print one line per ID, then the parity rows that are due and not proven, then the totals. Write
    `test-results/<command>.json`.
 
 | Line | When | Ends in success |
 | --- | --- | --- |
-| `PASS SRC-2  6 samples  1.4 s` | Every due part passed and the process ended well. `, 1 part not due` is added when one is for later | yes |
+| `PASS SRC-2  6 samples  1.4 s` | Every due part passed and the process ended well. `, 1 part not due` is added when one is for later, and what PUB-1 or PUB-2 could not look at without the private files | yes |
 | `FAIL SRC-2  <first message>` | A part failed, the process crashed, was stopped, or ended without results | no |
 | `FAIL SRC-2  missing` | Due and there is no file, or no part for it | no |
 | `NOT RUN PERF-1  needs OLD_APP` | A precondition is missing: `OLD_APP`, Chromium, a visible window. Without Chromium, an ID whose Node parts passed is still not run if it has browser parts due | no |
