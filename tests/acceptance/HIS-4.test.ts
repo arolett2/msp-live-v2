@@ -40,6 +40,7 @@ acceptance('HIS-4', 'round-trip: one aircraft, one callsign, two flights with id
       assert.ok(isPlayable(movement), `${movement.direction} cannot be played`)
       // The clip goes on for a while after the event, not for ever (MOVEMENT.clipAfterMs).
       assert.ok(movement.end - movement.t >= 20 * SEC && movement.end - movement.t <= 122 * SEC, `${movement.end - movement.t} ms after the event`)
+      if (movement === out) assert.ok(movement.end - movement.t > 112 * SEC, `it is followed for two minutes, not ${movement.end - movement.t} ms`)
       const clip = app.history!.range(movement.since, movement.end)
       assert.ok(clip.length > 3 && clip.every((f) => f.t >= movement.since && f.t <= movement.end))
       assert.ok(clip.some((f) => f.t < movement.t && f.aircraft.some((a) => a.aircraftId === movement.aircraftId)))
@@ -47,6 +48,16 @@ acceptance('HIS-4', 'round-trip: one aircraft, one callsign, two flights with id
     assert.ok(back.since - out.end > 140 * MIN, 'the second clip begins after the absence, not at the first flight')
     assert.deepEqual(counted(app), { arrivals: 1, departures: 1 })
     assert.equal(app.history!.index().lastPlayableArrival?.id, back.id)
+    check.sample()
+  }
+})
+
+acceptance('HIS-4', 'playable: the runway known, and 50 s recorded before an arrival or 20 s before a departure', { samples: 5 }, (check) => {
+  const flight = (direction: Movement['direction'], beforeS: number): Movement => ({ id: `icao:e00001.${START}.${direction}`, aircraftId: 'icao:e00001', direction, partial: false,
+    t: START, notBefore: START - 2000, since: START - beforeS * SEC, end: START + MIN, aliases: [], runway: '30L', simulated: false })
+  const { runway: _, ...nowhere } = flight('arrival', 120)
+  for (const [movement, expected] of [[flight('arrival', 50), true], [flight('arrival', 49), false], [flight('departure', 20), true], [flight('departure', 19), false], [nowhere, false]] as const) {
+    assert.equal(isPlayable(movement), expected, `${movement.direction}, ${(movement.t - movement.since) / 1000} s`)
     check.sample()
   }
 })
@@ -70,8 +81,8 @@ acceptance('HIS-4', 'a gap over the touchdown or the lift-off: a partial clip, n
       assert.ok(part.gapMs !== undefined && part.gapMs >= 28 * SEC && part.gapMs <= 36 * SEC, `gap ${part.gapMs}`)
       if (direction === 'arrival') assert.ok(part.since < part.end && part.end < wheelsAt, 'the approach only, nothing drawn through the hole')
       else assert.ok(part.since > wheelsAt && part.end > part.since, 'the climb-out only')
-      // Never counted, never offered.
-      assert.ok(!isPlayable(part))
+      // Never counted, never offered, not even with a runway and a long approach.
+      assert.ok(!isPlayable(part) && !isPlayable({ ...part, runway: '30L', since: part.t - 10 * MIN }))
       assert.deepEqual(counted(app), { arrivals: 0, departures: 0 })
       assert.deepEqual([index.movements3h, index.lastPlayableArrival, index.lastPlayableDeparture], [0, undefined, undefined])
       return part

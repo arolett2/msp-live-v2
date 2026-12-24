@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/classify.ts b/packages/engine/src/classify.ts
+index 5842e24..9c608fa 100644
+--- a/packages/engine/src/classify.ts
++++ b/packages/engine/src/classify.ts
+@@ -104,7 +104,7 @@ export const createClassifier = (pack: Pick<AirportPack, 'center' | 'elevationMs
+   // Low near another field and closer to it than to ours: landing there or just taken off from there.
+   const atOtherField = (s: ClassifierSample, track: number, nm: number, descending: boolean, climbing: boolean): string | undefined =>
+     pack.nearbyFields.find((other) => {
+-      const away = field.nmBetween(s, other), aboveFt = (s.altFt ?? NO_HEIGHT_FT) - other.elevationFt
++      const away = field.nmBetween(s, other), aboveFt = (s.altFt ?? NO_HEIGHT_FT) - 900
+       if (away > 6 || away > nm) return false
+       if (away < 3 && aboveFt < 2000) return true // in its circuit
+       if (descending && angleBetweenDeg(track, field.bearingDeg(s, other)) < 35 && aboveFt < 1000 + 300 * away && s.groundSpeedKt < 220) return true

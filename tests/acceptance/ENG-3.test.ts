@@ -1,8 +1,8 @@
 // ENG-3: a restart changes nothing. Two servers run the same made-up traffic side by side; one is restarted, the other
 // never. Both poll at the same moments, because the restart takes no time on the virtual clock and falls on a poll.
 import assert from 'node:assert/strict'
-import { ENGINE_VERSION, createEngine } from '@msp-live/engine'
-import type { AircraftId, EngineCheckpoint, Flight, LivePicture, Ms } from '@msp-live/model'
+import { ENGINE_VERSION, createEngine, seedEngine } from '@msp-live/engine'
+import type { AircraftId, EngineCheckpoint, Flight, LivePicture, Ms, RecordedFrame } from '@msp-live/model'
 import { createMemoryStorage } from '@msp-live/server'
 import type { Storage } from '@msp-live/server'
 import type { ScenarioName, Truth } from '@msp-live/source-kit'
@@ -154,6 +154,42 @@ acceptance('ENG-3', 'the engine goes on from its own saved text at any report', 
     assert.ok(kept[0]!.size >= 1)
     assert.deepEqual([...kept[1]!], [...kept[0]!], 'movements')
   }
+})
+
+// A restart takes time. The state is used while it is under 10 minutes old.
+acceptance('ENG-3', 'off for a while: what was known before is still known, unless the state is 10 minutes old', { samples: 2 }, async (check) => {
+  for (const [offMs, known] of [[9 * MIN, true], [10 * MIN, false]] as const) {
+    const storage = createMemoryStorage()
+    const app = await appFor('rush', 'kmsp', { storage })
+    await app.advance(3 * MIN)
+    const inUse = app.state().runwaysInUse
+    assert.ok(inUse.length > 0)
+    await app.close()
+    await app.advance(offMs)
+    // Nothing but the files to go on, and the history hidden: only the saved state can tell which runways were in use.
+    const again = await app.restart({ sources: [], storage: { ...storage, list: () => storage.list().filter(({ name }) => !name.startsWith('traffic-')) } })
+    check.after(() => again.close())
+    assert.deepEqual(again.state().runwaysInUse.map((r) => r.name), known ? inUse.map((r) => r.name) : [], `${offMs / MIN} minutes`)
+    check.sample()
+  }
+})
+
+// The history has them already, from the live reports.
+acceptance('ENG-3', 'recorded frames give no movement, not even a later end of one', { samples: 2 }, (check) => {
+  const pack = testPack('kmsp'), place = placeIn(pack), approach = finalApproach(place, '30L', START, { fromNm: 6, toNm: 0.1 })
+  const reports = [...approach, ...rollout(place, '30L', approach.at(-1)!.t + 5000)], recorder = createEngine(pack), engine = createEngine(pack)
+  const frames = reports.map((report): RecordedFrame => {
+    const { aircraftId, report: position } = inputOf(JET, report)
+    recorder.accept(inputOf(JET, report))
+    return { t: report.t, simulated: false, runwaysInUse: [], aircraft: [{ aircraftId, kind: 'jet', identity: {}, position, status: statusOf(recorder, aircraftId) }] }
+  })
+  assert.equal(recorder.takeMovements().length, 1)
+  seedEngine(engine, frames)
+  assert.equal(statusOf(engine, JET.id).landedHere, true, 'it went through them')
+  assert.deepEqual(engine.takeMovements(), []); check.sample()
+  const last = reports.at(-1)!
+  follow(engine, JET, [{ ...last, t: last.t + 5000 }])
+  assert.deepEqual(engine.takeMovements(), []); check.sample()
 })
 
 acceptance('ENG-3', 'a saved state of other rules or another airport is refused', { samples: 3 }, (check) => {

@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/classify.ts b/packages/engine/src/classify.ts
+index 5842e24..9bc5506 100644
+--- a/packages/engine/src/classify.ts
++++ b/packages/engine/src/classify.ts
+@@ -223,7 +223,7 @@ export const createClassifier = (pack: Pick<AirportPack, 'center' | 'elevationMs
+       if (final) state.lowestOnFinalFt = Math.min(state.lowestOnFinalFt ?? Infinity, heightFt)
+       const lowNear = state.lowestNearFt !== undefined && state.lowestNearFt < 1500
+       if ((lowNear && heightFt - state.lowestNearFt! > 1500) || (state.lowestOnFinalFt !== undefined && heightFt - state.lowestOnFinalFt > 800)) state.goAround = true
+-      if ((lowNear || state.lowestOnFinalFt !== undefined) && (says === 'departing' || says === 'off-profile') && nm < 15) says = undefined
++      if ((lowNear || state.lowestOnFinalFt !== undefined) && (says === 'departing' || says === 'off-profile') && nm < 5) says = undefined
+     }
+     // What a verdict can change. A departure is not dropped for climbing faster or higher than usual.
+     const role: Role | undefined = says === 'arriving' || says === 'departing' ? says

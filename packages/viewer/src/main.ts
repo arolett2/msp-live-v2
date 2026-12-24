@@ -8,6 +8,7 @@ import type { Parts } from './parts.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
 import { createFrameLoop } from './scene/frame.ts'
 import type { FrameInfo, FrameSteps } from './scene/frame.ts'
+import { labelsLayer } from './scene/labels.ts'
 import { createLayers } from './scene/layers.ts'
 import type { SceneLayer } from './scene/layers.ts'
 import { openPrivate } from './scene/private.ts'
@@ -15,6 +16,7 @@ import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
 import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
 import { isShown } from './state/filters.ts'
+import { selectAircraft } from './state/selection.ts'
 import { createMemory } from './state/storage.ts'
 import { createStore } from './state/store.ts'
 import type { SceneStore, Traffic } from './state/store.ts'
@@ -23,8 +25,13 @@ import type { OpenStream, Page } from './state/stream.ts'
 import { startWanted } from './state/wanted.ts'
 import { byId } from './ui/elements.ts'
 import { startHelp } from './ui/help.ts'
+import { startKeyboard } from './ui/keyboard.ts'
+import type { PageActions } from './ui/keyboard.ts'
 import { freeArea, panelRects, startLayout } from './ui/layout.ts'
+import { startList } from './ui/list.ts'
+import { startPanel } from './ui/panel.ts'
 import { startStatus } from './ui/status.ts'
+import { startToolbar } from './ui/toolbar.ts'
 import { startTypePicker } from './ui/type-picker.ts'
 
 const AGAIN_MS = 5_000                 // between attempts to get a reply the page cannot do without
@@ -60,7 +67,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     get coveredByPanels() { return panelRects() },
     get reducedMotion() { return lessMotion.matches },
   }
-  const builtIn: SceneLayer[] = []
+  const builtIn: SceneLayer[] = [labelsLayer]
   const layers = createLayers(scene, sceneStore, pack, builtIn)
 
   // ---------------------------------------------------------------- a frame
@@ -132,6 +139,17 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startStatus(parts)
   startTypePicker(parts)
   startHelp({ store, memory })
+  // The views and the ways to an aircraft come with camera/views.ts; until then choosing one is all there is.
+  const viewNames: string[] = []
+  const actions: PageActions = {
+    openView() {},
+    follow: (on) => store.setUi({ following: on && 'normal' }),
+    goTo: (id) => selectAircraft(store, id),
+  }
+  startList({ store, clock, shown, goTo: actions.goTo })
+  startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
+  startToolbar({ store, viewNames, actions })
+  startKeyboard({ store, viewNames, actions })
 
   // ---------------------------------------------------------------- the server
   let pretended: boolean | undefined
@@ -185,7 +203,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   async function showTests(): Promise<void> {
     const { expose } = await import('./testing/expose.ts')
     expose({
-      ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, counts,
+      ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, night, counts,
       moving: () => false, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
       setHidden(hidden) { pretended = hidden; tellHidden() },
     })

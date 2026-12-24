@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/app.ts b/packages/server/src/app.ts
+index ecbeff7..e29c836 100644
+--- a/packages/server/src/app.ts
++++ b/packages/server/src/app.ts
+@@ -54,7 +54,7 @@ export interface App {
+   history: HistoryStore | undefined
+ }
+ 
+-const TICK_MS = 1000, SAVE_MS = 60_000, SEED_MS = 30 * 60_000
++const TICK_MS = 1000, SAVE_MS = 90_000, SEED_MS = 30 * 60_000
+ 
+ // Loads saved state, starts polling and ticking, and returns. The first requests go out before it returns, so on a
+ // virtual clock `await clock.settle()` is enough to have the first replies. Throws StartupError.

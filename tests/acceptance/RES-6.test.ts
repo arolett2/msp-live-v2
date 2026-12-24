@@ -16,7 +16,7 @@ const near = (actual: number | undefined, wanted: number, what: string): void =>
 const weather = (report: () => WeatherReport) => weatherSource(report, { id: WEATHER, intervalMs: 2000, idleIntervalMs: 2000 })
 const firstNumber = (text: string): number => Number(/-?[\d,]+(\.\d+)?/.exec(text)?.[0].replaceAll(',', ''))
 
-acceptance('RES-6', 'high and low pressure correct the height shown, below 18,000 ft only', { samples: 39 }, (check) => {
+acceptance('RES-6', 'high and low pressure correct the height shown, below 18,000 ft only', { samples: 41 }, (check) => {
   // High pressure: the aircraft is higher than its pressure altitude says. 1040 hPa: +730 ft. 980 hPa: -908 ft.
   near(correctedAltitudeFt(5000, 1040), 5730, 'high')
   near(correctedAltitudeFt(5000, 980), 4092, 'low')
@@ -53,6 +53,15 @@ acceptance('RES-6', 'high and low pressure correct the height shown, below 18,00
     const words = altitudeWords(flight.position)
     assert.equal(words.label, 'pressure altitude')
     near(firstNumber(words.text), 5000, words.text)
+    check.sample()
+  }
+  // The report's own age counts, to 90 minutes.
+  for (const [age, used] of [[89, true], [91, false]] as const) {
+    const { position } = resolveFlight(question(pack, START, {
+      position: accepted(START, move(pack.center, 0, 30_000), { altBaroFt: 5000 }), weather: { source: WEATHER, report: { observedAt: START - age * MIN, qnhHpa: 980 } },
+    }))
+    if (used) near(position.altCorrectedFt, 4092, `${age} minutes old`)
+    else assert.equal(position.altCorrectedFt, undefined, `${age} minutes old`)
     check.sample()
   }
   // Geometric height does not depend on the weather and is not mixed with it.
@@ -114,7 +123,6 @@ acceptance('RES-6', 'the status of a rush is the same whatever the weather', { s
   }
   const status = (app: TestApp): string[] => app.flights().map(({ aircraftId, kind, role, phase, goAround, liftedOffHere, landedHere, runway, takeoff, conflicts }) =>
     JSON.stringify([aircraftId, kind, role, phase, goAround, liftedOffHere, landedHere, runway, takeoff, conflicts])).sort()
-  let corrected = 0
   for (let t = 0; t < 3 * MIN; t += 10 * SEC) {
     for (const app of Object.values(runs)) await app.advance(10 * SEC)
     const plain = status(runs.none!)
@@ -125,10 +133,14 @@ acceptance('RES-6', 'the status of a rush is the same whatever the weather', { s
       assert.deepEqual(runs[name]!.state().runwaysInUse, runs.none!.state().runwaysInUse)
       check.sample(plain.length)
     }
-    corrected += runs.low!.flights().filter((f) => f.position.altCorrectedFt !== undefined && f.position.altCorrectedFt < (f.position.altBaroFt ?? 0) - 1000).length
+    // The pressure really was at work: every aircraft with a height below 18,000 ft shows another number.
+    for (const [name, qnh] of [['high', 1050], ['low', 950]] as const) {
+      const low = runs[name]!.flights().flatMap(({ aircraftId, position }) => position.altBaroFt !== undefined && position.altBaroFt < 18_000 ? [{ aircraftId, ...position, altBaroFt: position.altBaroFt }] : [])
+      assert.ok(low.length > 0, 'nobody flies below 18,000 ft, so this proves nothing')
+      for (const { aircraftId, altBaroFt, altCorrectedFt } of low) near(altCorrectedFt, expected(altBaroFt, qnh), `${aircraftId}, ${name} pressure`)
+    }
     for (const name of ['none', 'old']) assert.ok(runs[name]!.flights().every((f) => f.position.altCorrectedFt === undefined || (f.position.altBaroFt ?? 0) >= 18_000))
   }
-  assert.ok(corrected > 500, 'low pressure corrected almost nothing, so this proves nothing')
   // Nor does the weather reach what is recorded.
   for (const app of Object.values(runs)) await app.close()
   const files = readable(runs.none!.storage)

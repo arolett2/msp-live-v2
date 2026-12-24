@@ -1,0 +1,12 @@
+diff --git a/packages/engine/src/movements.ts b/packages/engine/src/movements.ts
+index 923a88d..94a1a48 100644
+--- a/packages/engine/src/movements.ts
++++ b/packages/engine/src/movements.ts
+@@ -150,7 +150,6 @@ export const createMovementDetector = (pack: AirportPack, options: { simulated?:
+         if (track.surface && field.nmFromCenter(track.surface) < MOVEMENT.surfaceNm && !sample.onGround && altFt !== undefined && altFt < MOVEMENT.gapClimbFt
+           && groundSpeedKt >= MOVEMENT.airborneKt && awayNm < GAP.climbNm) track.climbing = { baseFt: altFt, gapMs }
+       }
+-      track.since = t
+       delete track.runway
+       if (gapMs > MOVEMENT.shortGapMs) { track.names = []; delete track.departure }
+     }
