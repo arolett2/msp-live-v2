@@ -189,7 +189,7 @@ export function tourWords(beat: Beat, sight: TourSight): TourWords {
   switch (beat.name) {
     case 'establishing': return {
       caption: more === undefined ? '' : sentence(more),
-      third: { title: `${appName} · ${pack.name} · ${clock}`, sub: joined(...(live ? countParts(live.counts, Math.min(1, passedMs / COUNT_UP_MS)) : []), more) },
+      third: { title: `${pack.name} · ${clock}`, sub: joined(...(live ? countParts(live.counts, Math.min(1, passedMs / COUNT_UP_MS)) : []), more) },
     }
     case 'airspace': {
       const { nmFromCenter } = createField(pack.center)
@@ -238,7 +238,7 @@ export function tourWords(beat: Beat, sight: TourSight): TourWords {
     }
     case 'return': return {
       caption: joined(live?.simulated ? 'Back to the simulation' : 'Back to live', quiet),
-      third: { title: appName, sub: joined(`${live?.simulated ? 'Simulated traffic at' : 'Live from'} ${pack.name}`, clock, more) },
+      third: { title: appName, sub: joined(`${live?.simulated ? 'Simulated traffic at' : 'Live from'} ${shortName}`, clock, more) },
     }
   }
 }

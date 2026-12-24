@@ -134,12 +134,12 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
       now = serverNow
       startedAt ??= now
       const passedMs = now - startedAt
-      if (passedMs >= TOTAL_MS) return void film.end('finished')
+      if (passedMs >= TOTAL_MS) return film.finish('finished', '', 0) // no end card: it is back on the first view already
       if (passedMs >= TOTAL_MS - BARS_OPEN_MS) document.body.classList.remove('letterbox')
       if (opening) whenOpen(opening)
       else if (next < BEATS.length && passedMs >= nextAt && !film.cutting) begin()
       else if ((beat?.branch === 'arrival' || beat?.branch === 'recorded-arrival') && !leaving && !fromSide && now - beatAt >= FROM_SIDE_AFTER_MS) {
-        fromSide = true
+        fromSide = true                // straight, without a dip: Film.cut would begin another beat in the record
         film.shots.side(only(beat.subject), 7, { sideSign: 1 })
       }
     },
