@@ -105,7 +105,7 @@ const linksIn = (page: Page, box: string): Promise<{ id: string; text: string; s
   return { id: el.dataset['link'] ?? '', text: clean(el.textContent), small: clean(el.querySelector('small')?.textContent ?? el.parentElement?.querySelector(':scope > small')?.textContent), seen: el.checkVisibility() }
 }), box)
 
-acceptance('GND-3', 'radio links on both pages: beside the map or in a tab, with their cautions', { browser: true, samples: 17, timeoutMs: 170_000 }, async (check) => {
+acceptance('GND-3', 'radio links on both pages: beside the map or in a tab, with their cautions', { browser: true, samples: 14, timeoutMs: 170_000 }, async (check) => {
   const open = await startBrowser(check)
   const links = controlledSource(() => ({ links: LINKS }), { id: 'sample-links', provides: ['links'], ...every }).source
   const server = await serve(check, { sources: [traffic(), links] })

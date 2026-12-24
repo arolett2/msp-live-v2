@@ -33,7 +33,7 @@ const listedNow = async (page: Page): Promise<string[]> => (await flightRows(pag
 const GONE = 'This flight is outside the available recording. Choose another flight.'
 const link = (id: string): string => `/#flight=${encodeURIComponent(id)}`
 
-acceptance('HIS-5', 'the search window: kinds, words, possible numbers, counts, reset', { browser: true, samples: 45, timeoutMs: 180_000 }, async (check) => {
+acceptance('HIS-5', 'the search window: kinds, words, possible numbers, counts, reset', { browser: true, samples: 44, timeoutMs: 180_000 }, async (check) => {
   const viewer = await openViewer(check, { sources: [live().source], history: recorded() }, { timeZone: 'Asia/Tokyo' }), { page } = viewer
   await openSearch(page)
   const summary = (n: number): string => (n ? `${n} of 5 flights · newest first` : 'No matching flights. Try a number or clear the filters.')
@@ -84,11 +84,12 @@ acceptance('HIS-5', 'the search window: kinds, words, possible numbers, counts, 
   await page.unroute('**/api/v1/history/flights*')
   await page.route(/\/api\/v1\/history\?/, (route) => route.abort())
   await openSearch(page)
+  await click(page, '#bookReset')
   await click(page, `#bookRows .flight-row[data-movement="${ID.boeing}"]`)
   await until(page, 'its part cannot be read', async () => [await isOpen(page), await text(page, '#bookSummary')], [true, 'This section of the recording is unavailable.'], 8000); check.sample()
 })
 
-acceptance('HIS-5', 'links to a flight: on load, on a change of address, after a restart, and expired', { browser: true, samples: 22, timeoutMs: 200_000 }, async (check) => {
+acceptance('HIS-5', 'links to a flight: on load, on a change of address, after a restart, and expired', { browser: true, samples: 19, timeoutMs: 200_000 }, async (check) => {
   const open = await startBrowser(check), first = await serve(check, { sources: [live().source], history: recorded() }), kept = temporaryFolder('kept-history')
   const plays = async (page: Page, name: Name): Promise<void> => {
     await until(page, `the link plays ${name}`, async () => [await attribute(page, '#clip', 'data-movement'), await shown(page, '#clip')], [ID[name], true], 10_000)

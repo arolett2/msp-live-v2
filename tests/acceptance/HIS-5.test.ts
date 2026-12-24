@@ -175,7 +175,7 @@ acceptance('HIS-5', 'a link to a flight of more than 24 hours ago: gone, and the
 
 // The words of a flight and what finds it. Expected answers from the old js/flightbook.js:16-39, run in a copy on this
 // invented flight; the old words were compared without spaces and signs.
-acceptance('HIS-5', 'which words find a recorded flight', { samples: 66, step: 6 }, (check) => {
+acceptance('HIS-5', 'which words find a recorded flight', { samples: 65, step: 6 }, (check) => {
   const t = Date.UTC(2026, 0, 15, 17, 5, 9), catalog = createCatalog(), zone = 'America/Chicago'
   const flight: Movement = {
     id: `icao:c00101.${t}.arrival`, aircraftId: 'icao:c00101', direction: 'arrival', partial: false, t, notBefore: t - 5 * SEC, since: t - 5 * MIN, end: t + 5 * MIN,

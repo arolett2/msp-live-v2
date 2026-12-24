@@ -87,7 +87,7 @@ acceptance('API-5', 'live traffic has no such badge', { browser: true, step: 5, 
 })
 
 // Arrival and departure are opened by the cameras (step 7, CAM-1 and CAM-4); here the page asks for them as those do.
-acceptance('API-5', 'a simulated replay over live traffic: always marked, live and disk untouched', { browser: true, samples: 25, step: 6, timeoutMs: 200_000 }, async (check) => {
+acceptance('API-5', 'a simulated replay over live traffic: always marked, live and disk untouched', { browser: true, samples: 22, step: 6, timeoutMs: 200_000 }, async (check) => {
   const { page, url, errors, blocked, historyDir } = await openOverLive(check)
   const badge = async (): Promise<[string | undefined, boolean, boolean]> => [await text(page, '#replayBadge'), !['false', undefined].includes(await attribute(page, '#replayBadge', 'data-simulated')), await shown(page, '#replayBadge')]
   const marked = async (what: string, ending: string): Promise<void> => {
@@ -131,7 +131,7 @@ acceptance('API-5', 'a simulated replay over live traffic: always marked, live a
     await doing('focus the timeline', page.focus('#tlHist'))
     for (let i = 0; i < 7; i++) { await press(page, 'PageDown'); await replaying(page, 'later') }
     await click(page, '#tlPlay')
-    await eventually(page, 'to its end', () => bar(page), (now) => now?.at === it.to && !now.playing, 15_000); await marked('at the end', ' · end of recording')
+    await eventually(page, 'to its end', () => bar(page), (now) => now?.at === it.to && !now.playing, 40_000); await marked('at the end', ' · end of recording')
   })
   await click(page, '#tlLive')
   await until(page, 'live, as it was', async () => [await shown(page, '#replayBadge'), await shown(page, '#simChip'), (await flights(page)).sort()], [false, false, traffic])

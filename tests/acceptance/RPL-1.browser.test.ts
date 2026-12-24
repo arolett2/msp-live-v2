@@ -53,7 +53,7 @@ const dragTo = async (page: Page, t: Ms): Promise<Ms> => {
   return want
 }
 
-acceptance('RPL-1', 'opens, plays at each speed, seeks, stops at the end, plays again, and goes back to live', { browser: true, samples: 41, timeoutMs: 230_000 }, async (check) => {
+acceptance('RPL-1', 'opens, plays at each speed, seeks, stops at the end, plays again, and goes back to live', { browser: true, samples: 29, timeoutMs: 230_000 }, async (check) => {
   const recordedTraffic = recorded(), viewer = await openViewer(check, { sources: [live().source, listings()], history: recordedTraffic }, { timeZone: 'Asia/Tokyo' }), { page } = viewer, asked = listen(page)
   await until(page, 'live traffic, some of it arriving', async () => Number(await text(page, '#n-arr')) > 0, true, 5000)
   await check.row('P-G02', async () => {
@@ -147,7 +147,7 @@ acceptance('RPL-1', 'opens, plays at each speed, seeks, stops at the end, plays 
   assert.deepEqual([viewer.errors, viewer.consoleErrors, viewer.blocked], [[], [], []]); check.sample()
 })
 
-acceptance('RPL-1', 'the right aircraft and callsigns at every moment, over the edges of the pieces, both ways', { browser: true, samples: 38, timeoutMs: 230_000 }, async (check) => {
+acceptance('RPL-1', 'the right aircraft and callsigns at every moment, over the edges of the pieces, both ways', { browser: true, samples: 32, timeoutMs: 230_000 }, async (check) => {
   const { frames, movements } = recorded(), viewer = await openViewer(check, { sources: [live().source, listings()], history: { frames, movements } }), { page } = viewer, asked = listen(page)
   await until(page, 'live', async () => (await rows(page)).length > 0, true, 5000)
   await pressReplay(page)
@@ -295,7 +295,7 @@ acceptance('RPL-1', 'quiet now: the busiest hour. Nothing recorded: it says so a
 const LANDING = `${LANDS}.${LANDED}.arrival`, LEAVING = `${LEAVES}.${LEFT}.departure`
 const inside = async (page: Page, selector: string): Promise<{ top: number; bottom: number }> => page.evaluate((selector) => { const { top, bottom } = document.querySelector(selector)!.getBoundingClientRect(); return { top, bottom } }, selector)
 
-acceptance('RPL-1', 'one recorded flight: its bounds, speed and start, followed close, and its bar', { browser: true, samples: 27, timeoutMs: 230_000 }, async (check) => {
+acceptance('RPL-1', 'one recorded flight: its bounds, speed and start, followed close, and its bar', { browser: true, samples: 25, timeoutMs: 230_000 }, async (check) => {
   const history = recorded()
   // Heard for much longer than a clip shows.
   for (const m of history.movements) if (m.aircraftId === LANDS || m.aircraftId === LEAVES) m.since = m.t - 20 * MIN

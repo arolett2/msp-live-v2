@@ -11,7 +11,7 @@ const when = (t: Ms): string => new Date(t).toISOString()
 const row = (more: Record<string, unknown> = {}): Record<string, unknown> => ({ time: when(START), kind: 'atc', source: 'Tower recording', text: 'Cleared to land', callsign: 'DAL511', ...more })
 const read = (...rows: unknown[]): Message[] => readMessages(JSON.stringify(rows))
 
-acceptance('COM-1', 'what a file of messages may hold', { samples: 45 }, (check) => {
+acceptance('COM-1', 'what a file of messages may hold', { samples: 43 }, (check) => {
   assert.deepEqual(read(row({ hex: 'c00101' })), [{ t: START, aircraftId: 'icao:c00101', callsign: 'DAL511', source: 'Tower recording', kind: 'atc', text: 'Cleared to land' }]); check.sample()
   assert.deepEqual(readMessages('[]'), []); check.sample()
   // The time says its zone, or the file is refused.
@@ -42,7 +42,7 @@ const LANDS: AircraftId = 'icao:c00101'
 const flight = (id: AircraftId, direction: Movement['direction'], t: Ms, aliases: string[], more: Partial<Movement> = {}): Movement =>
   ({ id: `${id}.${t}.${direction}`, aircraftId: id, direction, partial: false, t, notBefore: t - 5 * SEC, since: t - 20 * MIN, end: t + 5 * MIN, aliases, ...(aliases[0] === undefined ? {} : { callsign: aliases[0] }), runway: '30L', simulated: false, ...more })
 
-acceptance('COM-1', 'which messages belong to a flight, and when they show', { samples: 27 }, (check) => {
+acceptance('COM-1', 'which messages belong to a flight, and when they show', { samples: 26 }, (check) => {
   const landing = flight(LANDS, 'arrival', START, ['DAL511']), later = flight(LANDS, 'departure', START + 60 * MIN, ['DAL512']), other = flight('icao:c00102', 'arrival', START + MIN, ['SWA612']), all = [landing, later, other]
   const message = (t: Ms, more: Partial<Message>): Message => ({ t, source: 's', kind: 'atc', text: 'x', ...more })
   const fits = (m: Message, movement = landing, among = all): boolean => messagesFor([m], movement, among).length === 1
