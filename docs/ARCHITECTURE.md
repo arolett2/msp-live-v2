@@ -361,7 +361,8 @@ scripts pass the command.
 
 1. Check the registry. Run `tsc`.
 2. For each due ID, run its file in its own process: `node --import tests/harness/no-network.ts --test <file>`. First the
-   Node files, one per processor; then the browser files, one per four processors. A file is stopped after 10 minutes, PERF-1 after 75 and PUB-4 after 140.
+   Node files, one per processor; then the browser files, one per four processors. A file is stopped after 10 minutes,
+   PERF-1 after 75 and PUB-4 after 140.
 3. Each part appends a `PartResult` as one JSON line to the file named in `MSP_RESULTS`.
 4. Print one line per ID, then the parity rows that are due and not proven, then the totals. Write
    `test-results/<command>.json`.
