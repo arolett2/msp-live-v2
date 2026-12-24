@@ -96,6 +96,7 @@ export function guessModel(facts: GlbFacts, type: string, catalog: Catalog): Gue
 
   const found = wheelsOf(facts, axes), parts: Guess['model'] = {}
   if (found) said.push(`Wheels found: ${found.wheels.filter((w) => w.main).length} main and ${found.wheels.filter((w) => !w.main).length} nose.`)
+  said.push('The places of the lights are only a guess from its size. Look at them on the models page, and correct "lights" where they are off.')
   if (!facts.nodes.includes('gear')) {
     const gear = facts.nodes.find((name) => /gear/i.test(name))
     if (gear !== undefined) { parts.gearPart = gear; said.push(`The part "${gear}" is taken for the wheels and their legs, and hidden in cruise.`) }
@@ -106,10 +107,18 @@ export function guessModel(facts: GlbFacts, type: string, catalog: Catalog): Gue
   }
   return {
     model: {
-      ...(noseAxis === '+z' ? {} : { noseAxis }), ...(metresPerUnit === 1 ? {} : { metresPerUnit }), sizeM, ...(found ? { wheels: found.wheels } : {}), ...parts,
+      ...(noseAxis === '+z' ? {} : { noseAxis }), ...(metresPerUnit === 1 ? {} : { metresPerUnit }), sizeM, ...(found ? { wheels: found.wheels } : {}), lights: lightsOf(box), ...parts,
     }, said,
   }
 }
+
+// Where an airliner has them, as shares of its span, height and length: the averages of the bundled ones.
+function lightsOf(box: Box): NonNullable<AircraftModel['lights']> {
+  const { min, max } = box, at = (span: number, up: number, forward: number): Vec3 =>
+    [round(span * (max[0] - min[0])), round(min[1] + up * (max[1] - min[1])), round((min[2] + max[2]) / 2 + forward * (max[2] - min[2]))]
+  return { leftWing: at(0.49, 0.33, -0.12), rightWing: at(-0.49, 0.33, -0.12), tail: at(0, 0.42, -0.5), beacon: at(0, 0.5, 0), landing: at(0, 0.1, 0.4) }
+}
+
 interface Lying { noseAxis: '+z' | '+x'; unit: typeof UNITS[number] | undefined; length: number; wheels: ReturnType<typeof wheelsOf>; off: number }
 
 function newType(type: string, { length, span }: { length: number; span: number }): CatalogType {

@@ -30,7 +30,7 @@ test('size, unit, nose and wheels are told from the shape', () => {
     ['along x, backwards, in inches', lyingAlongX(facts({ ...A321, unitsPerMetre: 1 / 0.0254 }), -1), { noseAxis: '-x', metresPerUnit: 0.0254 }],
   ]
   for (const [what, file, want] of ways) {
-    const { model } = guessModel(file, 'A321', catalog), { noseAxis, metresPerUnit, sizeM, wheels, ...rest } = model
+    const { model } = guessModel(file, 'A321', catalog), { noseAxis, metresPerUnit, sizeM, wheels, lights, ...rest } = model
     assert.deepEqual({ ...(noseAxis ? { noseAxis } : {}), ...(metresPerUnit ? { metresPerUnit } : {}) }, want, what)
     assert.deepEqual([sizeM, rest], [{ length: 44.5, span: 35.8 }, {}], what)
     // The made aircraft has its nose wheel 0.39 of its length ahead, and two main wheels just behind the middle.
@@ -38,14 +38,15 @@ test('size, unit, nose and wheels are told from the shape', () => {
     const nose = wheels!.find((w) => !w.main)!.at, main = wheels!.filter((w) => w.main).map((w) => w.at)
     assert.ok(Math.abs(nose[2] - 0.39 * 44.5) < 0.1 && Math.abs(nose[0]) < 0.05 && nose[1] === 0, `${what}: ${String(nose)}`)
     assert.ok(main.every((at) => Math.abs(at[2] + 0.03 * 44.5) < 0.1 && Math.abs(Math.abs(at[0]) - 3.9) < 0.1), `${what}: ${main.join(' ')}`)
-    assert.deepEqual(checkModelFile({ draws: [{ type: 'A321', fit: 'exact' }], lights: {}, ...model } as AircraftModel, file, catalog), [], `${what}: and then nothing is wrong`)
+    assert.deepEqual(checkModelFile({ draws: [{ type: 'A321', fit: 'exact' }], ...model } as AircraftModel, file, catalog), [], `${what}: and then nothing is wrong`)
+    assert.ok(lights!.leftWing![0] > 17 && lights!.rightWing![0] < -17 && lights!.tail![2] < -22 && lights!.landing![2] > 15, `${what}: lights on the right ends`)
     // Both ways of turning agree, so that wheels are where the wheels are drawn.
     assert.ok(file.lowPoints.some((p) => { const at = fromFile(model, p); return Math.hypot(at[0] - nose[0], at[2] - nose[2]) < 1 }), what)
   }
 })
 
 test('what cannot be told is said, not made up', () => {
-  const bare = facts({ ...A321, gear: false, status: false }), { model, said } = guessModel(bare, 'A321', catalog)
+  const bare = facts({ ...A321, gear: false, status: false }), { model: { lights: _, ...model }, said } = guessModel(bare, 'A321', catalog)
   assert.deepEqual(model, { sizeM: { length: 44.5, span: 35.8 } })
   assert.match(said.join('\n'), /nose points cannot be told/)
   const unknown = guessModel(facts({ lengthM: 25, spanM: 22 }), 'Q97X', catalog).model.catalog
