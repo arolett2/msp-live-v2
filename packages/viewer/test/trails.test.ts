@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { AircraftId, Flight } from '@msp-live/model'
+import { TRAIL_MS, createTrails } from '@msp-live/viewer'
+import type { Traffic } from '@msp-live/viewer'
+
+const PACK = { elevationMslFt: 1000, ellipsoidHeightM: 200 }, A = 'icao:aaaaaa' as AircraftId, B = 'icao:bbbbbb' as AircraftId
+interface Row { id?: AircraftId; t: number; northM?: number; ground?: boolean; altBaroFt?: number; altGeomHaeFt?: number }
+const traffic = (at: number, rows: Row[], kind: Traffic['kind'] = 'live'): Traffic => ({
+  kind, at,
+  flights: new Map(rows.map(({ id = A, t, northM = 0, ground = false, ...altitude }) => [id, {
+    aircraftId: id, position: { observedAt: t, lat: 45 + northM / 111_320, lon: -93, ground: ground ? 'ground' : 'air', ...altitude },
+  } as unknown as Flight])),
+} as unknown as Traffic)
+const add = (rows: Row[], kind?: Traffic['kind']) => {
+  const trails = createTrails(PACK)
+  for (const row of rows) trails.add(traffic(row.t, [row], kind))
+  return trails.points.get(A)?.map(({ t }) => t)
+}
+
+test('a point for each report that moved 60 m, or 8 m on the ground', () => {
+  assert.deepEqual(add([{ t: 0 }, { t: 1, northM: 55 }, { t: 2, northM: 65 }, { t: 3, northM: 120 }, { t: 4, northM: 130 }]), [0, 2, 4])
+  assert.deepEqual(add([{ t: 0, ground: true }, { t: 1, northM: 7, ground: true }, { t: 2, northM: 9, ground: true }]), [0, 2])
+  assert.deepEqual(add([{ t: 0, altBaroFt: 2000 }, { t: 1, altBaroFt: 2300 }]), [0, 1], 'straight up counts too')
+  assert.deepEqual(add([{ t: 5 }, { t: 3, northM: 900 }]), [5], 'an older report is no news')
+})
+
+test('heights are metres above the field, as they are drawn', () => {
+  const trails = createTrails(PACK)
+  trails.add(traffic(0, [{ t: 0, altGeomHaeFt: 1000 / 0.3048, altBaroFt: 9 }]))
+  trails.add(traffic(1, [{ t: 1, altBaroFt: 2000 }]))
+  trails.add(traffic(2, [{ t: 2, ground: true, northM: 500, altBaroFt: 1100 }]))
+  assert.deepEqual(trails.points.get(A)!.map(({ heightM, onSurface }) => [Math.round(heightM), onSurface]), [[800, false], [305, false], [0, true]])
+  trails.add(traffic(3, [{ t: 3, northM: 700 }]))
+  assert.equal(trails.points.get(A)!.at(-1)!.heightM, 0, 'without an altitude it is where it was')
+})
+
+test('points go by age, also of an aircraft that stands still; whoever leaves loses its trail', () => {
+  const trails = createTrails(PACK)
+  trails.add(traffic(0, [{ t: 0 }, { id: B, t: 0 }]))
+  trails.add(traffic(1000, [{ t: 1000, northM: 100 }]))
+  assert.deepEqual([...trails.points.keys()], [A])
+  const before = trails.points.get(A)
+  trails.add(traffic(TRAIL_MS.live, [{ t: 1000, northM: 100 }]))
+  assert.equal(trails.points.get(A), before, 'the same list when nothing changed')
+  trails.add(traffic(TRAIL_MS.live + 1, [{ t: 1000, northM: 100 }]))
+  assert.deepEqual(trails.points.get(A)!.map(({ t }) => t), [1000])
+  trails.add(traffic(TRAIL_MS.live + 1001, [{ t: 1000, northM: 100 }]))
+  assert.equal(trails.points.has(A), false)
+  trails.add(traffic(TRAIL_MS.live + 1002, [{ t: 1000, northM: 100 }]))
+  assert.equal(trails.points.has(A), false, 'an old report begins no trail')
+  assert.equal(add([{ t: 0 }, { t: TRAIL_MS.live + 5, northM: 99 }], 'replay')!.length, 2, 'a replay keeps 15 minutes')
+  trails.add(traffic(TRAIL_MS.live + 1003, [{ t: TRAIL_MS.live + 1003, northM: 300 }]))
+  trails.reset()
+  assert.equal(trails.points.size, 0)
+})
