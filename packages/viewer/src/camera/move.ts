@@ -64,7 +64,7 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
 
   function advance(one: Move, realElapsedMs: number): void {
     // Somebody else has moved the camera: it is theirs.
-    if (Cartesian3.distance(one.leftAt, camera.positionWC) > 0.01) return stop()
+    if (Cartesian3.distance(one.leftAt, camera.positionWC) > 0.01) return takeOver()
     one.passedMs += realElapsedMs
     const share = one.passedMs / one.durationMs, to = one.to() // an aircraft moves on meanwhile
     if (share >= 1 && one.end) setPose(camera, one.end)
@@ -113,13 +113,26 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
 
   // ---------------------------------------------------------------- the user's own hand
 
+  // A view stays lit for as long as the camera is where the view has put it.
+  let rest: { position: Cartesian3; direction: Cartesian3 } | undefined
+  function watchView(): void {
+    if (store.state.ui.activeView === undefined || move) rest = undefined
+    else if (!rest) rest = { position: camera.positionWC.clone(), direction: camera.directionWC.clone() }
+    else if (Cartesian3.distance(rest.position, camera.positionWC) > 1 || Cartesian3.distance(rest.direction, camera.directionWC) > 0.001) unlight()
+  }
+  function unlight(): void { store.setUi({ activeView: undefined }) }
+  function takeOver(): void {
+    if (!move) return
+    stop()
+    unlight()
+  }
+
   let pressed: { x: number; y: number } | undefined
-  const unlight = (): void => store.setUi({ activeView: undefined })
   const release = (): void => { pressed = undefined }
-  canvas.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => { pressed = { x, y }; unlight() }, { passive: true })
-  canvas.addEventListener('wheel', () => { stop(); unlight() }, { passive: true })
+  canvas.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => { pressed = { x, y } }, { passive: true })
+  canvas.addEventListener('wheel', takeOver, { passive: true })
   addEventListener('pointermove', ({ clientX, clientY }) => {
-    if (move && pressed && Math.hypot(clientX - pressed.x, clientY - pressed.y) > DRAG_PX) stop() // a mere click only selects
+    if (move && pressed && Math.hypot(clientX - pressed.x, clientY - pressed.y) > DRAG_PX) takeOver() // a mere click only selects
   }, { passive: true })
   addEventListener('pointerup', release, { passive: true })
   addEventListener('pointercancel', release, { passive: true })
@@ -130,7 +143,7 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
       if (!view) return
       if (view.kind === 'close-up') return closeUp()
       store.setUi({ following: false, activeView: name, ...(store.state.ui.selected === undefined ? {} : { panelSmall: true }) })
-      if (view.kind === 'look') return look(VIEW_MS, { at: groundPoint(view.target), headingDeg: view.headingDeg, pitchDeg: view.pitchDeg, rangeM: view.rangeM })
+      if (view.kind === 'look') return look(VIEW_MS, { at: groundPoint(view.target), headingDeg: view.headingDeg, pitchDeg: pitchThere(view), rangeM: view.rangeM })
       const { from: [lon, lat], heightM, headingDeg, pitchDeg } = view
       ease({ lon, lat, heightM, headingDeg, pitchDeg, rollDeg: 0 }, VIEW_MS)
     },
@@ -157,8 +170,12 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
     get moving() { return move !== undefined },
     step({ realElapsedMs }) {
       tie()
-      if (store.state.film) return stop()
+      if (store.state.film) {
+        rest = undefined
+        return stop()
+      }
       if (move) advance(move, realElapsedMs)
+      watchView()
       cesium.syncFollow()
     },
   }
@@ -182,6 +199,11 @@ export function startCamera({ store, widget, motion, cesium }: Pick<Parts, 'stor
 // ---------------------------------------------------------------- places and directions
 
 const groundPoint = ([lon, lat]: readonly [number, number]): Shot['at'] => ({ lon, lat, heightM: 0 })
+/** A view says how the camera tilts. Where it looks at, tens of km away, level is another direction. */
+function pitchThere({ pitchDeg, rangeM }: { pitchDeg: number; rangeM: number }): number {
+  const tilt = toRadians(-pitchDeg), earthM = Ellipsoid.WGS84.maximumRadius
+  return pitchDeg + toDegrees(Math.atan2(rangeM * Math.cos(tilt), earthM + rangeM * Math.sin(tilt)))
+}
 const pointOf = ({ lon, lat, heightM }: LatLon & { heightM: number }): Cartesian3 => Cartesian3.fromDegrees(lon, lat, heightM)
 
 function groundAhead(position: Cartesian3, direction: Cartesian3): number | undefined {

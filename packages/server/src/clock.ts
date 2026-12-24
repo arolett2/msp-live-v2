@@ -27,10 +27,11 @@ export const systemClock = (): Clock => ({
 
 interface Timer { due: Ms; fn: () => void; cancelReal?: () => void }
 
-const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+// Lets everything else that is waiting run once. For long work, and whatever clock is used: time has no part in it.
+export const nextTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 // In one turn of the event loop Node runs every promise callback that is ready, and those they make ready. The second
 // is a margin.
-async function settle(): Promise<void> { await turn(); await turn() }
+async function settle(): Promise<void> { await nextTurn(); await nextTurn() }
 
 // Due first; of those due together, the one set first, because a Set keeps its order.
 function nextDue(timers: Set<Timer>, target: Ms): Timer | undefined {

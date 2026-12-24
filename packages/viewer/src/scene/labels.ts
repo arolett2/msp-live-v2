@@ -8,6 +8,7 @@ import type { AircraftId, AirportPack, LonLat } from '@msp-live/model'
 import { NM_M, createField, latLon } from '@msp-live/model'
 import { nameOf } from '../state/list.ts'
 import type { SceneStore } from '../state/store.ts'
+import { lettersReady } from './private.ts'
 import { AIRSPACE_M, ASKED_FOR, PRIORITY, claimOf, createDeclutter, nearness, overlap } from './declutter.ts'
 import type { LabelWish, Rect } from './declutter.ts'
 import type { LayerFrame, PickId, Placed, SceneLayer } from './layers.ts'
@@ -16,12 +17,13 @@ export type LabelKind = 'aircraft' | 'gate' | 'taxiway' | 'runway' | 'ring' | 'b
 /** One label as it is drawn. The rectangle is on the canvas. */
 export interface LabelReport { key: string; kind: LabelKind; text: string; opacity: number; rect: Rect; colour: string }
 /** What this layer can say of itself besides `placed` and `report`. */
-export interface LabelsInstance { labels(): LabelReport[]; readonly changes: number }
+export interface LabelsInstance { labels(): LabelReport[]; readonly changes: number; readonly ready: boolean }
 
 const CHECK_MS = 120
 const EDGE_PX = 2
 const ANCHOR_PX = 24                   // an aircraft nearer than this to a panel or the edge has no label: it alone would float there
 const GAP_PX = 4, NO_FOOTPRINT_PX = 16 // between an aircraft and its label; how high an aircraft counts that nobody draws
+const CLEAR_PX = 3, LAPS_PX = 6        // between a label and another aircraft before it comes; how far it may lie on one once it is there
 const SIGN_M = 2                       // height of signs above the field
 const LONGEST_TAXIWAY_MIN_M = 60       // shorter ones get no sign
 const RINGS_NM = [5, 10, 20, 40]
@@ -102,7 +104,12 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
       }
       return { pose, at, place }
     })
-    const covered = (rect: Rect, but?: AircraftId): boolean => taken.some(({ id, rect: other }) => id !== but && overlap(other, rect))
+    // One that is there may cover a little of an aircraft that passes; one that wants to come keeps clear. With a single
+    // limit the labels of a busy ramp would come and go all the time.
+    const covered = (rect: Rect, key: string, but?: AircraftId): boolean => {
+      const marginPx = declutter.opacity(key, realNow) > 0 ? -LAPS_PX : CLEAR_PX
+      return taken.some(({ id, rect: other }) => id !== but && overlap(other, rect, marginPx))
+    }
     const cutOff = ({ x, y, width, height }: Rect, edge: number): boolean => x < edge || y < edge || x + width > clientWidth - edge || y + height > clientHeight - edge
     const floats = ({ x, y }: Cartesian2): boolean => cutOff({ x, y, width: 0, height: 0 }, ANCHOR_PX)
       || panels.some((panel) => x >= panel.x - ANCHOR_PX && x <= panel.x + panel.width + ANCHOR_PX && y >= panel.y - ANCHOR_PX && y <= panel.y + panel.height + ANCHOR_PX)
@@ -121,7 +128,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
         })
         if (priority === undefined) continue
         const rect = above(place, liftOf(id), sizeOf('aircraft', nameOf(flight)))
-        if (priority < ASKED_FOR && (cutOff(rect, EDGE_PX) || floats(place) || covered(rect, id))) continue
+        if (priority < ASKED_FOR && (cutOff(rect, EDGE_PX) || floats(place) || covered(rect, id, id))) continue
         wishes.push({ key: id, rect, priority })
       }
       for (const sign of signs) {
@@ -130,7 +137,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
         if (film && kind !== 'runway' && !(isRing && !film.close)) continue
         if (distanceM > reachM || cameraHeightM < fromHeightM) continue
         const place = onCanvas(at), rect = place && middled(place, sign)
-        if (rect && !cutOff(rect, EDGE_PX) && (isRing || !covered(rect))) wishes.push({ key, rect, priority: PRIORITY[kind] - nearness(distanceM) })
+        if (rect && !cutOff(rect, EDGE_PX) && (isRing || !covered(rect, key))) wishes.push({ key, rect, priority: PRIORITY[kind] - nearness(distanceM) })
       }
       if (cameraHeightM > AIRSPACE_M) {
         rename(badge, `${pack.shortName} · ${onGround} on ground`)
@@ -213,6 +220,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
     dispose(): void { scene.primitives.remove(all) },
 
     get changes() { return declutter.changes },
+    get ready() { return !all.show || lettersReady(all) },
     labels: (): LabelReport[] => shownNow().flatMap((one) => read(one) ?? []),
     report(id: AircraftId) {
       const one = aircraft.get(id), label = one && all.show && one.label.show ? read(one) : undefined

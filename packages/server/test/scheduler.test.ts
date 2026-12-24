@@ -210,7 +210,9 @@ test('a fault of the app is logged, and is neither blamed on the plugin nor the 
   scheduler.start(); scheduler.setViewers(1)
   await clock.advance(5 * SECOND)
   assert.deepEqual([batches, scheduler.health()[0]!.state], [3, 'ok'])
-  assert.ok(log.length === 3 && log.every((line) => line.includes('ours')))
+  // Its message and its folder stay out: either can say where our files are.
+  assert.equal(log.length, 3)
+  for (const line of log) assert.match(line, /^the batch of feed could not be used: Error at scheduler\.test\.ts:\d+$/)
   scheduler.stop()
 })
 
@@ -234,6 +236,29 @@ test('bad rows and the age of the content are in the health; no secret or addres
   await clock.advance(2 * SECOND)
   assert.equal(log[0], 'feed: with [secret] at [address]')
   assert.match(log.at(-1)!, /^2026-01-15T18:00:04\.000Z feed: plugin-error \(Error: GET \[address\] failed\); failure 1, not asked for 5 s$/)
+  scheduler.stop()
+})
+
+test('what a plugin says keeps its words in the log, and loses every address and path', async () => {
+  const said: [string, string][] = [
+    ["ENOENT: no such file, open '/srv/my files/x.json'", "ENOENT: no such file, open '[path]'"], ['read /Users/someone/key.txt, ~/key and C:\\keys\\a.txt', 'read [path], [path] and [path]'],
+    ['connect ECONNREFUSED 192.168.7.20:8080', 'connect ECONNREFUSED [address]'], ['connect ECONNREFUSED ::1:30003', 'connect ECONNREFUSED [address]'], ['connect ECONNREFUSED fe80::1c2:3', 'connect ECONNREFUSED [address]'],
+    ['no answer from receiver.example:8080', 'no answer from [address]'], ['no answer from localhost:8080', 'no answer from [address]'],
+    ['getaddrinfo ENOTFOUND raspberrypi.local', 'getaddrinfo ENOTFOUND [address]'], ['getaddrinfo ENOTFOUND second.example', 'getaddrinfo ENOTFOUND [address]'],
+    // Nothing of these is a place.
+    ['row 3 of 12: N/A at 18:05:55, 44.88, model.json, 12R/30L', 'row 3 of 12: N/A at 18:05:55, 44.88, model.json, 12R/30L'],
+  ]
+  const log: string[] = [], clock = createVirtualClock(START), web = createFakeFetch(clock)
+  web.on(/second/, () => ({ body: '{}' }))
+  const source = webSource('feed', { async poll(ctx) {
+    void ctx.fetch('http://second.example/planes')
+    for (const [words] of said) ctx.log(words)
+    return { positions: [] }
+  } })
+  const scheduler = createScheduler({ sources: [configured(source, { config: { address: 'http://raspberrypi.local:8080/data' } })], pack: testPack('testfield'), clock, fetch: web.fetch, counts: createRequestCounts(undefined, clock), pollWhenIdle: true, log: (line) => { log.push(line) }, onStandings: () => {}, onBatch: () => {} })
+  scheduler.start()
+  await clock.settle()
+  assert.deepEqual(log.slice(0, said.length), said.map(([, kept]) => `feed: ${kept}`))
   scheduler.stop()
 })
 

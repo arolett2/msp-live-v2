@@ -3,6 +3,8 @@ import { request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { connect } from 'node:net'
 import { after, test } from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { brotliDecompressSync, createGunzip, gunzipSync } from 'node:zlib'
 import { StartupError, listen } from '@msp-live/server'
 import type { ApiRequest, ApiResponse, Handle, StreamSink } from '@msp-live/server'
@@ -165,6 +167,76 @@ for (const encoding of ['identity', 'gzip']) {
     socket.destroy()
   })
 }
+
+// Sends `text` and takes nothing of what comes back.
+const silent = async (port: number, text: string) => {
+  const socket = connect(port, '127.0.0.1')
+  socket.on('error', () => {}).pause()
+  await new Promise<void>((resolve) => { socket.write(text, () => resolve()) })
+  return socket
+}
+const GET = 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n'
+// More than the system takes by itself for a client that does not read.
+const LARGE = Buffer.alloc(16 * 1024 * 1024, 1)
+
+test('one connection has one reply under way, however much it asks for, and gets them in order', async () => {
+  let asked = 0
+  const { port } = await serve(async ({ target }) => { asked++; return { status: 200, headers: { 'cache-control': 'no-store' }, body: target === '/' ? LARGE : target } })
+  const socket = await silent(port, GET.repeat(10))
+  await until('asked', () => asked === 1)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert.equal(asked, 1)
+  let bytes = 0
+  socket.on('data', (chunk: Buffer) => { bytes += chunk.length }).resume()
+  await until('all ten', () => bytes >= 10 * LARGE.length)
+  assert.equal(asked, 10)
+  socket.destroy()
+
+  const short = connect(port, '127.0.0.1')
+  let text = ''
+  short.on('data', (chunk: Buffer) => { text += chunk }).write(['/a', '/b', '/c'].map((path) => GET.replace('/', path)).join(''))
+  await until('three', () => text.includes('/c'))
+  assert.deepEqual(text.match(/\/[abc]/g), ['/a', '/b', '/c'])
+  short.destroy()
+
+  const flood = await silent(port, GET.repeat(40))
+  await new Promise<void>((resolve) => { flood.resume().on('close', () => resolve()) })
+})
+
+test('a reply that is not taken is given up; a slow client, a silent stream and an idle connection are not', async () => {
+  const { port, close } = await listen(async ({ target }) => target === '/stream'
+    ? { status: 200, headers: { 'cache-control': 'no-store' }, stream: (sink) => { sink.send('x'); return () => {} } }
+    : { status: 200, headers: { 'cache-control': 'no-store' }, body: LARGE }, { port: 0, bind: '127.0.0.1', stalledMs: 300 })
+  cleanups.push(close)
+  const stuck = await silent(port, GET)
+  let gone = 0
+  const stream = await silent(port, GET + GET.replace('/', '/stream'))
+  let bytes = 0
+  stream.on('close', () => { gone++ }).on('data', (chunk: Buffer) => {
+    bytes += chunk.length
+    if (bytes < LARGE.length) { stream.pause(); setTimeout(() => stream.resume(), 5) } // over a second in all
+  }).resume()
+  await until('the whole reply and the stream after it', () => bytes > LARGE.length)
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  assert.equal(gone, 0)
+  // Cut off long ago: what had been sent is there, and no more.
+  let got = 0
+  await new Promise<void>((resolve) => { stuck.on('data', (chunk: Buffer) => { got += chunk.length }).on('close', () => resolve()).resume() })
+  assert.ok(got < LARGE.length, `${got} bytes`)
+  stream.destroy()
+})
+
+test('those who take the same file at the same time share one copy of it', async () => {
+  const { port } = await serve(async () => ({ status: 200, headers: { 'cache-control': 'no-cache' }, body: Buffer.from(LARGE) }))
+  const before = process.memoryUsage().arrayBuffers
+  const sockets = await Promise.all(Array.from({ length: 20 }, () => silent(port, GET)))
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  setFlagsFromString('--expose_gc')
+  runInNewContext('gc')()
+  const more = process.memoryUsage().arrayBuffers - before
+  for (const socket of sockets) socket.destroy()
+  assert.ok(more < 20 * LARGE.length / 2, `${Math.round(more / 1024 / 1024)} MB more`)
+})
 
 test('close ends open streams and may be called twice; the port is free afterwards', async () => {
   let ended = 0

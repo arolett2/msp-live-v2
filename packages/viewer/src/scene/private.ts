@@ -1,7 +1,7 @@
 // The only file that may touch private parts of Cesium 1.148.1. When Cesium is upgraded, check this file and nothing
 // else. Each function throws at start-up, by name, if the part it needs is missing.
 import { BillboardCollection, Cartesian2, PerspectiveFrustum, PrimitiveCollection } from 'cesium'
-import type { Camera, Cartesian3, CesiumWidget, CullingVolume, JulianDate, PerspectiveOffCenterFrustum, Scene } from 'cesium'
+import type { Camera, Cartesian3, CesiumWidget, CullingVolume, JulianDate, LabelCollection, PerspectiveOffCenterFrustum, Scene } from 'cesium'
 
 export interface CesiumPrivate {
   /** Move the Follow camera to where the aircraft is in THIS frame. Cesium moves it on the clock tick, before our
@@ -17,6 +17,9 @@ export interface CesiumPrivate {
   atlasImages(): number
   /** How often the page read pixels back from the graphics card. (`context._gl.readPixels`, wrapped to count) */
   readBacks(): number
+  /** For tests: the answer says whether all that was drawn before this call is finished. The graphics card goes on behind
+   * the page's back, and in software for many seconds, in which no click arrives. (`context._gl.fenceSync`) */
+  drawingEnds(): () => boolean
 }
 
 interface EntityView { entity: unknown; update(time: JulianDate): void }
@@ -47,6 +50,15 @@ export function openPrivate(widget: CesiumWidget): CesiumPrivate {
     },
     atlasImages: atlasImages(scene),
     readBacks: countReadBacks(inside),
+    drawingEnds() {
+      const gl = inside.context._gl, fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
+      return () => {
+        if (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false
+        gl.deleteSync(fence)
+        return true
+      }
+    },
   }
 }
 
@@ -128,6 +140,13 @@ function atlasImages(scene: Scene): () => number {
     return images
   }
   return () => count(scene.primitives)
+}
+
+/** Whether every letter of the labels is drawn. A letter's first picture takes two more drawn frames. (`ready`) */
+export function lettersReady(labels: LabelCollection): boolean {
+  const { ready } = labels as unknown as { ready?: boolean }
+  need(ready !== undefined, 'LabelCollection.ready')
+  return ready!
 }
 
 function countReadBacks({ context }: PrivateScene): () => number {
