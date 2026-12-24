@@ -1,7 +1,9 @@
 // The top bar: how fresh the data is, the counts, the runways in use and the clock. Also the problem banner, the badge for
-// simulated traffic, and what is said aloud when the page changes its mode.
+// simulated traffic, the offer when it is quiet, and what is said aloud when the page changes its mode.
 import type { Clock, Ms } from '@msp-live/model'
 import { localTimeWords, runwaysInUseWords } from '@msp-live/model'
+import type { OpenReplay } from '../replay/controller.ts'
+import { chipButtonWords, offerNow } from '../replay/offers.ts'
 import { feedStatus } from '../state/feed-status.ts'
 import type { FilmState, LightingMode, Store } from '../state/store.ts'
 import { byId, setText, setTitle } from './elements.ts'
@@ -10,6 +12,7 @@ export interface StatusParts {
   store: Store
   clock: Clock                         // the server's time
   shown: { now(): Ms }                 // the shown clock: the replay's while one is open
+  openReplay(options: OpenReplay): void // what the quiet chip offers
 }
 
 const REFRESH_MS = 250
@@ -18,8 +21,10 @@ const COUNTS = [['n-arr', 'arriving'], ['n-dep', 'departing'], ['n-gnd', 'ground
 const LIGHTING: Record<LightingMode, string> = { auto: 'Auto', day: 'Day', night: 'Night' }
 const CAMERAS: Record<FilmState['camera'], string> = { arrival: 'Arrival cam', takeoff: 'Takeoff cam', tour: 'Tour' }
 
-export function startStatus({ store, clock, shown }: StatusParts): void {
+export function startStatus({ store, clock, shown, openReplay }: StatusParts): void {
   const line = byId('status'), text = byId('statusText'), banner = byId('banner'), bannerText = byId('bannerText'), runways = byId('rwyUse'), time = byId('clock'), simulated = byId('simChip'), announce = byId('announce')
+  const quiet = byId('quietChip'), quietText = quiet.querySelector('span')!, quietButton = quiet.querySelector('button')!
+  quietButton.onclick = () => { const offer = offerNow(store.state, clock.now()); if (offer) openReplay(offer.open) }
   let opened = clock.now()
   runways.title = 'Runway ends that arrivals have lined up with in the last 20 minutes (inferred from positions)'
 
@@ -48,6 +53,14 @@ export function startStatus({ store, clock, shown }: StatusParts): void {
     const landing = runwaysInUseWords(traffic?.runwaysInUse.map(({ name }) => name) ?? [])
     runways.hidden = !landing
     setText(runways, landing)
+    const offer = offerNow(state, now)
+    quiet.hidden = !offer
+    if (offer) {
+      quiet.dataset['offer'] = offer.kind
+      setText(quietText, offer.text)
+      setTitle(quiet, `No arrivals or departures right now. ${pack.shortName} is quiet from ${pack.quietHours.from} to ${pack.quietHours.to}.`)
+      setText(quietButton, chipButtonWords(offer, state))
+    }
     simulated.hidden = !live?.simulated || replay !== undefined // a replay has its own badge
     setText(time, replay ? `${localTimeWords(shown.now(), pack.timeZone, 'clock-seconds')} replay` : `${localTimeWords(now, pack.timeZone, 'clock')} ${pack.shortName}`)
   }
@@ -63,7 +76,12 @@ export function startStatus({ store, clock, shown }: StatusParts): void {
   }
   store.on('ui', speak)
   store.on('film', speak)
-  store.on('replay', () => { speak(); draw() }) // a replay must not look live for a quarter of a second
+  let replaying = store.state.replay !== undefined
+  store.on('replay', () => {
+    if (replaying === (replaying = store.state.replay !== undefined)) return // only the playhead moved
+    speak()
+    draw()                             // a replay must not look live for a quarter of a second
+  })
   const refresh = (): void => {
     draw()
     clock.setTimer(refresh, REFRESH_MS)
