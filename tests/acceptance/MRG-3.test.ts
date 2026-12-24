@@ -93,7 +93,7 @@ acceptance('MRG-3', 'a jumping clock: never too new, and updates resume after a 
   }
 })
 
-acceptance('MRG-3', 'an old copy sent again is not news, whatever the clock', { samples: 30 }, async (check) => {
+acceptance('MRG-3', 'an old copy sent again is not news, whatever the clock', { samples: 33 }, async (check) => {
   // The provider's cache repeats one reply, its own time included. On a fast clock only the age by its own clock counts,
   // and that stands still: taken as a new report, the aircraft would never age.
   for (const wrong of [30_000, 0, -10_000]) {
@@ -109,6 +109,10 @@ acceptance('MRG-3', 'an old copy sent again is not news, whatever the clock', { 
       assert.deepEqual([position.observedAt, position.receivedAt, position.movedAt], [first.observedAt, first.receivedAt, first.movedAt], `clock ${wrong} ms off, copy ${reply}: taken as a new report`)
       check.sample()
     }
+    // Over 60 s old it counts as absent, and 30 s later it is gone, though the copy still says that it is 1 s old.
+    await app.advance(100_000 - (app.clock.now() - first.observedAt))
+    assert.equal(flightOf(app, aircraft(1)), undefined, `clock ${wrong} ms off: still there, with a position 100 s old`)
+    check.sample()
     await app.close()
   }
 })
@@ -135,6 +139,9 @@ acceptance('MRG-3', 'when the clock is flagged and when the flag clears', { samp
   const cases: { id: string; offsets: number[]; flags: Record<number, boolean> }[] = [
     { id: 'little-fast', offsets: repeat(25, -1_900), flags: { 1: false, 25: false } },
     { id: 'fast', offsets: repeat(3, -2_100), flags: { 1: true, 3: true } },
+    // The limits themselves are still normal: the flag is for below -2 s, and for a median above 5 s.
+    { id: 'just-not-fast', offsets: repeat(25, -2_000), flags: { 1: false, 25: false } },
+    { id: 'just-not-slow', offsets: repeat(30, 5_000), flags: { 1: false, 20: false, 30: false } },
     // One fast reply is enough, and 20 normal ones clear it.
     { id: 'once-fast', offsets: [...repeat(5, 0), -2_100, ...repeat(21, 0)], flags: { 5: false, 6: true, 7: true, 25: true, 26: false, 27: false } },
     { id: 'twice-fast', offsets: [-2_100, ...repeat(15, 0), -2_100, ...repeat(20, 0)], flags: { 16: true, 17: true, 22: true, 36: true, 37: false } },
