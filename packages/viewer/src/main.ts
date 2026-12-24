@@ -5,6 +5,9 @@ import type { AirportReply, CatalogType, Ms } from '@msp-live/model'
 import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
+import { startCamera } from './camera/move.ts'
+import { viewsOf } from './camera/views.ts'
+import { aircraftLayer } from './scene/aircraft.ts'
 import { airportLightsLayer } from './scene/airport-lights.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
 import { createFrameLoop } from './scene/frame.ts'
@@ -13,20 +16,25 @@ import { groundLayer } from './scene/ground.ts'
 import { labelsLayer } from './scene/labels.ts'
 import { createLayers } from './scene/layers.ts'
 import type { SceneLayer } from './scene/layers.ts'
+import { startPicking } from './scene/pick.ts'
 import { openPrivate } from './scene/private.ts'
 import { skyLayer } from './scene/sky.ts'
+import { trailsLayer } from './scene/trails.ts'
 import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
 import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
 import { isShown } from './state/filters.ts'
+import { startAddress } from './state/links.ts'
 import { selectAircraft } from './state/selection.ts'
 import { createMemory } from './state/storage.ts'
 import { createStore } from './state/store.ts'
 import type { SceneStore, Traffic } from './state/store.ts'
 import { createStreamClient } from './state/stream.ts'
 import type { OpenStream, Page } from './state/stream.ts'
+import { createTrails } from './state/trails.ts'
 import { startWanted } from './state/wanted.ts'
-import { byId } from './ui/elements.ts'
+import { startCompass } from './ui/compass.ts'
+import { byId, setText } from './ui/elements.ts'
 import { startHelp } from './ui/help.ts'
 import { startKeyboard } from './ui/keyboard.ts'
 import type { PageActions } from './ui/keyboard.ts'
@@ -51,7 +59,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   // ---------------------------------------------------------------- state
   const clock = createServerClock(time), replayClock = createReplayClock(clock)
   clock.observe(serverNow)
-  const store = createStore(pack, map, createCatalog()), motion = createMotion(pack)
+  const store = createStore(pack, map, createCatalog()), motion = createMotion(pack), trails = createTrails(pack)
   const shown = { now: (): Ms => (store.state.replay ? replayClock.now() : clock.now()) }
 
   // ---------------------------------------------------------------- scene
@@ -61,7 +69,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     get state() { return store.state },
     get shown() { return store.shown },
     drawn: motion.drawn,
-    trails: new Map(),
+    trails: trails.points,
     isShown(id) {
       const flight = store.shown?.flights.get(id), { ui: { filters, selected }, catalog } = store.state
       return flight !== undefined && isShown(flight, filters, catalog, selected)
@@ -70,8 +78,8 @@ function start({ pack, map, serverNow }: AirportReply): void {
     get coveredByPanels() { return panelRects() },
     get reducedMotion() { return lessMotion.matches },
   }
-  const builtIn: SceneLayer[] = [groundLayer, skyLayer, airportLightsLayer, labelsLayer]
-  const layers = createLayers(scene, sceneStore, pack, builtIn)
+  const builtIn: SceneLayer[] = [groundLayer, skyLayer, airportLightsLayer, aircraftLayer, trailsLayer, labelsLayer]
+  const layers = createLayers(scene, sceneStore, pack, builtIn), moves = startCamera({ store, widget, motion, cesium })
 
   // ---------------------------------------------------------------- a frame
   const sky: { at?: Ms | undefined } = {}
@@ -102,15 +110,16 @@ function start({ pack, map, serverNow }: AirportReply): void {
       if (stream.takeJump()) jump = true
       easeFast = recovery.next(store.state, serverNow, jump)
       if (next === known) return
-      if (next?.kind !== known?.kind) { motion.reset(); jump = true }
+      if (next?.kind !== known?.kind) { motion.reset(); trails.reset(); jump = true }
       if (next && next.flights !== known?.flights) motion.setFlights(next.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
+      if (next) trails.add(next)
       known = next
     },
     motion({ now, serverNow }) {
       motion.step({ now, jump, easeFast, feedFailing: feedStatus(store.state, serverNow).failing })
       jump = false
     },
-    camera() { cesium.syncFollow() },
+    camera: moves.step,
     'picture-centre'(frame) {
       aim(frame)
       scene.globe.maximumScreenSpaceError = imageDetail(scene.camera.positionCartographic.height)
@@ -134,25 +143,34 @@ function start({ pack, map, serverNow }: AirportReply): void {
   // ---------------------------------------------------------------- the parts of the page
   const parts: Parts = { api, store, clock, replayClock, shown, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
   const memory = createMemory(() => localStorage)
-  let { lighting = store.state.ui.lighting } = memory.read()
-  store.setUi({ lighting })
-  store.on('ui', () => { if (store.state.ui.lighting !== lighting) memory.write({ lighting: lighting = store.state.ui.lighting }) })
   startWanted(parts)
   startLayout(parts)
   startStatus(parts)
   startTypePicker(parts)
   startHelp({ store, memory })
-  // The views and the ways to an aircraft come with camera/views.ts; until then choosing one is all there is.
-  const viewNames: string[] = []
-  const actions: PageActions = {
-    openView() {},
-    follow: (on) => store.setUi({ following: on && 'normal' }),
-    goTo: (id) => selectAircraft(store, id),
-  }
+  const viewNames = viewsOf(pack).map(({ name }) => name)
+  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo }
   startList({ store, clock, shown, goTo: actions.goTo })
   startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
   startToolbar({ store, viewNames, actions })
   startKeyboard({ store, viewNames, actions })
+  startCompass(parts, moves)
+  startPicking(parts)
+  startAddress({
+    store, clock, memory, viewNames, openView: moves.openView,
+    address: { read: () => location.hash, write: (hash) => history.replaceState(null, '', hash || location.pathname + location.search) },
+    goTo(id, follow) {
+      selectAircraft(store, id)
+      if (follow) moves.follow(true)
+      else if (motion.drawn.has(id)) moves.goTo(id)
+      else clock.setTimer(() => moves.goTo(id), 100) // it has only just come, and has no place before the next frame
+    },
+    say(notice) {
+      const box = byId('linkNotice')
+      box.hidden = notice === undefined
+      setText(box, notice ?? '')
+    },
+  })
 
   // ---------------------------------------------------------------- the server
   let pretended: boolean | undefined
@@ -207,7 +225,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const { expose } = await import('./testing/expose.ts')
     expose({
       ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, night, counts,
-      moving: () => false, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
+      moving: () => moves.moving, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
       setHidden(hidden) { pretended = hidden; tellHidden() },
     })
   }
