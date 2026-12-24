@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/provider-clock.ts b/packages/server/src/provider-clock.ts
+index 504a6e9..24cf6e2 100644
+--- a/packages/server/src/provider-clock.ts
++++ b/packages/server/src/provider-clock.ts
+@@ -38,7 +38,7 @@ export const createProviderClock = (): ProviderClock => {
+       // Without the provider's time, a report from the future is the only sign of a wrong clock.
+       if (providerNow === undefined && reportTime > receivedAt) { suspect = true; normalInARow = 0 }
+       const byOurs = receivedAt - reportTime, byTheirs = providerNow === undefined ? byOurs : providerNow - reportTime
+-      return receivedAt - Math.max(0, byOurs, byTheirs)
++      return receivedAt - Math.max(0, Math.min(byOurs, byTheirs))
+     },
+     suspect: () => suspect,
+   }

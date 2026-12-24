@@ -1,7 +1,7 @@
 // MRG-4: the preferred source stops for 60 s and returns.
 import assert from 'node:assert/strict'
 import type { Ms, PositionReport } from '@msp-live/model'
-import { acceptance, createTestApp } from '../harness/index.ts'
+import { acceptance, createTestApp, pushedSource } from '../harness/index.ts'
 import type { Check } from '../harness/index.ts'
 import { aircraft, feed, mustHave, rowAt, seconds, START, trueTime, watch, watchUntil } from '../fixtures/merge.ts'
 
@@ -82,3 +82,30 @@ for (const stop of ['fails', 'leaves it out', 'repeats an old report'] as const)
 
 acceptance('MRG-4', 'the times come from the settings', { samples: 140, timeoutMs: 60_000 }, (check) =>
   run(check, 'leaves it out', 200, 1_500, { takesOverWithinMs: 26_000, behindMs: 20_000, staysMs: 28_000, backWithinMs: 34_000 }, { switchAfterMs: 20_000, preferAfterMs: 30_000 }))
+
+acceptance('MRG-4', 'the limits themselves: at 4 s another takes over, and after 10 s of good reports the preferred one', { samples: 16 }, async (check) => {
+  const voices = { main: pushedSource({ id: 'main', provides: ['positions'] }), spare: pushedSource({ id: 'spare', provides: ['positions'] }) }
+  const app = await createTestApp({ pack: 'testfield', startMs: START, sources: [voices.main.source, voices.spare.source], settings: { priority: { positions: ['main', 'spare'] } } })
+  check.after(() => app.close())
+  // `at` counts from the start. Every report is made at the moment it arrives.
+  const says = async (at: Ms, voice: 'main' | 'spare', n: number, shown: 'main' | 'spare', about: string) => {
+    await app.advance(START + at - app.clock.now())
+    const now = app.clock.now()
+    voices[voice].push({ providerNow: now, positions: [rowAt(n, now, {}, voice === 'main' ? 0 : 0.001)] })
+    await app.advance(0)
+    assert.equal(mustHave(app, aircraft(n), about).position.source, shown, about)
+    check.sample()
+  }
+  await says(1_000, 'main', 1, 'main', 'the first report')
+  await says(4_999, 'spare', 1, 'main', 'the last accepted report is 3.999 s older')
+  await says(5_000, 'spare', 1, 'spare', 'the last accepted report is 4 s older')
+
+  // Another one, which the preferred source hears for the first time at 11 s.
+  await says(10_000, 'spare', 2, 'spare', 'the first report')
+  for (let at = 11_000; at < 21_000; at += 2_000) {
+    await says(at, 'main', 2, 'spare', `${(at - 11_000) / 1000} s of good reports`)
+    await says(at + 1_000, 'spare', 2, 'spare', 'the other goes on')
+  }
+  await says(20_999, 'main', 2, 'spare', '9.999 s of good reports')
+  await says(21_000, 'main', 2, 'main', '10 s of good reports')
+})
