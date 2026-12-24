@@ -86,6 +86,7 @@ export function createSubjectCamera(parts: CameraParts, rules: SubjectCameraRule
     const film = await begin() // it remembers what was there before the replay opens
     const nothing = (): void => film.finish('nothing-shown', rules.nothingShown, SAID_MS)
     if (!await film.openReplay(options).catch(() => false)) return nothing()
+    if (options.simulation) film.badge({ text: `SIMULATED ${rules.direction.toUpperCase()}`, simulated: true })
     let waited = 0, lookIn = 0
     film.run({
       step({ now, realElapsedMs }) {
