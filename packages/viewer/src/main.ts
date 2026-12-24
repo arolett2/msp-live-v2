@@ -59,6 +59,7 @@ const CENTRE_S = 0.12                  // time constant of the slide of the pict
 
 const time: BrowserTime = {
   monotonic: () => performance.now(),
+  date: () => Date.now(),
   setTimer(fn, delayMs) { const timer = setTimeout(fn, delayMs); return () => clearTimeout(timer) },
 }
 const askFor: typeof fetch = (input, init) => fetch(input, init)
@@ -171,7 +172,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startWanted(parts)
   startLayout(parts)
   const replays = createReplayActions({ store, replay, api, say: (message, offers) => showOffers(store, message, offers, () => void replays.open(RUSH)) })
-  startStatus({ store, clock, shown, openReplay: (options) => void replays.open(options) })
+  startStatus({ store, clock, shown, openReplay: (options) => void replays.open(options), opening: () => replays.opening })
   startTimeline({ store, clock, replay })
   startHistoryIndex(parts)
   parts.waits.push(() => (replays.opening ? 'a replay that was asked for' : store.state.replay?.loading ? 'a piece of the recording' : undefined))

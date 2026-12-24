@@ -276,9 +276,10 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
       ].flatMap((line) => unpackFrames(line, from, to)))
     },
     movements() {
-      const from = notes()[0]?.t ?? Infinity
-      // One report of a partial clip is nothing to play.
-      return [...hours.values()].flatMap((hour) => [...hour.movements.values()]).filter((m) => m.notBefore >= from && (!m.partial || m.end > m.since))
+      const frames = notes(), from = frames[0]?.t ?? Infinity, to = frames.at(-1)?.t ?? -Infinity
+      // One report of a partial clip is nothing to play. Nor is an event that no frame has reached yet: it is confirmed a
+      // few seconds before the next one.
+      return [...hours.values()].flatMap((hour) => [...hour.movements.values()]).filter((m) => m.notBefore >= from && m.t <= to && (!m.partial || m.end > m.since))
         .map((m) => ({ ...m, since: Math.max(from, m.since) })).sort((a, b) => b.t - a.t)
     },
     index() {

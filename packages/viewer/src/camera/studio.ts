@@ -68,7 +68,7 @@ export interface Film {
   /** Instead of the badge for made-up or replayed traffic, which is there by itself. */
   badge(badge: Badge | undefined): void
   /** A replay for this film alone. The viewer's own one comes back afterwards. */
-  openReplay(options: OpenReplay): Promise<boolean>
+  openReplay(options: OpenReplay): Promise<boolean | undefined>
   closeReplay(): void
   readonly inOwnReplay: boolean
   /** Its own end. The words stay for so long, over the last shot; then everything is as it was. */

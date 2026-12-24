@@ -48,7 +48,7 @@ export function runTour(film: Film, { store, shown, motion, widget }: StudioPart
     const chosen = choose(BEATS[next]!.name)
     if (chosen.branch !== 'recorded-arrival' && chosen.branch !== 'last-hour') return cutTo(chosen)
     const mine: NonNullable<typeof opening> = opening = { beat: chosen, since: now, open: false }
-    const give = (came: boolean): void => {
+    const give = (came: boolean | undefined): void => {
       if (opening !== mine) return
       if (came) mine.open = true
       else giveUp()

@@ -2,6 +2,7 @@
 // hidden, so that a replay is never taken for live traffic.
 import type { Clock, Ms } from '@msp-live/model'
 import { localTimeWords } from '@msp-live/model'
+import { isMadeUp } from '../replay/controller.ts'
 import type { Replay } from '../replay/controller.ts'
 import type { ReplayState, Store } from '../state/store.ts'
 import { byId, setText, setTitle } from './elements.ts'
@@ -78,7 +79,7 @@ export function startTimeline({ store, clock, replay }: TimelineParts): void {
     button.ariaPressed = String(state !== undefined)
     drawn = state
     if (!state) { dragged = undefined; return }
-    const { from, to, at, rate, playing, loading, atEnd, flight, simulation } = state, t = dragged ?? at, made = simulation !== undefined || replayed?.simulated === true
+    const { from, to, at, rate, playing, loading, atEnd, flight } = state, t = dragged ?? at, made = isMadeUp(state, replayed)
     Object.assign(box.dataset, { from, to, at, rate, playing, loading })
     setText(play, playing ? '❚❚' : '▶')
     play.ariaLabel = playing ? 'Pause' : 'Play'

@@ -22,6 +22,7 @@ const STATUS = Color.fromCssColorString('#5fe08a')
 
 const time: BrowserTime = {
   monotonic: () => performance.now(),
+  date: () => Date.now(),
   setTimer(fn, delayMs) { const timer = setTimeout(fn, delayMs); return () => clearTimeout(timer) },
 }
 const askFor: typeof fetch = (input, init) => fetch(input, init)
