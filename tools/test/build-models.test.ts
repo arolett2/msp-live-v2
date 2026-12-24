@@ -54,7 +54,7 @@ test('there are 34 models, each of finite numbers', () => {
 
 // ---------------------------------------------------------------- the detailed models
 
-const DETAILED = BUNDLED.map(({ id, build }) => ({ id, shape: build() })).filter(({ shape }) => shape.far), AT_LEAST = 28
+const DETAILED = BUNDLED.map(({ id, build }) => ({ id, shape: build() })).filter(({ shape }) => shape.far), AT_LEAST = 29
 const folder = (id: string) => new URL(`../../visuals/aircraft/${id}/`, import.meta.url)
 const box = (meshes: Mesh[]) => [0, 1, 2].map((axis) => { let low = Infinity, high = -Infinity; for (const { positions } of meshes) for (let i = axis; i < positions.length; i += 3) { low = Math.min(low, positions[i]!); high = Math.max(high, positions[i]!) } return [low, high] as const })
 /** The sheets that are not closed: pieces with edges that no other triangle runs along the other way, so with a hole, or

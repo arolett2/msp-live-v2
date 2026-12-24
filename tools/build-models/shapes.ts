@@ -9,6 +9,7 @@ import { a220 } from './a220.ts'
 import { b757 } from './b757.ts'
 import { a330 } from './a330.ts'
 import { bizjet, narrowbody, regional, widebody, widebody3, widebody4 } from './generic.ts'
+import { b744 } from './b747.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -40,14 +41,6 @@ type Doors = Airliner['doors']
 
 
 // Tall main gear with two axles, swept tips.
-const b744 = () => airliner({
-  length: 70.66, span: 64.44, width: 6.5, height: 7.0, belly: 2.6, nose: 'wide', noseLength: 9.5, tailLength: 15, tailUp: 0.4, hump: { to: 26, height: 2.3 },
-  wing: { lead: 26.0, root: 14.5, tip: 4.0, sweep: 40, dihedral: 7, z: 0.9, tipStyle: 'canted', tipHeight: 1.8 },
-  engines: { x: [12.1, 21.4], diameter: 2.85, length: 6.8, clear: 1.3, forward: 4.0 },
-  tail: { lead: 55.16, height: 10.0, root: 11.0, tip: 3.5, sweep: 45, plane: { lead: 59.16 }, planeSpan: 22.2, planeRoot: 6.5, planeTip: 2.2, planeSweep: 37 },
-  gear: { main: 37.6, nose: 12.2, track: 11.0, wheels: 4, mainR: 0.62, mainWidth: 0.45, noseR: 0.62, noseWidth: 0.4, body: [[1.9, 40.5, 4], [-1.9, 40.5, 4]] },
-  doors: [[11.8, 1.07, 1.93], [21.5, 1.07, 1.93], [35.0, 1.07, 1.93], [47.5, 1.07, 1.93], [58.5, 1.07, 1.93]], windows: { from: 10.5, to: 60, pitch: 0.51, width: 0.3, height: 0.42 },
-})
 
 // ---------------------------------------------------------------- generic shapes
 
