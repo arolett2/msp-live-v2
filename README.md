@@ -72,7 +72,7 @@ Everything has a default. To change something, make a file `config.json` in this
 
 A mistake in the file stops the start and is named. These environment variables win over the file: `PORT`, `BIND`,
 `ALLOWED_HOSTS` (with commas), `HISTORY` and `RECORD` (0 or 1), `HISTORY_DIR`, `HISTORY_MAX_MB`. `CONFIG_PATH` names another
-file.
+file. `DEV_MODE=1` is for working on models and maps.
 
 **There is no login.** Whoever can reach the server sees everything on it. Before you change `bind`, put it behind something
 that knows who may come in.
@@ -138,9 +138,25 @@ writes `model.json`. It says what it guessed and what looks wrong. It downloads 
 | `--airline DAL` | Use it only for this airline, by the three letters its callsigns begin with |
 | `--id name` | The name of the folder. Otherwise it comes from the file's name |
 
-Then look at it on `/models.html` of the running app: its size beside the real aircraft, its wheels and lights, and the
-model whose place it takes. With `DEV_MODE=1` that page and the map follow each change you save, without a restart.
-Without it, restart the app and reload the page. To take a model away, delete its folder.
+Then look at it on `/models.html` of the running app. Drag to turn it, scroll to come closer.
+
+- **Size.** The page gives its measurements next to those of the real aircraft. If they are far apart, the app stretches the
+  model, and the file may show another aircraft: compare its engines and tail with a photo.
+- **Nose.** It is right when "nose wheel" and "landing light" are at the front and "tail light" is at the back. If not,
+  change `noseAxis`.
+- **Wheels and lights.** Their points should lie on them. The page also names the model whose place this one takes.
+
+With `DEV_MODE=1 npm start -- --simulate rush` that page and the map follow each change you save. Without `DEV_MODE=1`,
+restart the app and reload the page. The made-up traffic has only some types. To see a model of another type on the map, add
+one that is there, such as `{ "type": "A320", "fit": "exact" }`, to its `draws` for a moment.
+
+To use a model for one airline, on your computer only:
+
+```
+npm run model:add -- my-a321.glb --type A321 --airline DAL --private --id my-a321-dal
+```
+
+To take a model away, delete its folder.
 
 `npm run model:check` looks at every model and map, says what is wrong with each, and ends with 1 when one cannot be used.
 
