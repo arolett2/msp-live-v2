@@ -17,7 +17,7 @@ const CASES: Case[] = [
   ...ends('arrival in the air', true, { direction: 'arrival' }, -1.5, 8), ...ends('departure in the air', true, { direction: 'departure' }, -0.5, 8),
   ...ends('arrival on the ground, landed', false, { direction: 'arrival', state: 'landed' }, -1.5, 10), ...ends('departure on the ground', false, { direction: 'departure' }, -3, 8),
   { what: 'an arrival at the gate, for one in the air', air: true, row: { direction: 'arrival', state: 'at-gate' }, past: 0, matched: false },
-  { what: 'a departure that has left, for one on the ground', air: false, row: { direction: 'departure', state: 'departed' }, past: 0, matched: false },
+  { what: 'a departure listed as left, for one that still taxis', air: false, row: { direction: 'departure', state: 'departed' }, past: 0, matched: true },
   { what: 'cancelled', air: false, row: { direction: 'departure', state: 'cancelled' }, past: 0, matched: false }, { what: 'diverted', air: true, row: { direction: 'arrival', state: 'diverted' }, past: 0, matched: false },
   { what: 'on the ground 3.4 nm away', air: false, row: { direction: 'departure' }, past: 0, matched: false, nm: 3.4 },
 ]

@@ -59,10 +59,10 @@ test('a ground flag that is unknown leaves the aircraft on the side the engine k
   const schedule = listing([row()]), position = at(0, { ground: 'unknown' })
   assert.equal(resolve({ schedule, position, status: status('ground', 'taxiing') }).role.value, 'ground')
   assert.equal(resolve({ schedule, position }).role.value, 'arriving')
-  // Not gone from the ground: 'departed' would rule the row out there, but not in the air.
-  const gone = listing([row({ direction: 'departure', state: 'departed' })])
-  assert.equal(why(resolve({ schedule: gone, position, status: status('ground', 'taxiing') }).schedule), 'not-found')
-  assert.equal(why(resolve({ schedule: gone, position }).schedule), 'known')
+  // Two hours before its time a departure can be on the ground, but not in the air.
+  const later = listing([row({ direction: 'departure', scheduledAt: NOW + 120 * MIN })])
+  assert.equal(why(resolve({ schedule: later, position, status: status('ground', 'taxiing') }).schedule), 'known')
+  assert.equal(why(resolve({ schedule: later, position }).schedule), 'not-found')
 })
 
 test('a guessed runway is shown for arrivals only, whoever says they are arriving', () => {

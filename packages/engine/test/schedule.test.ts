@@ -26,9 +26,17 @@ test('one flight read on two pages of a listing is one row, the later copy', () 
 
 test('a shared callsign is ambiguous as soon as the listing has it, believable for this aircraft or not', () => {
   assert.equal(ask([row('a')], { callsignShared: true }).state, 'ambiguous')
-  assert.deepEqual(ask([row('gone', { state: 'departed' })], { callsignShared: true, onGround: true, role: 'ground' }), { state: 'ambiguous', rows: [], bothWays: false })
-  assert.equal(ask([row('gone', { state: 'departed' })], { onGround: true, role: 'ground' }).state, 'none')
+  assert.deepEqual(ask([row('far off', { scheduledAt: NOW + 4 * HOUR })], { callsignShared: true, onGround: true, role: 'ground' }), { state: 'ambiguous', rows: [], bothWays: false })
+  assert.equal(ask([row('far off', { scheduledAt: NOW + 4 * HOUR })], { onGround: true, role: 'ground' }).state, 'none')
   assert.equal(ask([], { callsignShared: true }).state, 'none')
+})
+
+test('one that taxis keeps the flight that is listed as departed, unless another row fits', () => {
+  const taxis = { onGround: true, role: 'ground' } as const, found = (rows: ScheduleRow[]) => { const match = ask(rows, taxis); return match.state === 'matched' ? match.row.rowId : match.state }
+  const gone = row('gone', { state: 'departed', scheduledAt: NOW - 0.2 * HOUR })
+  assert.equal(found([gone]), 'gone')
+  assert.equal(found([gone, row('in', { direction: 'arrival', state: 'at-gate' })]), 'in')
+  assert.equal(found([gone, row('next', { scheduledAt: NOW + 2 * HOUR })]), 'next')
 })
 
 test('listed both ways is said in the air only, and not once the flight path has settled the direction', () => {
