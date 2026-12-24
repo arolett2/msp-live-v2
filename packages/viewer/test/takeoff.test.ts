@@ -49,8 +49,8 @@ test('nobody to film: the filter is named, and why the selected aircraft is not 
   const catalog = createCatalog(), says = (one?: Flight, filters = START_FILTERS, at = pack) => noDepartureWords(one, NOW, filters, catalog, at)
   assert.equal(says(), 'No aircraft lined up or rolling on an MSP runway right now.')
   const final = onFinal(4, { callsign: 'DAL1' })
-  assert.equal(says(final), 'No aircraft lined up or rolling on an MSP runway right now. DAL1 is not taking off from MSP.')
-  assert.equal(says(final, START_FILTERS, { ...pack, shortName: 'XYZ' }), 'No aircraft lined up or rolling on an XYZ runway right now. DAL1 is not taking off from XYZ.')
+  assert.equal(says(final), 'No aircraft lined up or rolling on an MSP runway right now. DAL1 is not taking off from here.')
+  assert.equal(says(final, START_FILTERS, { ...pack, shortName: 'XYZ' }), 'No aircraft lined up or rolling on an XYZ runway right now. DAL1 is not taking off from here.')
   assert.match(says(undefined, { ...START_FILTERS, types: { ...NO_TYPES, types: new Set(['B738']) } }), /^No B738.* aircraft lined up/)
   // The engine's word for these two does not follow "is".
   assert.equal(whyNotDeparture(climbing({ phase: 'climb', why: 'first seen already climbing' }, 5), NOW), 'already climbing away')

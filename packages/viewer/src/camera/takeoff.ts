@@ -57,13 +57,13 @@ export function chooseDeparture(
   }
   return best && { aircraftId: best.aircraftId, runway: best.runway, rank: best.rank }
 }
-/** Why this aircraft cannot be filmed, in words that follow "<name> is". */
+/** Why this aircraft cannot be filmed, in words that follow "<name> is". It is not told which airport this is. */
 export function whyNotDeparture(flight: Flight | undefined, now: Ms): string {
   if (!flight) return 'not in range'
   if (ageOf(flight, now) > RECENT_MS) return 'no recent position report'
   const { takeoff, position } = flight
   if (takeoff?.phase === 'airborne' || takeoff?.phase === 'climb') return 'already climbing away'
-  return takeoff?.why || (position.ground === 'ground' ? 'not on a runway' : 'not taking off from MSP')
+  return takeoff?.why || (position.ground === 'ground' ? 'not on a runway' : 'not taking off from here')
 }
 
 export interface TakeoffProgress {
@@ -115,9 +115,7 @@ export function takeoffOffers(last: Movement | undefined, now: Ms, { timeZone }:
 /** Above the offers: that there is nobody to film, and why the selected aircraft is not it. */
 export function noDepartureWords(selected: Flight | undefined, now: Ms, { types }: Filters, catalog: Catalog, { shortName }: AirportPack): string {
   const who = typeFilterActive(types) ? `No ${typeFilterWords(types, catalog)} aircraft` : 'No aircraft'
-  // whyNotDeparture is not told which airport this is.
-  const why = selected && ` ${nameOf(selected)} is ${whyNotDeparture(selected, now).replace('from MSP', `from ${shortName}`)}.`
-  return `${who} lined up or rolling on an ${shortName} runway right now.${why ?? ''}`
+  return `${who} lined up or rolling on an ${shortName} runway right now.${selected ? ` ${nameOf(selected)} is ${whyNotDeparture(selected, now)}.` : ''}`
 }
 
 export type TakeoffPart = 'airline' | 'type' | 'route' | 'runway' | 'state' | 'altitude' | 'speed' | 'age' | 'estimate'
