@@ -6,6 +6,7 @@ import { b737 } from './b737.ts'
 import { crj } from './crj.ts'
 import { FIRST_TIPS, WIDE_TIPS, e175 } from './ejet.ts'
 import { a220 } from './a220.ts'
+import { b757 } from './b757.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -37,15 +38,6 @@ type Doors = Airliner['doors']
 
 
 // Tall main gear with two axles, swept tips.
-const b757 = (length: number, main: number) => () => airliner({
-  length, span: 38, width: 3.76, height: 4.05, belly: 2.15, nose: 'boeing', noseLength: 5.9, tailLength: 9.3, tailUp: 0.52,
-  wing: { lead: main - 7.9, root: 8.1, tip: 1.47, sweep: 29, dihedral: 5, z: 0.48, tipStyle: 'blended', tipHeight: 3.3 },
-  engines: { x: [5.9], diameter: 2.55, length: 5.65, clear: 0.86, forward: 3.6 },
-  tail: { lead: length - 10.7, height: 7.5, root: 7.3, tip: 2.1, sweep: 36, dorsal: 2.1, plane: { lead: length - 7 }, planeSpan: 15, planeRoot: 4.6, planeTip: 1.4, planeSweep: 32, planeDihedral: 7 },
-  gear: { main, nose: 5.3, track: 7.32, wheels: 4, mainR: 0.57, mainWidth: 0.41, noseR: 0.4, noseWidth: 0.25 },
-  doors: [[4.9, 0.88, 1.86], [main - 10, 0.88, 1.86], [main + 4, 0.83, 1.65], [length - 4.9, 0.88, 1.86]],
-  windows: { from: 5.9, to: length - 5.6, pitch: 0.51, width: 0.25, height: 0.36 },
-})
 const a330 = (long: boolean, neo: boolean) => () => {
   const length = long ? 63.7 : 58.8, main = long ? 34.5 : 31.3
   return airliner({
@@ -221,8 +213,8 @@ export const BUNDLED: Bundled[] = [
   { id: 'b739', type: 'B739', build: b737({ length: 42.1, main: 21.17, exits: [{ station: 18.7 }, { station: 19.7 }, { station: 28.6, middle: true }] }) },
   { id: 'b38m', type: 'B38M', relatives: ['B37M'], build: b737({ length: 39.5, main: 19.6, max: true, exits: [{ station: 17.2 }, { station: 18.2 }] }) },
   { id: 'b39m', type: 'B39M', relatives: ['B3XM'], build: b737({ length: 42.16, main: 21.17, max: true, exits: [{ station: 18.7 }, { station: 19.7 }, { station: 28.6, middle: true }] }) },
-  { id: 'b752', type: 'B752', build: b757(47.3, 24.7) },
-  { id: 'b753', type: 'B753', build: b757(54.4, 29) },
+  { id: 'b752', type: 'B752', build: b757({ length: 47.3, wheelbase: 18.29, doors: [{ station: 5.2 }, { station: 14.2 }, { station: 30.6, small: true }, { station: 39.6 }] }) },
+  { id: 'b753', type: 'B753', build: b757({ length: 54.4, wheelbase: 22.35, doors: [{ station: 5.2 }, { station: 14.2 }, { station: 34.8, small: true }, { station: 46.7 }] }) },
   { id: 'a332', type: 'A332', build: a330(false, false) },
   { id: 'a333', type: 'A333', build: a330(true, false) },
   { id: 'a338', type: 'A338', build: a330(false, true) },
