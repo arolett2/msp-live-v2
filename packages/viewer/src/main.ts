@@ -153,6 +153,9 @@ function start({ pack, map, serverNow }: AirportReply): void {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
   const frames = createFrameLoop({ shown: shown.now, server: clock.now }, steps)
+  // Back to live is at once: the live aircraft are there before anything asks for them, not first an empty sky.
+  let replaying = false
+  store.on('replay', () => { if (replaying !== (replaying = store.state.replay !== undefined) && !replaying) frames.run() })
   scene.preRender.addEventListener(frames.run)
   scene.renderError.addEventListener((_: unknown, error: unknown) => failed('drawing')(error))
 
@@ -165,7 +168,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startStatus({ store, clock, shown, openReplay: (options) => void replays.open(options) })
   startTimeline({ store, clock, replay })
   startHistoryIndex(parts)
-  parts.waits.push(() => (store.state.replay?.loading ? 'a piece of the recording' : undefined))
+  parts.waits.push(() => (replays.opening ? 'a replay that was asked for' : store.state.replay?.loading ? 'a piece of the recording' : undefined))
   startTypePicker(parts)
   startHelp({ store, memory })
   const viewNames = viewsOf(pack).map(({ name }) => name)

@@ -13,7 +13,7 @@ const OFFSET: Record<string, number> = { main: 0, second: 0.001 } // degrees; sa
 interface Delivery { source: string; row: PositionReport }
 interface Settled { source: string; lat: number; lon: number; observedAt: Ms }
 
-const runOrder = async (check: Check, seed: number, best: string, other: string, priority: string[] | undefined): Promise<{ order: string; plain: Settled; direct: Settled }> => {
+const runOrder = async (check: Check, seed: number, best: string, other: string, priority: string[] | undefined, direct: 'adsb' | 'adsr'): Promise<{ order: string; plain: Settled; direct: Settled }> => {
   const options = { idleIntervalMs: 2000 }
   const pushed = { main: pushedSource({ id: 'main', ...options }), second: pushedSource({ id: 'second', ...options }) }
   const app = await createTestApp({
@@ -23,7 +23,7 @@ const runOrder = async (check: Check, seed: number, best: string, other: string,
   check.after(() => app.close())
   const rows = (source: string, at: Ms): Delivery[] => [
     { source, row: rowAt(1, at, {}, OFFSET[source]) },
-    { source, row: rowAt(2, at, { method: source === other ? 'adsb' : 'mlat' }, OFFSET[source]) },
+    { source, row: rowAt(2, at, { method: source === other ? direct : 'mlat' }, OFFSET[source]) },
   ]
   const push = ({ source, row }: Delivery) => pushed[source as 'main' | 'second'].push({ providerNow: app.clock.now(), positions: [row] })
 
@@ -78,9 +78,9 @@ const runOrder = async (check: Check, seed: number, best: string, other: string,
   return result
 }
 
-const runAll = async (check: Check, best: string, other: string, priority?: string[]): Promise<void> => {
+const runAll = async (check: Check, best: string, other: string, priority?: string[], method: 'adsb' | 'adsr' = 'adsb'): Promise<void> => {
   const results = []
-  for (let seed = 1; seed <= ORDERS; seed++) results.push(await runOrder(check, seed, best, other, priority))
+  for (let seed = 1; seed <= ORDERS; seed++) results.push(await runOrder(check, seed, best, other, priority, method))
   assert.equal(new Set(results.map((result) => result.order)).size, ORDERS, 'the orders must differ')
   // 30 s, 40 half seconds, then the last of 15 rounds starts 14 s later: 64 s after the start.
   const lastRound = START + 64_000
@@ -97,3 +97,6 @@ acceptance('MRG-2', '20 shuffled orders end alike, by the priority list', { samp
   (check) => runAll(check, 'second', 'main', ['second', 'main']))
 acceptance('MRG-2', '20 shuffled orders end alike, by source id without a list', { samples: 20 * 100, timeoutMs: 90_000 },
   (check) => runAll(check, 'main', 'second'))
+// ADS-R is direct reception too. A source that the list does not name comes after those it names.
+acceptance('MRG-2', '20 shuffled orders end alike, by a list that names one source, and with ADS-R', { samples: 20 * 100, timeoutMs: 90_000 },
+  (check) => runAll(check, 'second', 'main', ['second'], 'adsr'))
