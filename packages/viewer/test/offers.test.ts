@@ -57,8 +57,10 @@ test('pressed twice it opens once; pressed in a replay it closes', async () => {
   let opened = (_: boolean): void => {}
   const one = make({ opens: () => new Promise((resolve) => { opened = resolve }) }), first = one.actions.toggle()
   await one.actions.toggle()
+  assert.equal(one.actions.opening, true, 'a rush takes the server seconds to make')
   opened(true)
   await first
+  assert.equal(one.actions.opening, false)
   one.store.state = state({ replay: {} })
   await one.actions.toggle()
   assert.deepEqual([one.did, one.said], [['open', 'close'], []])

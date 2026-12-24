@@ -104,7 +104,7 @@ acceptance('MRG-5', 'a new callsign is shown at once, for the same aircraft', { 
   await step('TST456', 'TST456', second, 'the new one again')
 })
 
-acceptance('MRG-5', 'a jump is rejected once, and accepted when the next report agrees', { samples: 28 }, async (check) => {
+acceptance('MRG-5', 'a jump is rejected once, and accepted when the next report agrees', { samples: 34 }, async (check) => {
   const { app, say } = await twoVoices(check)
   let n = 0
   const jumper = (knots: number) => {
@@ -154,6 +154,16 @@ acceptance('MRG-5', 'a jump is rejected once, and accepted when the next report 
   await both('first', 30_000, false, 'wild from one source'); await app.advance(1000)
   await both('second', 30_000 + fly / 2, false, 'wild from the other source for the first time'); await app.advance(1000)
   await both('second', 30_000 + fly, true, 'wild from it again')
+
+  // The source is chosen first, and only a report of the chosen one is looked at for a jump. So what a source said while
+  // another was shown confirms nothing.
+  const apart = jumper(250)
+  await apart('first', 0, true, 'apart: start'); await app.advance(1000)
+  await apart('second', 30_000, false, 'far away, and not chosen'); await app.advance(1000)
+  await apart('second', 30_000 + fly / 2, false, 'the same, still not chosen'); await app.advance(1500)
+  await apart('second', 30_000 + fly, false, 'the same 3.5 s after the other'); await app.advance(1000)
+  await apart('second', 30_000 + 1.5 * fly, false, 'chosen now, and a jump for the first time'); await app.advance(1000)
+  await apart('second', 30_000 + 2 * fly, true, 'the next one agrees')
 })
 
 acceptance('MRG-5', 'zero is a value, and nothing is carried over from another report', { samples: 40 }, async (check) => {
@@ -216,7 +226,7 @@ acceptance('MRG-5', 'zero is a value, and nothing is carried over from another r
   assert.deepEqual([...winners].sort(), ['first', 'second'], 'both must have been shown')
 })
 
-acceptance('MRG-5', 'reports that are too far away or too old are dropped', { samples: 8 }, async (check) => {
+acceptance('MRG-5', 'reports that are too far away or too old are dropped', { samples: 12 }, async (check) => {
   const { app, say } = await twoVoices(check)
   const reachM = testPack('testfield').range.feedNm * 1852
   await app.advance(70_000)
@@ -236,4 +246,16 @@ acceptance('MRG-5', 'reports that are too far away or too old are dropped', { sa
     check.sample()
   }
   mustHave(app, aircraft(1), 'after the others')
+
+  // Dropped as a whole: it does not say who the aircraft is either.
+  const known = aircraft(9)
+  await say('first', { aircraftId: known, callsign: 'TST123' })
+  for (const voice of ['first', 'second'] as const) {
+    for (const [row, ageMs, about] of [[placeM(reachM * 1.3), 0, 'too far away'], [placeM(0), 61_000, 'too old']] as const) {
+      await app.advance(1000)
+      const flight = await say(voice, { aircraftId: known, callsign: 'TST999', registration: 'N999XX', ...row }, ageMs)
+      assert.deepEqual([flight?.callsign?.value, flight?.registration], ['TST123', undefined], `${about}, from ${voice}: its identity was taken`)
+      check.sample()
+    }
+  }
 })

@@ -9,7 +9,12 @@ import { flightOf, START, watch } from '../fixtures/merge.ts'
 const metresBetween = (a: { lat: number; lon: number }, b: { lat: number; lon: number }): number =>
   Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180))
 
-const run = async (check: Check, priority: string[]): Promise<void> => {
+// SPEC section 7, step 3: another source takes over with a report at least 4 s newer, or when it ranks higher and has
+// sent good reports for 10 s.
+const SWITCH_MS = 4000, PREFER_MS = 10_000
+
+// `lateMs`: how much later still the ground feed answers with the same rows. Its clock is right, so they are only older.
+const run = async (check: Check, priority: string[], lateMs = 0): Promise<void> => {
   const pack = testPack('testfield')
   const make = () => createScenario('two-sources', 7, pack, { startMs: START })
   const truth = make()
@@ -24,11 +29,17 @@ const run = async (check: Check, priority: string[]): Promise<void> => {
 
   // What each source last said, as the app got it.
   const last: Record<string, { at: Ms; batch: Batch }> = {}
+  const goodSince: Record<string, Map<AircraftId, Ms>> = {} // since when it has listed each without a break
   const heard = (receiver: string): PollSource => {
     const source = scenarioSource(make(), { receiver, id: receiver, intervalMs: 2000, idleIntervalMs: 2000 })
     return { ...source, poll: async (ctx) => {
-      const batch = await source.poll(ctx)
+      const late = receiver === 'ground' ? lateMs : 0
+      const batch = await source.poll({ ...ctx, now: () => Math.max(START, ctx.now() - late) })
+      if (late > 0) batch.providerNow = ctx.now()
       last[receiver] = { at: ctx.now(), batch }
+      const ids = new Set(batch.positions?.map((row) => row.aircraftId)), since = (goodSince[receiver] ??= new Map<AircraftId, Ms>())
+      for (const id of ids) if (!since.has(id)) since.set(id, ctx.now())
+      for (const id of since.keys()) if (!ids.has(id)) since.delete(id)
       return batch
     } }
   }
@@ -39,6 +50,7 @@ const run = async (check: Check, priority: string[]): Promise<void> => {
   check.after(() => app.close())
 
   const newest = new Map<AircraftId, Ms>()
+  const shownFrom = new Map<AircraftId, string>()
   const types = new Map<AircraftId, string>()
   const lastListed = new Map<AircraftId, Ms>()
   const landerFrom: string[] = []; const leaverFrom: string[] = []
@@ -49,13 +61,16 @@ const run = async (check: Check, priority: string[]): Promise<void> => {
     assert.equal(new Set(flights.map((flight) => flight.aircraftId)).size, flights.length, 'an aircraft is listed twice')
 
     // Everything a source lists now is there.
-    for (const { batch } of Object.values(last)) {
+    for (const { at, batch } of Object.values(last)) {
       for (const row of batch.positions ?? []) {
         const old = (batch.providerNow ?? now) - row.observedAt > 50_000
         const far = metresBetween(row, pack.center) > pack.range.feedNm * 1.2 * 1852
         if (old || far) continue
         lastListed.set(row.aircraftId, now)
-        assert.ok(flights.some((flight) => flight.aircraftId === row.aircraftId), `${row.aircraftId} is listed by a source but missing at ${now - START} ms`)
+        const flight = flights.find(({ aircraftId }) => aircraftId === row.aircraftId)
+        assert.ok(flight, `${row.aircraftId} is listed by a source but missing at ${now - START} ms`)
+        const reportedAt = at - Math.max(0, at - row.observedAt, (batch.providerNow ?? at) - row.observedAt)
+        assert.ok(reportedAt - flight.position.observedAt < SWITCH_MS, `${row.aircraftId} at ${now - START} ms: ${reportedAt - flight.position.observedAt} ms behind what a source says`)
       }
     }
 
@@ -67,6 +82,12 @@ const run = async (check: Check, priority: string[]): Promise<void> => {
       assert.ok(now - (lastListed.get(id) ?? 0) <= 95_000, `${where}: no source lists it any more`)
       assert.ok(position.observedAt >= (newest.get(id) ?? 0), `${where}: observedAt went back`)
       assert.ok(position.observedAt <= now, `${where}: observedAt is in the future`)
+      const before = shownFrom.get(id)
+      if (before !== undefined && before !== position.source && position.observedAt - newest.get(id)! < SWITCH_MS) {
+        assert.equal(position.source, priority[0], `${where}: taken over from ${before} with a report only ${position.observedAt - newest.get(id)!} ms newer`)
+        assert.ok(now - (goodSince[position.source]?.get(id) ?? now) >= PREFER_MS, `${where}: taken over before 10 s of good reports`)
+      }
+      shownFrom.set(id, position.source)
       newest.set(id, position.observedAt)
 
       // The time is the true one: 'air' is 4 s fast, 'ground' answers with what was true 2 s ago.
@@ -108,3 +129,6 @@ acceptance('MRG-1', 'one aircraft throughout a landing heard by two sources, the
   (check) => run(check, ['air', 'ground']))
 acceptance('MRG-1', 'the same with the public feed first', { samples: 1000, timeoutMs: 90_000 },
   (check) => run(check, ['ground', 'air']))
+// Now what the preferred feed says is always seconds older than what is shown, and that must never win.
+acceptance('MRG-1', 'the same with the public feed first, and 2 s later still', { samples: 1000, timeoutMs: 90_000 },
+  (check) => run(check, ['ground', 'air'], 2000))
