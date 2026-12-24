@@ -30,6 +30,8 @@ test('on the ground it says what it does, and neither a height nor a threshold',
   const says = (one: Flight) => { const { state, altitude, distance } = partsOf(one); return [state, altitude, distance] }
   assert.deepEqual(says(flight({ at: stand(0), ground: true })), ['parked', undefined, undefined])
   assert.deepEqual(says(flight({ at: stand(0), ground: true, speedKt: 12 })), ['taxiing', undefined, undefined])
+  const rolling = { ...flight({ at: stand(0), ground: true, speedKt: 90, role: 'arriving' }), landedHere: true }
+  assert.deepEqual([partsOf(rolling, { runway: '30L' })['runway'], partsOf(rolling, { runway: '30L' })['distance']], ['likely Rwy 30L', undefined], 'rolling out')
   assert.deepEqual(says(onRunway({ phase: 'lineup' })), ['lined up', undefined, undefined])
   assert.deepEqual(says({ ...onRunway({ phase: 'roll' }), position: { ...onRunway({ phase: 'roll' }).position, ground: 'air' } }), ['take-off roll', undefined, undefined], 'an early airborne flag')
 })

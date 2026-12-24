@@ -143,8 +143,10 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       if (location.hash !== snapshot.address) history.replaceState(null, '', snapshot.address || location.pathname + location.search)
       const focus = snapshot.focus === undefined ? undefined : document.getElementById(snapshot.focus)
       if (focus && focus !== document.activeElement) focus.focus({ preventScroll: true })
-      if (toFirstView) moves.openView(firstView)
-      else {
+      if (toFirstView) {
+        moves.openView(firstView)
+        store.setUi({ panelSmall: ui.panelSmall }) // which opening a view makes small
+      } else {
         lensOf(camera).fov = (snapshot.camera.fovDeg * Math.PI) / 180
         if (store.state.ui.following) followFrom = followedFrom.get(snapshot)
         else moves.moveTo(snapshot.camera, durationMs) // the lit view stays lit
@@ -222,8 +224,13 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
         if (first) dip = { passedMs: DIP_MS / 2 }
         change()
       },
-      caption: captions.caption,
-      badge(next: Badge | undefined) { badge = next; drawBadge() },
+      // The overlay may be another film's by now.
+      caption(text: string) { if (!self.over) captions.caption(text) },
+      badge(next: Badge | undefined) {
+        if (self.over) return
+        badge = next
+        drawBadge()
+      },
       openReplay(options: OpenReplay) {
         ownReplay = true
         return replay.open(options)

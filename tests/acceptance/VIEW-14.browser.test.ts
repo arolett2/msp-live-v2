@@ -10,7 +10,6 @@ import {
   START, act, advance, advanceUntil, batchOf, drawn, flightsOf, hex, movers, noErrors, openViewer, settled, skip, soon,
 } from '../fixtures/frame-page.ts'
 import type { Mover } from '../fixtures/frame-page.ts'
-import { atRest } from '../fixtures/page.ts'
 
 interface Reads { surface: number; own: number; picks: number }
 type Counting = typeof globalThis & { ownReads?: number }
@@ -191,7 +190,17 @@ acceptance('VIEW-14', 'pointing and clicking find the aircraft that is there', {
     await page.mouse.wheel(0, 300)
     await advance(page, 60, { drawEvery: 1 })
     assert.equal(await tip(), undefined, 'the camera moves, so the tip goes'); check.sample()
-    await atRest(page)
+    // The wheel goes on pushing for a while in real time, which held time does not wait for. It has ended when a camera that
+    // was put low stays there. Far out it would seem to have ended: it goes no farther than 2,500 km.
+    const height = () => page.evaluate(() => (viewerTest as TestSurface).camera().heightM)
+    let drift = Infinity
+    for (let i = 0; i < 60 && drift > 0.01; i++) {
+      await page.evaluate((id) => (viewerTest as TestSurface).lookAt(id, { headingDeg: 0, pitchDeg: -89.9, rangeM: 1500 }), PARKED.id)
+      const before = await height()
+      await advance(page, 500, { drawEvery: 1 })
+      drift = Math.abs(await height() - before)
+    }
+    assert.ok(drift <= 0.01, `the camera comes to rest after the wheel, and still moves ${drift} m`)
     const again = await bring(PARKED.id, middle)
     await page.mouse.move(again.x + 60, again.y)
     assert.ok(await hover(again))

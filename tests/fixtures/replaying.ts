@@ -22,8 +22,10 @@ export const bar = async (page: Page): Promise<Bar | undefined> => {
   return { from: Number(from), to: Number(to), at: Number(at), rate: Number(rate), playing: playing === 'true', loading: loading !== undefined && loading !== 'false' }
 }
 export const settled = (page: Page): Promise<void> => on(page, (t) => t.settled(), undefined, 40_000)
-// A replay that is on and has loaded.
+// A replay that is on and has loaded. First the server answers, in real time: it may have to make the rush, and the spec
+// sets no limit for that. Held time does not wait for it, and would run out on a busy computer.
 export const replaying = async (page: Page, what: string): Promise<Bar> => {
+  await settled(page)
   await eventually(page, `${what}: a replay opens`, () => bar(page), (it) => it !== undefined && !it.loading, 8000)
   await settled(page)
   return (await bar(page))!

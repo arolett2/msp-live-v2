@@ -583,6 +583,7 @@ acceptance('VIEW-8', 'the offer when nothing arrives or departs', { samples: 13,
     assert.equal(await offer(evening.page), undefined, '21:59:55')
     await until(evening.page, '22:00', () => offer(evening.page), RUSH, 7000)
     await click(evening.page, '#quietChip button')
+    await on(evening.page, (t) => t.settled()) // the server makes the rush in real time, not in held time
     await until(evening.page, 'the rush at 10x, badged', async () => [await attribute(evening.page, '#timeline', 'data-rate'), await attribute(evening.page, '#replayBadge', 'data-simulated') !== undefined, (await text(evening.page, '#replayBadge'))?.startsWith('SIMULATED REPLAY')],
       ['10', true, true], 8000)
     await evening.page.context().close()
