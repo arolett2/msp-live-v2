@@ -29,7 +29,7 @@ const otherAircraft: CreateScenario = (...given) => {
 
 export type Filled = { written: string[]; index: ReturnType<ReturnType<typeof createHistoryStore>['index']> } | { taken: string[] }
 // `hours`: at least 2 are made, for a quiet hour and a rush. `taken`: files that are in the way; nothing was changed.
-export const fillHistory = (options: { storage: Storage; clock: Clock; pack: AirportPack; maxMb: number; hours: number; force: boolean; log(line: string): void }): Filled => {
+export const fillHistory = async (options: { storage: Storage; clock: Clock; pack: AirportPack; maxMb: number; hours: number; force: boolean; log(line: string): void }): Promise<Filled> => {
   const { storage, clock, pack, maxMb, log } = options
   const to = Math.floor(clock.now() / FRAME_MS) * FRAME_MS, from = to - Math.round(Math.max(2, options.hours) * HOUR_MS / FRAME_MS) * FRAME_MS
   const hours = new Set<string>()
@@ -42,8 +42,8 @@ export const fillHistory = (options: { storage: Storage; clock: Clock; pack: Air
   // Made apart from the folder, so what is there stays until all of the new is ready.
   const made = createMemoryStorage(), store = createHistoryStore({ pack, clock, storage: made, maxMb, log })
   const shape = { pack, everyMs: FRAME_MS }
-  recordScenario(store, { ...shape, createScenario: otherAircraft, name: 'thin', from, to: from + HOUR_MS - FRAME_MS, warmMs: 0 })
-  recordScenario(store, { ...shape, createScenario, name: 'rush', from: from + HOUR_MS, to, warmMs: WARM_MS })
+  await recordScenario(store, { ...shape, createScenario: otherAircraft, name: 'thin', from, to: from + HOUR_MS - FRAME_MS, warmMs: 0 })
+  await recordScenario(store, { ...shape, createScenario, name: 'rush', from: from + HOUR_MS, to, warmMs: WARM_MS })
   store.flush()
   for (const name of taken) if (!made.read(name)) storage.remove(name) // the size limit left no room for a new one
   const written = made.list().map(({ name }) => name).sort()
@@ -56,7 +56,7 @@ export const fillHistory = (options: { storage: Storage; clock: Clock; pack: Air
 
 const sum = (buckets: HistoryIndex['buckets'], what: 'arrivals' | 'departures'): number => buckets.reduce((total, bucket) => total + bucket[what], 0)
 
-function main(): void {
+async function main(): Promise<void> {
   const root = fileURLToPath(new URL('..', import.meta.url)), { env } = process
   const { values } = parseArgs({ options: { hours: { type: 'string', default: '4' }, dir: { type: 'string' }, force: { type: 'boolean', default: false } } })
   const hours = Number(values.hours)
@@ -66,13 +66,13 @@ function main(): void {
   const settings = resolve(root, env['CONFIG_PATH'] || 'config.json')
   const { config } = loadConfig(env['CONFIG_PATH'] || existsSync(settings) ? readFileSync(settings, 'utf8') : undefined, env)
   const pack = loadPack(join(root, 'airports', config.airport)), dir = values.dir ? resolve(values.dir) : resolve(root, config.history.dir)
-  const filled = fillHistory({ storage: openStorage(dir), clock: systemClock(), pack, maxMb: config.history.maxMb, hours, force: values.force, log: console.log })
+  const filled = await fillHistory({ storage: openStorage(dir), clock: systemClock(), pack, maxMb: config.history.maxMb, hours, force: values.force, log: console.log })
   if ('taken' in filled) throw new Error(`Nothing was changed. These hours already have a file in ${dir}, which may be a real record:\n${filled.taken.map((name) => `  ${name}`).join('\n')}\nUse another folder with --dir, or replace them with --force.`)
   const { frames, buckets } = filled.index
   console.log(`Wrote ${filled.written.length} files to ${dir}. It now holds ${frames} frames, ${sum(buckets, 'arrivals')} arrivals and ${sum(buckets, 'departures')} departures.`)
 }
 
-if (import.meta.main) try { main() } catch (error) {
+if (import.meta.main) try { await main() } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1
 }

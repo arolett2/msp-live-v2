@@ -149,14 +149,15 @@ export const createApi = (options: ApiOptions, onFault: (error: unknown) => void
   }
 
   // Of this server, or made up for ?simulation=. Never the first in place of the second.
-  function historyFor(query: URLSearchParams): { envelope: Envelope; store: HistoryStore | undefined } {
+  async function historyFor(query: URLSearchParams): Promise<{ envelope: Envelope; store: HistoryStore | undefined }> {
     const asked = query.get('simulation'), name = HISTORIES.find((one) => one === asked)
     if (asked === null) return { envelope: options.envelope(), store: options.history }
     if (!name) throw new Refusal('bad-request', `"simulation" must be one of ${HISTORIES.join(', ')}.`)
     if (!options.simulated) throw new Refusal('not-found', 'This server has nothing that makes up traffic.')
-    return { envelope: { ...options.envelope(), mode: 'simulated', scenario: name }, store: options.simulated.get(name) }
+    const store = await options.simulated.get(name)
+    return { envelope: { ...options.envelope(), mode: 'simulated', scenario: name }, store }
   }
-  function historyRange(query: URLSearchParams): HistoryRange {
+  async function historyRange(query: URLSearchParams): Promise<HistoryRange> {
     // Number('') is 0: an empty one would be read as the year 1970.
     const time = (name: string): number => {
       const text = query.get(name) ?? ''
@@ -166,11 +167,11 @@ export const createApi = (options: ApiOptions, onFault: (error: unknown) => void
     const from = time('from'), to = time('to')
     if (to < from) throw new Refusal('bad-request', '"to" must not be before "from".')
     if (to - from > HISTORY.rangeMs) throw new Refusal('bad-request', `At most ${HISTORY.rangeMs / 60_000} minutes can be asked for at once.`)
-    const { envelope, store } = historyFor(query)
+    const { envelope, store } = await historyFor(query)
     return encodeHistory(envelope, from, to, store?.range(from, to) ?? [])
   }
 
-  const replies: Record<string, (query: URLSearchParams) => Envelope> = {
+  const replies: Record<string, (query: URLSearchParams) => Envelope | Promise<Envelope>> = {
     airport: (): AirportReply => ({ ...options.envelope(), pack, map: options.map }),
     'airport/info': (): AirportInfoReply => ({ ...options.envelope(), weather: options.claims.weatherReply(), ...options.claims.bulletins(), links: options.claims.links() }),
     flights: (): FlightsReply => {
@@ -178,12 +179,12 @@ export const createApi = (options: ApiOptions, onFault: (error: unknown) => void
       return { ...options.envelope(), ...state, epoch: options.epoch, seq: options.hub.seq(), flights: [...flights.values()] }
     },
     history: historyRange,
-    'history/index': (query): HistoryIndex => {
-      const { envelope, store } = historyFor(query)
+    'history/index': async (query): Promise<HistoryIndex> => {
+      const { envelope, store } = await historyFor(query)
       return { ...envelope, ...(store?.index() ?? { enabled: false, frames: 0, simulatedFrames: 0, buckets: [], movements3h: 0 }) }
     },
-    'history/flights': (query): HistoryFlights => {
-      const { envelope, store } = historyFor(query)
+    'history/flights': async (query): Promise<HistoryFlights> => {
+      const { envelope, store } = await historyFor(query)
       return { ...envelope, enabled: store !== undefined, flights: store?.movements() ?? [] }
     },
     visuals: (): VisualsReply => {
@@ -250,7 +251,7 @@ export const createApi = (options: ApiOptions, onFault: (error: unknown) => void
     // By its place, not from `path`: an id can hold a '/'.
     if (first === 'flights' && second !== undefined && parts.length === 4) return json(200, flightDetail(second))
     if (parts.length > 4 || !Object.hasOwn(replies, path)) throw nothingHere()
-    return json(200, replies[path]!(query))
+    return json(200, await replies[path]!(query))
   }
 
   return async (request) => {

@@ -5,12 +5,27 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 | Date | Step | State | Proven by | Data |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | 4. API and stream | Built and reviewed: every endpoint, the stream, safety, development addresses, recorded and simulated history, `history:fill`. All eight review findings are fixed with unit tests that failed first; see C-63 to C-70, decisions 86 to 94 and SPEC-CHANGES 22 to 27. | `npm run verify -- --through 4` ends with 0: 41 passed, 0 failed, 42 not due, 14 of 14 parity rows, 619 unit tests. `npm run verify:mutants -- --through 4 --only` API-1 to API-7, HIS-1, HIS-3, HIS-5, HIS-6, SRC-3, SRC-5, SRC-6 and SRC-7: all 15 caught. By hand, on the real clock and a real port: with a stream open while a simulated rush was made (8.7 s on a busy Mac), its longest silence was 2.1 s, before the fix 18 to 21 s (the reviewers' figure). 200 requests for Cesium's 6 MB file on one connection that reads nothing: 194 MB of memory at most, before 1,374 MB (the reviewer's figure); 100 such connections: 267 MB, before 590 MB. macOS, Node 26.12.1 | Invented traffic only |
 | 2026-12-23 | 3. Engine | Built and reviewed: classifier, runways, take-off, movements, legs, listing and route matching, history on disk, restart. The review's findings are fixed with unit tests, or answered in decisions 70 to 85 and SPEC-CHANGES 15 to 21. **The gate is not green:** `npm run verify -- --through 3` ends with 1, see below | `npm run verify -- --through 3`: 29 passed, 1 failed (the page part of HIS-4), 53 not due, 11 of 11 parity rows. Before that page part was on `main`, HIS-4 passed. `npm run verify:private -- --through 3`: ENG-1P, ENG-5P and ENG-6P pass. ENG-5P: lowest precision 96.8%, lowest recall 93.5%. ENG-6P: 99.31% of reports get the old status, and each other one is explained. `npm run verify:mutants -- --through 3`: 22 caught, 0 missed, 6 invalid (MRG-1 to MRG-6 have no patch). macOS | Invented for `verify`; recorded for `verify:private` |
 | 2026-12-23 | 1. Sources | Done, and reviewed: scheduler, storage of daily counts, settings, plugin folders, and the public sources adsb-fi, adsb-lol, readsb-local, metar and adsbdb. The review's 13 findings were each reproduced or read in the code: 11 are fixed with a unit test that failed first, and two are recorded instead (SPEC-CHANGES 11, decision 68). They include the merge of step 2 | `npm run verify -- --through 1`: typecheck, all unit tests, PUB-3, PUB-6, SRC-1 to SRC-5 and SRC-7 pass, with rows P-A01 and P-A02. With `npm run verify -- --only MRG-1,MRG-2,MRG-3,MRG-4,MRG-5,MRG-6 --through 2`, MRG-1 to MRG-5 and all ten server parts of MRG-6 pass; the command itself fails, see below. `npm run verify:mutants -- --only SRC-1,SRC-2,SRC-3,SRC-4,SRC-5,SRC-7 --through 1`: all six caught. macOS, Node 26.12.1 | Invented replies and traffic only |
 | 2026-12-23 | 0. Foundation | Done: model checks, both packs, two maps, simulator with truths, test harness, and a server that starts, answers 404 and closes | `npm run verify -- --through 0`: typecheck, 147 unit tests in 16 files, PUB-3 and PUB-6 pass; the 79 later IDs of `verify` are listed as "not due". `npm run verify:mutants -- --only PUB-3`, then PUB-6: both caught. macOS, Node 26.12.1 | Invented traffic only. The MSP pack holds the old app's geometry, from OpenStreetMap |
 | 2026-12-23 | Design | Interfaces fixed after two reviews; every body still says `notBuilt` | Typecheck only | None |
 
 ## Not checked
+
+After step 4:
+
+- The page parts of HIS-4 and HIS-5 are due in step 6. They failed here until their author marked them so.
+- No page was opened in a browser for this step: page load sizes (API-6), the badge of simulated traffic (API-5) and the page
+  policy at work are due in step 5.
+- The 30 s limit for a reply that nobody takes was tested with 0.3 s in its place, by a client on the same computer. No slow
+  network was tried.
+- A computer clock that is put right while the server runs still stops the display and the record until a restart (decision
+  68). Only the restart is fixed.
+- A file that cannot be read for a moment was tried with a pretended error, not with a real shortage.
+- `history:fill` while a server uses the same folder: the tool's header says not to, and nothing prevents it.
+- PUB-3 takes an aircraft model such as PA-28R for a runway name. No file has one now; the test's author may allow it.
+- `verify:private` was not run again after these fixes.
 
 After step 3:
 

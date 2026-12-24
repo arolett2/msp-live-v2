@@ -181,7 +181,8 @@ export default { interfaceVersion: 1, id: 'pages', name: 'pages', provides: ['po
   }
   assert.ok(answered >= 2)
   assert.equal((await fetch(`${url}/api/v1/sources`)).status, 200)
-  assert.match(server.out(), /nobody waited for.*Error/)
+  assert.match(server.out(), /nobody waited for: Error at pages\/index\.ts:\d+$/m)
+  assert.ok(!(server.out() + server.err()).includes(root), 'no folder is named')
   assert.ok(!(server.out() + server.err()).includes('hunter2'))
   server.child.kill('SIGTERM')
   assert.equal(await server.ended, 0)
