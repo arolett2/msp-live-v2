@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/api.ts b/packages/server/src/api.ts
+index fe6eb7a..9fcc978 100644
+--- a/packages/server/src/api.ts
++++ b/packages/server/src/api.ts
+@@ -115,7 +115,7 @@ function fileInside(dir: string | undefined, parts: string[]): string | undefine
+   if (dir === undefined || parts.some((part) => part === '' || part === '.' || part === '..' || /[/\\]/.test(part))) return undefined
+   try {
+     const path = realpathSync(join(dir, ...parts))
+-    return path.startsWith(realpathSync(dir) + sep) ? path : undefined
++    return path.startsWith(realpathSync(dir)) ? path : undefined
+   } catch (error) {
+     return absent(error)
+   }

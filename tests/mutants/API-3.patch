@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/resolve.ts b/packages/engine/src/resolve.ts
+index 2befb17..421509c 100644
+--- a/packages/engine/src/resolve.ts
++++ b/packages/engine/src/resolve.ts
+@@ -108,7 +108,7 @@ const databaseRoute = (input: ResolveInput, onGround: boolean, listing: Exclude<
+   if (shows !== 'route') {
+     // Disproved once both the database's answer and the evidence were there.
+     const seenAt = shows === 'to-here' && status.runway.state === 'known' ? status.runway.asOf : status.role.asOf
+-    return { state: 'known', value: { shows, ...known, note: 'overruled' }, basis: 'inferred', source: 'engine', asOf: Math.max(claim.asOf, seenAt) }
++    return { state: 'known', value: { shows, ...known, note: 'overruled' }, basis: 'reported', source: 'engine', asOf: Math.max(claim.asOf, seenAt) }
+   }
+   const note = ambiguous || isAirport(origin, pack) || isAirport(destination, pack) ? 'best-effort' : status.role.value === 'passing' ? 'overflight' : 'likely-outdated'
+   return { state: 'known', ...reported<RouteFact>({ shows, ...known, note }, claim) }

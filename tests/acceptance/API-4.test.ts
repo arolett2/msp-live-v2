@@ -156,7 +156,7 @@ acceptance('API-4', 'reading only: every other method is refused', { samples: 70
   }
 })
 
-acceptance('API-4', 'the development addresses exist in development mode only, and change nothing for a stranger', { samples: 45 }, async (check) => {
+acceptance('API-4', 'the development addresses exist in development mode only, and change nothing for a stranger', { samples: 48 }, async (check) => {
   const { source } = plane(), normal = await open(check, { sources: [source] })
   const nothing = await normal.post('/api/v1/dev/nothing', {})
   assert.equal(nothing.status, 404)
@@ -166,6 +166,12 @@ acceptance('API-4', 'the development addresses exist in development mode only, a
     }
   }
   assert.equal(normal.clock.now(), START)
+  // Made-up traffic alone is not development mode: `npm start -- --simulate rush` has none of them either.
+  const playing = await open(check, { sources: [simulator], settings: { sources: { simulator: { enabled: true, scenario: 'departure' } } } })
+  for (const [path, body] of Object.entries(DEV)) {
+    const reply = await playing.post(`/api/v1/dev/${path}`, body)
+    assert.equal(refusedWith(reply.status, reply.body, `${path}, simulated`), 'not-found', path); check.sample()
+  }
 
   const settings = { sources: { simulator: { enabled: true, scenario: 'departure' } } }
   const dev = await open(check, { sources: [simulator], devMode: true, settings })
