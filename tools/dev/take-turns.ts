@@ -1,8 +1,7 @@
 // One full run at a time in all worktrees of this repository. Each uses every processor, and two at once make each
-// other's tests run out of time. A run of single tests (--only) does not wait. In a clone of its own it never waits, nor in
-// a folder inside a worktree: that is a small repository of a unit test, and the full run it belongs to has the turn.
+// other's tests run out of time. A run of single tests (--only) does not wait. In a clone of its own it never waits.
 import { execFileSync } from 'node:child_process'
-import { linkSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -14,9 +13,10 @@ const isRunning = (pid: number): boolean => {
 export async function takeTurn(root: string, say: (text: string) => void, everyMs = 2000): Promise<void> {
   let folder: string
   try {
-    const [top, common] = execFileSync('git', ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n') as [string, string]
-    if (realpathSync(top) !== realpathSync(root)) return
-    folder = common
+    const said = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-prefix'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')
+    // A folder inside a worktree: one of the small ones that the tests of verify make. The run that waits for it holds the turn.
+    if (said[1]) return
+    folder = said[0]!
   } catch { return } // not a git repository: nobody to wait for
   const turn = join(folder, 'verify-turn'), mine = `${turn}.${process.pid}`
   // A link appears whole or not at all, so nobody ever reads a file without its number.
