@@ -71,7 +71,7 @@ function page(hash: string, remembered: Record<string, string> = {}) {
     say: (text: string | undefined) => did.push(`say ${text}`),
   } as unknown as AddressParts
   startAddress(parts)
-  return { did, written, kept: kept.kept, flights, store, state, get hash() { return hash }, advance(ms: number) { for (const end = now + ms; now < end;) { now += 50; const due = timers.filter((t) => t.due <= now); timers = timers.filter((t) => t.due > now); for (const { fn } of due) fn() } } }
+  return { did, written, kept: kept.kept, flights, store, state, get hash() { return hash }, stepBack(ms: number) { now -= ms; for (const timer of timers) timer.due -= ms }, advance(ms: number) { for (const end = now + ms; now < end;) { now += 50; const due = timers.filter((t) => t.due <= now); timers = timers.filter((t) => t.due > now); for (const { fn } of due) fn() } } }
 }
 
 test('a link opens a view in any spelling, never Close-up or one that is not there', () => {
@@ -108,6 +108,13 @@ test('it waits 60 s for an aircraft, and keeps the link in the address meanwhile
   never.flights.set(B.aircraftId, flight(B.aircraftId, 'TST404'))
   never.advance(2000)
   assert.deepEqual([never.did.length, never.hash], [2, ''], 'and is then forgotten')
+})
+
+test('a clock that the server sets back at the start makes nobody wait longer', () => {
+  const it = page('#sel=DAL300')
+  it.stepBack(6000)
+  it.advance(60_500)
+  assert.deepEqual(it.did, ['say DAL300 is not in range.'])
 })
 
 test('someone who chooses another aircraft while it waits keeps that one', () => {
