@@ -70,4 +70,7 @@ test('what is said aloud and who it is', () => {
   const { typeCode: _, ...untyped } = flight()
   assert.equal(identityWords(untyped), 'No registration data')
   assert.equal(identityWords({ ...untyped, kind: 'vehicle' }), 'Airport ground vehicle')
+  const truck = (category: string) => ({ ...untyped, kind: 'vehicle' as const, role: said('vehicle' as const), callsign: said('OPS7'), category: said(category), registration: said('N1'), operator: said('Some Airport') })
+  assert.deepEqual([identityWords(truck('C1')), identityWords(truck('C2'))], ['Emergency vehicle · N1 · Some Airport', 'Service vehicle · N1 · Some Airport'])
+  assert.equal(spokenWords({ ...truck('C1'), position: position({ ground: 'ground', lat: 0 }) }, pack), 'OPS7, Emergency vehicle, on the ground, 0.0 nautical miles from TST')
 })
