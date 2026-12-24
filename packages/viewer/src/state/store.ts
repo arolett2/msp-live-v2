@@ -6,10 +6,11 @@ import type {
   AircraftId, AirportPack, AirportInfoReply, Counts, Flight, FlightDetail, HistoryIndex, LivePicture, MapSetup, Movement, Ms,
   RunwayInUse, StreamMessage, VisualsReply,
 } from '@msp-live/model'
+import { applyStreamMessage } from '@msp-live/model'
 import type { Catalog } from '@msp-live/engine/shared'
 import type { DrawnPose } from '@msp-live/motion'
 import type { Simulation } from '../api.ts'
-import { notBuilt } from '@msp-live/model'
+import { START_FILTERS } from './filters.ts'
 import type { Filters } from './filters.ts'
 import type { TrailPoint } from './trails.ts'
 
@@ -101,7 +102,78 @@ export interface Store {
   /** Called once per topic after the change that caused it, before the next frame. */
   on(topic: Topic, fn: () => void): () => void
 }
-export function createStore(pack: AirportPack, map: MapSetup, catalog: Catalog): Store { return notBuilt('createStore') }
+
+const START_UI: UiState = {
+  following: false, filters: START_FILTERS, layers: { labels: true, trails: true, stems: true, surface: true }, lighting: 'auto',
+  search: '', sort: 'group', groundOnly: false, panelSmall: false, hudHidden: false, openGroups: [],
+}
+/** What `on` calls a change of each part. 'info' is all that is asked for apart from the stream. */
+const TOPIC: Record<Exclude<keyof StoreState, 'pack' | 'map'>, Topic> = {
+  live: 'traffic', replayed: 'traffic', connection: 'connection', ui: 'ui', replay: 'replay', film: 'film',
+  visuals: 'visuals', catalog: 'visuals', info: 'info', history: 'info', detail: 'info',
+}
+
+// The same object when nothing differs, so that nobody is told. Undefined takes away what may be absent; what is in
+// `always` may not.
+function changed<T extends object>(from: T, change: { [K in keyof T]?: T[K] | undefined }, always: object): T {
+  const next = { ...from }
+  let differs = false
+  for (const key of Object.keys(change) as (keyof T)[]) {
+    const value = change[key]
+    if (Object.is(value, from[key])) continue
+    if (value !== undefined) next[key] = value as T[keyof T]
+    else if (key in always) throw new Error(`${String(key)} cannot be taken away`)
+    else delete next[key]
+    differs = true
+  }
+  return differs ? next : from
+}
+
+export function createStore(pack: AirportPack, map: MapSetup, catalog: Catalog): Store {
+  const start: StoreState = { pack, map, catalog, connection: { state: 'connecting' }, ui: START_UI }
+  let state = start, picture: LivePicture | undefined, telling = false
+  const listeners = new Map<Topic, Set<() => void>>(), due = new Set<Topic>()
+
+  // A listener may change the store. What that causes is told after the others have heard of the first change. One that
+  // throws does not keep the others from hearing of it.
+  function change(parts: Parameters<Store['set']>[0] & Partial<Pick<StoreState, 'ui' | 'live'>>): void {
+    const before = state
+    state = changed(state, parts, start)
+    for (const key of Object.keys(TOPIC) as (keyof typeof TOPIC)[]) if (state[key] !== before[key]) due.add(TOPIC[key])
+    if (telling) return
+    telling = true
+    const errors: unknown[] = []
+    for (const topic of due) {         // a Set goes on to what is added while it is walked through
+      due.delete(topic)
+      for (const fn of [...listeners.get(topic) ?? []]) try { fn() } catch (error) { errors.push(error) }
+    }
+    telling = false
+    if (errors.length > 0) throw errors.length === 1 ? errors[0] : new AggregateError(errors, `${errors.length} listeners failed`)
+  }
+  return {
+    get state() { return state },
+    get shown() { return state.replay ? state.replayed : state.live },
+    applyStream(message) {
+      const { picture: next, needSnapshot } = applyStreamMessage(picture, message)
+      if (next && next !== picture) {
+        picture = next
+        const { epoch, seq, scenario, positions, sources, flights, counts, runwaysInUse } = next
+        change({ live: {
+          kind: 'live', simulated: next.mode === 'simulated', at: next.serverNow, flights, counts, runwaysInUse, epoch, seq, positions, sources,
+          ...(scenario === undefined ? {} : { scenario }),
+        } })
+      }
+      return !needSnapshot
+    },
+    setUi(part) { change({ ui: changed(state.ui, part, START_UI) }) },
+    set: change,
+    on(topic, fn) {
+      const known = listeners.get(topic) ?? new Set()
+      listeners.set(topic, known.add(fn))
+      return () => { known.delete(fn) }
+    },
+  }
+}
 
 /** Where the aircraft layer drew something, for the labels layer. */
 export interface Footprint { halfWidthPx: number; topPx: number }

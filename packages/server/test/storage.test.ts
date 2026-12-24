@@ -67,6 +67,22 @@ test('counts are saved before the request when asked for, and belong to one UTC 
   assert.equal(createRequestCounts(storage, clock).today('limited'), 1)
 })
 
+test('a computer clock that was wrong for a while does not lose the count of today', () => {
+  const storage = createMemoryStorage()
+  let now = NOON
+  const clock = { now: () => now, setTimer: () => () => {} }, counts = createRequestCounts(storage, clock)
+  for (let i = 0; i < 10; i++) counts.add('limited', true)
+  for (const wrong of [NOON + DAY, NOON + 1500 * DAY, NOON - 1500 * DAY]) {
+    now = wrong
+    assert.equal(counts.today('limited'), 0)
+    counts.add('limited', true)
+    now = NOON
+    assert.deepEqual([counts.today('limited'), createRequestCounts(storage, clock).today('limited')], [10, 10])
+  }
+  for (let day = 1; day <= 100; day++) { now = NOON + day * DAY; counts.add('limited', true) }
+  assert.ok(storage.list()[0]!.bytes < 1000, 'old days are forgotten')
+})
+
 test('a request that cannot be saved is refused', () => {
   const full: Storage = { ...createMemoryStorage(), write: () => { throw new Error('ENOSPC') } }
   assert.throws(() => createRequestCounts(full, createVirtualClock(NOON)).add('limited', true), /ENOSPC/)
@@ -74,7 +90,7 @@ test('a request that cannot be saved is refused', () => {
 
 test('a damaged file counts as none, and names from outside do no harm', () => {
   const clock = createVirtualClock(NOON), dir = temporaryFolder('storage-damaged')
-  for (const content of ['', '{', 'null', '{"day":"2026-01-15"}', '{"day":"2026-01-15","counts":{"a":"9","b":-1,"c":1.5}}']) {
+  for (const content of ['', '{', 'null', '[1]', '{"2026-01-15":null}', '{"2026-01-15":{"a":"9","b":-1,"c":1.5}}']) {
     writeFileSync(join(dir, 'request-counts.json'), content)
     const counts = createRequestCounts(openStorage(dir), clock)
     assert.deepEqual(['a', 'b', 'c', 'constructor'].map(counts.today), [0, 0, 0, 0], content)
