@@ -1,7 +1,7 @@
 // The only file that may touch private parts of Cesium 1.148.1. When Cesium is upgraded, check this file and nothing
 // else. Each function throws at start-up, by name, if the part it needs is missing.
 import { BillboardCollection, Cartesian2, PerspectiveFrustum, PrimitiveCollection } from 'cesium'
-import type { Camera, Cartesian3, CesiumWidget, CullingVolume, JulianDate, PerspectiveOffCenterFrustum, Scene } from 'cesium'
+import type { Camera, Cartesian3, CesiumWidget, CullingVolume, JulianDate, LabelCollection, PerspectiveOffCenterFrustum, Scene } from 'cesium'
 
 export interface CesiumPrivate {
   /** Move the Follow camera to where the aircraft is in THIS frame. Cesium moves it on the clock tick, before our
@@ -140,6 +140,13 @@ function atlasImages(scene: Scene): () => number {
     return images
   }
   return () => count(scene.primitives)
+}
+
+/** Whether every letter of the labels is drawn. A letter's first picture takes two more drawn frames. (`ready`) */
+export function lettersReady(labels: LabelCollection): boolean {
+  const { ready } = labels as unknown as { ready?: boolean }
+  need(ready !== undefined, 'LabelCollection.ready')
+  return ready!
 }
 
 function countReadBacks({ context }: PrivateScene): () => number {
