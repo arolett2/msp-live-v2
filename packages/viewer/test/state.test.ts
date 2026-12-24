@@ -225,6 +225,13 @@ test('the stream fills the store and says what time it is', () => {
   assert.equal(s.client.takeJump(), false)
 })
 
+test('a part of the page that fails on new traffic does not make the server look lost', () => {
+  const s = streaming()
+  s.store.on('traffic', () => { throw new Error('made to fail') })
+  assert.throws(() => s.opened[0]!.message(snapshot(1, ['a'])), /made to fail/)
+  assert.equal(s.state(), 'open')
+})
+
 test('a gap opens a new stream at once; what the old one still says is not heard', () => {
   const s = streaming()
   s.opened[0]!.message(snapshot(1, ['a']))

@@ -106,7 +106,10 @@ function start({ pack, map, serverNow }: AirportReply): void {
     sample(frame) { for (const fn of parts.afterFrame) fn(frame) },
   }
   const counts = { streamOpens: 0, streamMessages: 0, errors: [] as string[] }
-  const failed = (where: string) => (error: unknown): void => { counts.errors.push(`${where}: ${String(error)}`) }
+  const failed = (where: string) => (error: unknown): void => {
+    const text = `${where}: ${String(error)}` // once, though it may fail in every frame
+    if (!counts.errors.includes(text)) counts.errors.push(text)
+  }
   for (const [name, step] of Object.entries(steps) as [keyof FrameSteps, FrameSteps[keyof FrameSteps]][]) {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
@@ -162,20 +165,19 @@ function start({ pack, map, serverNow }: AirportReply): void {
     else if (visualsVersion !== version) void loadVisuals()
     version = visualsVersion
   }
-  async function loadVisuals(): Promise<void> {
-    try {
-      const visuals = await api.visuals(), types = visuals.aircraft.flatMap(({ catalog }): CatalogType[] => (catalog ? [catalog] : []))
-      store.set({ visuals, catalog: createCatalog(types) })
-    } catch (error) { console.error('The list of models cannot be read.', error) }
-  }
-  const loaded = loadVisuals()
-  async function loadInfo(): Promise<void> {
-    try { store.set({ info: await api.info() }) } catch (error) {
-      console.error('Weather and links cannot be read. Trying again.', error)
-      clock.setTimer(() => void loadInfo(), AGAIN_MS)
+  // Ends after the first attempt; another one follows until it is there.
+  async function load(what: string, read: () => Promise<void>): Promise<void> {
+    try { await read() } catch (error) {
+      console.error(`Cannot read ${what}. Trying again.`, error)
+      clock.setTimer(() => void load(what, read), AGAIN_MS)
     }
   }
-  void loadInfo()
+  const loadVisuals = (): Promise<void> => load('the list of models', async () => {
+    const visuals = await api.visuals(), types = visuals.aircraft.flatMap(({ catalog }): CatalogType[] => (catalog ? [catalog] : []))
+    store.set({ visuals, catalog: createCatalog(types) })
+  })
+  const loaded = loadVisuals()
+  void load('weather and links', async () => store.set({ info: await api.info() }))
   async function showTests(): Promise<void> {
     const { expose } = await import('./testing/expose.ts')
     expose({

@@ -58,8 +58,8 @@ export function createStreamClient(options: {
     cancel = clock.setTimer(lose, SILENT_MS)
     // Before the store tells anyone of the new traffic: whoever draws it then must know.
     if (message.type === 'snapshot' && awayLong) { jump = true; awayLong = false }
-    const fits = store.applyStream(message)
-    say({ state: 'open', lastMessageAt: clock.now() })
+    let fits = true
+    try { fits = store.applyStream(message) } finally { say({ state: 'open', lastMessageAt: clock.now() }) } // a part of the page that fails is no lost server
     if (!fits) connect()
   }
   function onVisibility(): void {
