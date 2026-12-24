@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/camera/arrival.ts b/packages/viewer/src/camera/arrival.ts
+index 6edabc0..0e580bd 100644
+--- a/packages/viewer/src/camera/arrival.ts
++++ b/packages/viewer/src/camera/arrival.ts
+@@ -48,7 +48,7 @@ export function firstArrivalShot(distanceM: number, onSurface: boolean): Arrival
+   return onSurface ? 'rollout' : distanceM <= THRESHOLD_NM * NM_M ? 'threshold' : distanceM <= SIDE_NM * NM_M ? 'side' : 'chase'
+ }
+ export function nextArrivalStep({ shot, distanceM, pose, flight, reportAgeMs }: ArrivalProgress): ArrivalStep {
+-  const { onSurface, estimate, coastEnded, groundSpeedKt } = pose, touchdownReported = flight?.landedHere === true
++  const { onSurface, estimate, coastEnded, groundSpeedKt } = pose, touchdownReported = flight?.landedHere === true || onSurface
+   if (coastEnded || (!estimate && reportAgeMs > LOST_MS)) return { do: 'lose' }
+   if (!onSurface && distanceM < -GONE_BY_NM * NM_M) return { do: 'finish', touchdownReported }
+   if (shot === 'rollout') return onSurface && groundSpeedKt < SLOW_KT && (!estimate || reportAgeMs > WAITS_FOR_REPORT_MS) ? { do: 'finish', touchdownReported } : { do: 'stay' }

@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/takeoff.ts b/packages/engine/src/takeoff.ts
+index 5e9cfbe..5018707 100644
+--- a/packages/engine/src/takeoff.ts
++++ b/packages/engine/src/takeoff.ts
+@@ -73,7 +73,7 @@ export const stepTakeoff = (track: TakeoffTrack, sample: TakeoffSample): Takeoff
+       track.liftoff = { notBefore: before ?? t, notAfter: t, groundSpeedKt: kt }
+       return say('airborne', 'climb seen after the roll')
+     }
+-    if (surface && track.peakKt >= TAKEOFF.rejectFromKt && kt <= track.peakKt - TAKEOFF.rejectDropKt) {
++    if (surface && track.peakKt >= TAKEOFF.rejectFromKt && kt <= (beforeKt ?? kt) - TAKEOFF.rejectDropKt) {
+       return say('rejected', `slowed from ${Math.round(track.peakKt)} to ${Math.round(kt)} kt on the runway`)
+     }
+     if (onGround && !on) return say(track.peakKt >= TAKEOFF.rejectFromKt ? 'rejected' : 'none', 'left the runway without taking off')

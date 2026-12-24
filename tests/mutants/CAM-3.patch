@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/takeoff.ts b/packages/engine/src/takeoff.ts
+index 5e9cfbe..5c400d6 100644
+--- a/packages/engine/src/takeoff.ts
++++ b/packages/engine/src/takeoff.ts
+@@ -70,7 +70,7 @@ export const stepTakeoff = (track: TakeoffTrack, sample: TakeoffSample): Takeoff
+   if (track.phase === 'roll') {
+     track.peakKt = Math.max(track.peakKt, kt)
+     if (climbing) {
+-      track.liftoff = { notBefore: before ?? t, notAfter: t, groundSpeedKt: kt }
++      track.liftoff = { notBefore: track.t ?? t, notAfter: t, groundSpeedKt: kt }
+       return say('airborne', 'climb seen after the roll')
+     }
+     if (surface && track.peakKt >= TAKEOFF.rejectFromKt && kt <= track.peakKt - TAKEOFF.rejectDropKt) {
