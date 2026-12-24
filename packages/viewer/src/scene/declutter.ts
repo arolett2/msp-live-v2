@@ -22,8 +22,8 @@ const FADE_MS = 150
 
 interface Label { shown: boolean; agreed: number; changedAt: Ms; opacity: number /* when it changed */ }
 
-export function overlap(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.width + MARGIN_PX && b.x < a.x + a.width + MARGIN_PX && a.y < b.y + b.height + MARGIN_PX && b.y < a.y + a.height + MARGIN_PX
+export function overlap(a: Rect, b: Rect, marginPx = 0): boolean {
+  return a.x < b.x + b.width + marginPx && b.x < a.x + a.width + marginPx && a.y < b.y + b.height + marginPx && b.y < a.y + a.height + marginPx
 }
 
 export function createDeclutter(): Declutter {
@@ -48,7 +48,7 @@ export function createDeclutter(): Declutter {
       const placed: Rect[] = [], free = new Map<string, boolean>() // whether it was asked for
       for (const { key, rect, priority } of [...wishes].sort((a, b) => score(b) - score(a))) {
         const asked = priority >= ASKED_FOR
-        if (placed.some((other) => overlap(other, rect)) || (!asked && blocked.some((panel) => overlap(panel, rect)))) continue
+        if (placed.some((other) => overlap(other, rect, MARGIN_PX)) || (!asked && blocked.some((panel) => overlap(panel, rect, MARGIN_PX)))) continue
         placed.push(rect)
         free.set(key, asked)
         if (!labels.has(key)) labels.set(key, { shown: false, agreed: 0, changedAt: -Infinity, opacity: 0 })

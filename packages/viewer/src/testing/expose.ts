@@ -40,7 +40,7 @@ export function expose(parts: TestParts): void {
   function frame(draw: boolean): void {
     if (draw) { widget.resize(); widget.render() } else cesium.frameWithoutDrawing(frames.run)
   }
-  const pageClock = createPageClock({ ...parts, frame, stream: () => store.state })
+  const pageClock = createPageClock({ ...parts, frame, drawingEnds: cesium.drawingEnds, stream: () => store.state })
   // Things load only while frames are drawn. The clock may stand still meanwhile; nobody records those frames.
   async function settle(waiting: () => string | undefined): Promise<void> {
     let quiet = 0                      // drawn in a row with nothing on its way
