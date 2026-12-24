@@ -111,7 +111,7 @@ const report = (found: Found[]): string[] => [...new Set(found.map(({ place, nam
 
 // `file`: the path that the invented values are bound to; `place`: how it is reported.
 function find(file: string, content: Buffer, patterns: Pattern[], place = file): Found[] {
-  const found: Found[] = [], bytes = content[0] === 0x1f && content[1] === 0x8b ? gunzipped(content) : content
+  const found: Found[] = [], bytes = content[0] === 0x1f && content[1] === 0x8b ? gunzipped(content) : withoutShape(content)
   // As UTF-8 and, for what is written with two bytes a letter, once more without the zero bytes.
   const texts = [bytes.toString('utf8'), ...(bytes.includes(0) ? [bytes.toString('latin1').replaceAll('\0', '')] : [])]
   for (const text of [file, ...texts]) for (const { name, pattern } of patterns) for (const match of text.matchAll(pattern)) {
@@ -120,6 +120,17 @@ function find(file: string, content: Buffer, patterns: Pattern[], place = file):
     found.push({ place: text === file ? `${place} (its name)` : `${place}:${text.slice(0, match.index).split('\n').length}`, name, text: hit })
   }
   return found
+}
+// The corners and triangles of a 3D model are numbers, and some of them look like letters: the list 87, 65, 64, 86... reads
+// "WA@V". Only what an accessor of a .glb points to is left out. Its JSON, its pictures and all other bytes are read.
+function withoutShape(content: Buffer): Buffer {
+  if (content.toString('latin1', 0, 4) !== 'glTF') return content
+  try {
+    const end = 20 + content.readUInt32LE(12), { accessors, bufferViews } = JSON.parse(content.toString('utf8', 20, end)) as { accessors: { bufferView: number }[]; bufferViews: { byteOffset?: number; byteLength: number }[] }
+    const read = Buffer.from(content), shapes = new Set(accessors.map((one) => one.bufferView))
+    for (const view of shapes) { const { byteOffset = 0, byteLength } = bufferViews[view]!; read.fill(0xff, end + 8 + byteOffset, end + 8 + byteOffset + byteLength) }
+    return read
+  } catch { return content }
 }
 const gunzipped = (content: Buffer): Buffer => { try { return gunzipSync(content) } catch { return content } }
 
@@ -221,7 +232,7 @@ const HARMLESS = ['http://127.0.0.1:5000/', 'http://localhost:5000/', 'http://ra
   'https://user:pw@feed.example/x', 'user@example.com', '1+me@users.noreply.github.com', 'noreply@anthropic.com', 'import x from "@msp-live/model"', 'cesium@1.148.1', 'state.local.value', ' this.internal', 'if (options.local) {}', '.env.local', 'https://site.org/home/page', '~/src',
   "token: 'not-a-secret-at-all'", 'const token = readToken()', 'the token: "abc"', 'sk-short', '-----BEGIN CERTIFICATE-----', 'aircraft::fade']
 
-acceptance('PUB-1', 'the scan finds each planted text, and nothing in harmless ones', { samples: PLANTED.length + HARMLESS.length + 6 }, (check) => {
+acceptance('PUB-1', 'the scan finds each planted text, and nothing in harmless ones', { samples: PLANTED.length + HARMLESS.length + 10 }, (check) => {
   for (const [name, text] of PLANTED) {
     for (const content of [`before\nx = ${text} after`, text]) assert.ok(find('docs/a.md', Buffer.from(content), GENERAL).some((one) => one.name === name), `${name}, planted ${PLANTED.findIndex((one) => one[1] === text) + 1}`)
     check.sample()
@@ -229,6 +240,15 @@ acceptance('PUB-1', 'the scan finds each planted text, and nothing in harmless o
   for (const text of HARMLESS) { assert.deepEqual(find('docs/a.md', Buffer.from(`a ${text} b`), GENERAL).map(({ name }) => name), [], text); check.sample() }
   const [, path] = PLANTED.find(([name]) => name === 'home folder')!, others: [string, Buffer][] = [['gzip', gzipSync(path)], ['two bytes a letter', Buffer.from(path, 'utf16le')], ['among binary data', Buffer.concat([Buffer.from([0, 255, 1, 0]), Buffer.from(path), Buffer.from([0, 254])])]]
   for (const [what, content] of others) { assert.equal(find('a.bin', content, GENERAL)[0]?.name, 'home folder', what); check.sample() }
+  // In a model: its text, a picture and bytes that nothing explains are read, and only the numbers of its shape are not.
+  const model = (where: string): Buffer => {
+    const wide = Buffer.from(path, 'utf16le'), part = (name: string): Buffer => (where === name ? wide : Buffer.alloc(wide.length, 1)), bytes = Buffer.concat([part('shape'), part('picture'), part('nowhere')])
+    const text = Buffer.from(JSON.stringify({ asset: { version: '2.0', ...(where === 'text' ? { copyright: path } : {}) }, accessors: [{ bufferView: 0 }], images: [{ bufferView: 1 }], bufferViews: [0, 1].map((i) => ({ byteOffset: i * wide.length, byteLength: wide.length })) }))
+    const head = Buffer.alloc(20), next = Buffer.alloc(8)
+    head.write('glTF'); head.writeUInt32LE(text.length, 12); head.write('JSON', 16); next.writeUInt32LE(bytes.length); next.write('BIN', 4)
+    return Buffer.concat([head, text, next, bytes])
+  }
+  for (const [where, hits] of [['text', true], ['picture', true], ['nowhere', true], ['shape', false]] as const) { assert.equal(find('a.glb', model(where), GENERAL).some(({ name }) => name === 'home folder'), hits, `in a model: ${where}`); check.sample() }
   assert.equal(find(`docs${path}`, Buffer.from(''), GENERAL).length > 0, false, 'a folder of ours named like that is no home folder')
   assert.deepEqual(report(find('docs/a.md', Buffer.from(`one\ntwo ${path}`), GENERAL)), ['docs/a.md:2: home folder'], 'the place is given and the text is not'); check.sample()
   // An invented value is good in its own file only.
