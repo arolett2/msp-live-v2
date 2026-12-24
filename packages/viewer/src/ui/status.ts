@@ -20,12 +20,13 @@ const CAMERAS: Record<FilmState['camera'], string> = { arrival: 'Arrival cam', t
 
 export function startStatus({ store, clock, shown }: StatusParts): void {
   const line = byId('status'), text = byId('statusText'), banner = byId('banner'), bannerText = byId('bannerText'), runways = byId('rwyUse'), time = byId('clock'), simulated = byId('simChip'), announce = byId('announce')
-  const opened = clock.now()
+  let opened = clock.now()
   runways.title = 'Runway ends that arrivals have lined up with in the last 20 minutes (inferred from positions)'
 
   let kind: string | undefined
   const draw = (): void => {
     const { state } = store, { pack, live, replay } = state, traffic = store.shown, now = clock.now(), status = feedStatus(state, now)
+    opened = Math.min(opened, now)     // a held server sets the page's clock back once
     line.dataset['level'] = status.level
     setText(text, status.text)
     setTitle(line, status.tooltip)
