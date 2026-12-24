@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ground map</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ground.css">
+<header>
+  <a class="brand" href="/"><span id="brand"></span> &nbsp; / &nbsp; Ground</a>
+  <a href="/">3D viewer ↗</a>
+</header>
+<main>
+  <section class="radio">
+    <div>
+      <h1>Ground &amp; tower</h1>
+      <p id="radioNote" hidden></p>
+    </div>
+    <nav id="links" aria-label="Radio and links" hidden></nav>
+  </section>
+  <div class="panel">
+    <div class="bar"><strong id="status" role="status" data-state="connecting">Connecting…</strong><span id="clock"></span></div>
+    <div class="grid">
+      <div class="map">
+        <svg id="chart" role="img">
+          <g id="base"></g><g id="markers"></g>
+        </svg>
+        <div class="legend">N ↑ &nbsp; · &nbsp; Select a marker or callsign &nbsp; · &nbsp; Faded after 20 s</div>
+      </div>
+      <section class="side" aria-label="Aircraft">
+        <div class="ground-sort" role="group" aria-label="Sort ground aircraft">
+          <span>Sort</span>
+          <button type="button" data-sort="speed" aria-pressed="true">Speed</button>
+          <button type="button" data-sort="largest" aria-pressed="false" title="Select the longest plane">Largest</button>
+          <button type="button" data-sort="smallest" aria-pressed="false" title="Select the shortest plane">Smallest</button>
+        </div>
+        <div id="sizeNote" hidden>No current planes with known lengths.</div>
+        <div id="planes" role="group" aria-label="Aircraft on the ground"></div>
+        <div id="detail"></div>
+      </section>
+    </div>
+  </div>
+  <section class="atis">
+    <h2>Airport broadcast</h2>
+    <p>Airport-wide notices. Individual clearances are unavailable here.</p>
+    <div id="messages">Checking for current bulletins…</div>
+  </section>
+</main>
+<footer>
+  <b>Not for navigation</b> or operational use<span id="credits"></span>
+  <div id="audioNote" hidden>Audio opens on its provider's own page. Coverage varies. Captions may contain errors and are separate from the aircraft shown here.</div>
+</footer>
+<script type="module" src="/main-ground.js"></script>
+</html>
