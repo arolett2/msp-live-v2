@@ -1,0 +1,14 @@
+diff --git a/packages/viewer/src/camera/studio.ts b/packages/viewer/src/camera/studio.ts
+index f7eab65..e620dbd 100644
+--- a/packages/viewer/src/camera/studio.ts
++++ b/packages/viewer/src/camera/studio.ts
+@@ -231,7 +231,8 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
+           inset = next.inset ?? ''
+           drawInset()
+           placeShot = place
+-          if (!looking) place()
++          shots.letGo()
++          place()
+           write()
+         }
+         if (!first && !next.noDip && !looking) { dip = { passedMs: 0, atDark: change }; return }
