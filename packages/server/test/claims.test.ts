@@ -119,3 +119,16 @@ test("links: the airport's, then those of every source, without unsafe ones; and
   // Nothing is newer than its arrival.
   assert.deepEqual([made.claims.dataAt('b'), made.claims.dataAt('a'), made.claims.dataAt('c')], [T0 - MIN, T0, undefined])
 })
+
+test('a row of a stream is as old as when it was last sent, not as the last batch', async () => {
+  const made = make([stream('s', 'schedule')])
+  made.send('s', { schedule: [row('1'), row('2')] })
+  await made.clock.advance(10 * MIN)
+  made.send('s', { schedule: [row('2')] })
+  const claim = made.claims.schedule()
+  assert.ok(claim.state === 'ok')
+  assert.deepEqual([claim.asOf, [...claim.saidAt!]], [T0 + 10 * MIN, [['1', T0], ['2', T0 + 10 * MIN]]])
+  const polled = make([poll('a', 'schedule')])
+  polled.send('a', { schedule: [row('1')] })
+  assert.ok(!('saidAt' in polled.claims.schedule()))
+})
