@@ -28,6 +28,12 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 19 | Section 7: "a schedule older than 15 minutes is not used" | For a stream this is judged for each row | Section 6: missing from a stream's batch means nothing, so it cannot make a row fresh | In `claims.ts` and `resolve.ts` |
 | 20 | RES-2: two aircraft with one callsign give reason `ambiguous` | Only when the listing has that flight; else `not-found` | Decision 77 | In `schedule.ts` |
 | 21 | Section 6: a route is looked up only for a callsign of 2 to 8 letters and digits. What is shown for others is not said | `not-found` | Decision 78 | In `route-book.ts` |
+| 22 | Section 7: "a report over 60 s old counts as absent"; the countdown "starts at the first good update that lacks the aircraft" | An aircraft also begins its 30 s when its source has not answered for 60 s without having failed | The two sentences do not say what holds while nobody asks (decision 92) | In `merge.ts` |
+| 23 | Section 8 limits the size of requests and how far a stream may fall behind | Also the connections, the requests waiting on one, and the time a reply may stand still | An ordinary reply that is not taken had no limit (C-70, decision 90) | In `http.ts` |
+| 24 | API-4: "no path, secret or provider address in any reply or log" | In the log a plugin's or provider's words stay, with those three taken out of them. Replies hold none of the words | API-4's test reads the sentence so (decision 91) | In `scheduler.ts` |
+| 25 | Section 8: a simulated history "never touches live traffic" | It is made in steps, so that streams and polls go on. The first request for a rush takes several seconds | Decision 86 | In `simulated-history.ts` |
+| 26 | Section 9: "an unreadable file is skipped with a warning" | A damaged one is. One that the disk does not give now is tried again, and one from the future is left alone | C-68, C-69, decision 93 | In `history.ts` |
+| 27 | Nothing about how far `/dev/clock` and `/dev/outage` may reach | One day at most | Decision 87 | In `api.ts` |
 
 ## Considered and not changed
 

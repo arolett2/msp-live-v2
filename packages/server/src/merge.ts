@@ -218,7 +218,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     let someoneCanTell = byWorking - byOthers >= ITS_OWN_MS // false when none that works ever had it
     for (const standing of working.values()) {
       if (standing.mode !== 'poll') continue
-      if (aircraft.voices.get(standing.id)?.listed && now - (answeredAt.get(standing.id) ?? now) <= OLDEST_MS) return 'listed'
+      if (aircraft.voices.get(standing.id)?.listed && now - answeredAt.get(standing.id)! <= OLDEST_MS) return 'listed'
       if (!standing.partial) someoneCanTell = true
     }
     return someoneCanTell ? 'missing' : 'held'
@@ -287,7 +287,9 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
     },
     setStandings(standings, now) {
       count(now)
+      const before = working
       working = new Map(standings.filter((standing) => standing.working && standing.provides.includes('positions')).map((standing) => [standing.id, standing]))
+      for (const id of working.keys()) if (!before.has(id)) answeredAt.set(id, now) // it works because it has just answered
       return settle(now)
     },
     tick(now) { count(now); return settle(now) },
