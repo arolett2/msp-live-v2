@@ -115,6 +115,11 @@ test('only the newest of several seeks and openings counts, and an opening that 
   assert.deepEqual([one.state?.loading, one.state?.at, one.store.shown], [true, FROM + 70 * MIN, undefined])
   one.replay.setRate(60)
   one.replay.setPlaying(true)
+  const { length } = one.asked, piece = one.asked.findIndex(({ from }) => from > FROM + 100 * MIN && from <= FROM + 2 * HOUR)
+  assert.ok(piece >= 0 && piece < length - 1)
+  one.asked[piece]!.answer()           // all the first one waits for
+  await settle()
+  assert.equal(one.state?.loading, true, 'the second one still waits')
   for (const { answer } of one.asked) answer()
   await Promise.all([first, second])
   assert.deepEqual([one.state?.loading, one.callsign(), one.clock.rate, one.clock.playing], [false, 'M70', 60, true])

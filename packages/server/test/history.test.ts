@@ -133,7 +133,7 @@ test('an hour that is only on disk keeps its frames when one of its flights is c
 })
 
 test('the limit holds when only another of our files grew, and when not even one block fits', () => {
-  const clock = createVirtualClock(T0), disk = createMemoryStorage(), store = open(clock, disk, { maxMb: 1 })
+  const clock = createVirtualClock(T0 + 20 * MIN), disk = createMemoryStorage(), store = open(clock, disk, { maxMb: 1 })
   const total = () => disk.list().reduce((sum, { bytes }) => sum + bytes, 0)
   for (let k = 0; k < 240; k++) store.add(noisy(T0 + k * 5 * SEC, 300))
   store.flush()
@@ -220,4 +220,81 @@ test('saved state: loaded up to 10 minutes later, and only by the same rules at 
   }
   disk.write('engine-state.json', new TextEncoder().encode('{"version":1,"at'))
   assert.equal(loadState(disk, pack, T0), undefined)
+})
+
+test('frames from the future, left by a clock that was ahead, do not stop the recording', () => {
+  const ahead = 3 * 24 * HOUR, disk = createMemoryStorage(), wrong = open(createVirtualClock(T0 + ahead + 2 * MIN), disk)
+  for (let t = T0 + ahead; t <= T0 + ahead + 2 * MIN; t += 5 * SEC) wrong.add(frame(t))
+  wrong.addMovements([landing(T0 + ahead + MIN)])
+  wrong.flush()
+  const log: string[] = [], clock = createVirtualClock(T0), store = open(clock, disk, { log })
+  assert.deepEqual(log, ['history: traffic-2026-01-18T18.ndjson.gz is from the future and is left alone'])
+  assert.deepEqual([store.index().frames, store.movements()], [0, []])
+  assert.equal(store.offer(() => frame(T0)), true)
+  store.flush()
+  assert.deepEqual(everything(open(clock, disk)), [frame(T0)])
+  assert.equal(disk.list().length, 2)
+})
+
+test('an hour that is partly in the future keeps the part before now, on disk too', async () => {
+  const disk = createMemoryStorage(), wrong = open(createVirtualClock(T0 + 10 * MIN), disk)
+  for (let t = T0; t <= T0 + 10 * MIN; t += 5 * SEC) wrong.add(frame(t))
+  wrong.addMovements([landing(T0 + 3 * MIN), landing(T0 + 8 * MIN)])
+  wrong.flush()
+  const clock = createVirtualClock(T0 + 5 * MIN), store = open(clock, disk)
+  const last = store.index().to!
+  assert.ok(last <= T0 + 5 * MIN && last >= T0 + 4 * MIN, 'at most the block of a minute that holds this moment is lost')
+  assert.equal(store.offer(() => frame(T0 + 5 * MIN)), true)
+  store.flush()
+  await clock.advance(10 * MIN)
+  const again = open(clock, disk), times = everything(again).map(({ t }) => t)
+  assert.deepEqual(times, times.toSorted((a, b) => a - b))
+  assert.deepEqual([times.length, again.index().frames, times.at(-1), again.movements().length], [(last - T0) / 5000 + 2, times.length, T0 + 5 * MIN, 1])
+})
+
+test('files from the future make room first', () => {
+  const disk = createMemoryStorage(), future = 'traffic-2026-01-18T18.ndjson.gz'
+  disk.write(future, new Uint8Array(MB))
+  const store = open(createVirtualClock(T0 + MIN), disk, { maxMb: 0.5 })
+  store.add(frame(T0))
+  store.flush()
+  assert.deepEqual(disk.list().map(({ name }) => name), [FILE])
+})
+
+test('an hour whose file cannot be read for a moment is neither forgotten nor written over', async () => {
+  const disk = createMemoryStorage(), clock = createVirtualClock(T0)
+  let busy = false
+  const storage: Storage = { ...disk, read(name) { if (busy) throw Object.assign(new Error('too many open files'), { code: 'EMFILE' }); return disk.read(name) } }
+  const store = open(clock, storage), frames = Array.from({ length: 100 }, (_, i) => frame(T0 + i * 5 * SEC))
+  for (const f of frames) store.add(f)
+  store.addMovements([landing(T0 + 4 * MIN)])
+  await clock.advance(5 * HOUR)
+  store.flush()
+  busy = true
+  assert.deepEqual(everything(store), [])
+  assert.equal(store.index().frames, 100)
+  store.addMovements([landing(T0 + 4 * MIN, { aliases: ['late'] })])
+  store.flush()
+  busy = false
+  assert.equal(everything(store).length, 100)
+  store.flush()
+  const again = open(clock, disk)
+  assert.deepEqual(everything(again), frames)
+  assert.deepEqual(again.movements().map((m) => m.aliases), [['late']])
+})
+
+test('a start at which the file of the present hour cannot be read loses nothing of it', () => {
+  const disk = createMemoryStorage(), clock = createVirtualClock(T0 + 10 * MIN), before = open(clock, disk)
+  before.add(frame(T0))
+  before.addMovements([landing(T0 + MIN)])
+  before.flush()
+  let busy = true
+  const store = open(clock, { ...disk, read(name) { if (busy) throw Object.assign(new Error('busy'), { code: 'EMFILE' }); return disk.read(name) } })
+  for (let i = 0; i < 14; i++) store.add(frame(T0 + 5 * MIN + i * 5 * SEC))
+  store.flush()
+  assert.deepEqual(everything(open(clock, disk)), [frame(T0)])
+  busy = false
+  store.flush()
+  const again = open(clock, disk)
+  assert.deepEqual([everything(store).length, everything(again).length, again.index().frames, again.movements().length], [15, 15, 15, 1])
 })

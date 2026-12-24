@@ -62,6 +62,7 @@ export function expose(parts: TestParts): void {
       const { modelLoading } = layers.instance('aircraft').report?.(id) as Partial<DrawnAircraft> | undefined ?? {}
       if (modelLoading !== undefined) return `the model ${modelLoading}`
     }
+    if (labels().ready === false) return 'the letters of a label'
     for (const wait of parts.waits) { const what = wait(); if (what !== undefined) return what }
     return undefined
   }

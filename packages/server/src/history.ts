@@ -61,6 +61,7 @@ interface Hour {
   open?: OpenBlock
   dirty: boolean
 }
+type Contents = Required<Pick<Hour, 'notes' | 'movements' | 'parts'>>
 
 const hourKey = (t: Ms): string => new Date(t).toISOString().slice(0, 13)
 const hourEnd = (key: string): Ms => Date.parse(`${key}:00:00Z`) + HOUR_MS
@@ -79,19 +80,24 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
   let lastT = -Infinity
 
   const closeBlock = (hour: Hour): void => {
-    if (!hour.open) return
+    const parts = hour.open && partsOf(hour)
+    if (!hour.open || !parts) return   // it goes on until the hour's file can be read
     const { frames } = hour.open, notes = hour.notes.slice(-frames.length)
-    partsOf(hour).push({ from: notes[0]!.t, to: notes.at(-1)!.t, packed: gzipLine(lineOf(hour.open)) })
+    parts.push({ from: notes[0]!.t, to: notes.at(-1)!.t, packed: gzipLine(lineOf(hour.open)) })
     delete hour.open
   }
 
   // ---------- reading files ----------
-  type Contents = Required<Pick<Hour, 'notes' | 'movements' | 'parts'>>
-  const read = (key: string): Contents | undefined => {
+  // 'busy': the disk did not give it, too many open files perhaps. It may be there and whole, so nothing is concluded.
+  const read = (key: string): Contents | 'busy' | undefined => {
     const name = fileOf(key)
+    let bytes: Uint8Array | undefined
+    try { bytes = storage?.read(name) } catch (error) {
+      log(`history: ${name} cannot be read now (${problemWith(error)})`)
+      return 'busy'
+    }
+    if (!bytes) return undefined
     try {
-      const bytes = storage?.read(name)
-      if (!bytes) return undefined
       const [first, ...lines] = gunzipSync(bytes).toString('utf8').trimEnd().split('\n')
       const { format, pack: packId } = JSON.parse(first!) as { format: unknown; pack: unknown }
       if (format !== FORMAT || packId !== pack.id) {
@@ -113,11 +119,15 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     }
   }
   // Read back when an hour that is only on disk is asked for, or gains something. Let go again at the next flush.
-  const partsOf = (hour: Hour): Part[] => {
+  // Undefined while its file cannot be read: it is not written then, or what is in the file would be lost.
+  const partsOf = (hour: Hour): Part[] | undefined => {
     if (!hour.parts) {
       const contents = read(hour.key)
+      if (contents === 'busy') return undefined
       hour.parts = contents?.parts ?? []
-      hour.notes = contents?.notes ?? [] // gone from the disk: it is gone from the index too
+      // Gone from the disk: it is gone from the index too, but for the frames that came since.
+      hour.notes = [...contents?.notes ?? [], ...hour.open ? hour.notes.slice(-hour.open.frames.length) : []]
+      for (const [id, movement] of contents?.movements ?? []) if (!hour.movements.has(id)) hour.movements.set(id, movement)
     }
     return hour.parts
   }
@@ -136,19 +146,33 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
   }
 
   const fileKeys = (): string[] => storage!.list().flatMap(({ name }) => HOUR_FILE.exec(name)?.[1] ?? []).sort()
+  // Written while the computer's clock was ahead. With such a time as the last one, nothing would be recorded until then.
+  // Gives whether anything was left out.
+  const leaveOutFuture = (contents: Contents): boolean => {
+    const now = clock.now(), size = contents.notes.length + contents.movements.size
+    contents.parts = contents.parts.filter(({ to }) => to <= now)
+    const last = contents.parts.at(-1)?.to ?? -Infinity
+    contents.notes = contents.notes.filter(({ t }) => t <= last)
+    for (const [id, { t, end }] of contents.movements) if (Math.max(t, end) > now) contents.movements.delete(id)
+    return contents.notes.length + contents.movements.size < size
+  }
+  const isAhead = (key: string): boolean => hourEnd(key) - HOUR_MS > clock.now()
   if (storage) for (const key of fileKeys()) {
+    // Not removed: perhaps it is now that the clock is wrong. It goes when its day is over, or first when room is needed.
+    if (isAhead(key)) { log(`history: ${fileOf(key)} is from the future and is left alone`); continue }
     const contents = read(key)
     if (!contents) continue
-    hours.set(key, { key, notes: contents.notes, movements: contents.movements, dirty: false })
+    if (contents === 'busy') { hours.set(key, { key, notes: [], movements: new Map(), dirty: false }); continue }
+    const isShorter = leaveOutFuture(contents), { parts, ...rest } = contents
+    hours.set(key, { key, ...rest, dirty: isShorter, ...(isShorter ? { parts } : {}) })
     lastT = Math.max(lastT, contents.notes.at(-1)?.t ?? -Infinity)
   }
 
   // ---------- writing and removing ----------
   const packed = (part: Part): Uint8Array => 'packed' in part ? part.packed : gzipLine(part.line)
-  const partBytes = (hour: Hour): number => partsOf(hour).reduce((sum, part) => sum + packed(part).length, 0)
+  const partBytes = (parts: Part[]): number => parts.reduce((sum, part) => sum + packed(part).length, 0)
   // Its oldest blocks go until it fits, but never the newest one. Gives the size it has then.
-  const shorten = (hour: Hour, bytes: number, most: number): number => {
-    const parts = partsOf(hour)
+  const shorten = (hour: Hour, parts: Part[], bytes: number, most: number): number => {
     let goneTo = -Infinity
     while (bytes > most && parts.length > 1) {
       const gone = parts.shift()!
@@ -160,11 +184,13 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     return bytes
   }
   const write = (disk: Storage, hour: Hour, most: number): void => {
-    hour.parts = partsOf(hour).map((part) => ({ from: part.from, to: part.to, packed: packed(part) }))
+    const parts = partsOf(hour)?.map((part) => ({ from: part.from, to: part.to, packed: packed(part) }))
+    if (!parts) return                 // tried again at the next save
+    hour.parts = parts
     const movements = (): Uint8Array => gzipLine(JSON.stringify({ movements: [...hour.movements.values()] }))
     hour.dirty = true
-    if (shorten(hour, header.length + movements().length + partBytes(hour), most) > most) return // not one block fits: it stays in memory
-    writeSafely(disk, fileOf(hour.key), Buffer.concat([header, ...partsOf(hour).map(packed), movements()]))
+    if (shorten(hour, parts, header.length + movements().length + partBytes(parts), most) > most) return // not one block fits: it stays in memory
+    writeSafely(disk, fileOf(hour.key), Buffer.concat([header, ...parts.map(packed), movements()]))
     hour.dirty = false
   }
 
@@ -185,7 +211,7 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     for (const hour of hours.values()) {
       if (!foreign.has(hour.key) && !isOver(hour.key) && (hour.dirty || (hour === newest && newestBytes > room))) write(disk, hour, hour === newest ? room : Infinity)
     }
-    for (const key of fileKeys()) {
+    for (const key of fileKeys().sort((a, b) => Number(isAhead(b)) - Number(isAhead(a)))) { // else the oldest first
       if (sizeOf(own()) <= most) break
       log(`history: removed ${fileOf(key)} to stay within ${options.maxMb} MB`)
       disk.remove(fileOf(key))
@@ -197,7 +223,10 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     let room = Math.min(options.maxMb, HISTORY.withoutStorageMb) * MB
     for (const hour of [...hours.values()].reverse()) { // the newest first, as long as there is room
       if (room <= 0) hours.delete(hour.key)
-      else room -= shorten(hour, partBytes(hour), room)
+      else {
+        const parts = partsOf(hour) ?? []
+        room -= shorten(hour, parts, partBytes(parts), room)
+      }
     }
   }
 
@@ -242,7 +271,7 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     range(from, to) {
       from = Math.max(from, clock.now() - HISTORY.keepMs)
       return [...hours.values()].filter((hour) => hour.notes.some(({ t }) => t >= from && t <= to)).flatMap((hour) => [
-        ...partsOf(hour).filter((part) => part.to >= from && part.from <= to).map(lineIn),
+        ...(partsOf(hour) ?? []).filter((part) => part.to >= from && part.from <= to).map(lineIn),
         ...(hour.open ? [lineOf(hour.open)] : []),
       ].flatMap((line) => unpackFrames(line, from, to)))
     },

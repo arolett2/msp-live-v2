@@ -133,3 +133,9 @@ test('each tile host is allowed once', () => {
   const policy = pageHeaders({ mapVersion: 1, kind: 'map', id: 'x', name: 'x', tiles: [tile('https://a.example/one'), tile('https://a.example/two')], drawnSurface: 'always', credit: 'x', use: 'open' })['content-security-policy']!
   assert.match(policy, /connect-src 'self' https:\/\/a\.example;/)
 })
+
+test('an empty name of a simulated history is refused, not answered with what was recorded', async () => {
+  const app = await createTestApp({ sources: [plane()] })
+  for (const path of ['history/index?simulation=', 'history/flights?simulation=', 'history?from=0&to=1&simulation=']) assert.equal((await app.get(`/api/v1/${path}`)).status, 400, path)
+  await app.close()
+})
