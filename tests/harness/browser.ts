@@ -38,7 +38,7 @@ export async function serveIn(pagesDir: string, options: ServerOptions): Promise
   cpSync(join(repositoryRoot, 'visuals'), join(root, 'visuals'), { recursive: true })
   if (options.pluginsDir === undefined) mkdirSync(join(root, 'plugins'))
   else cpSync(options.pluginsDir, join(root, 'plugins'), { recursive: true })
-  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...settings, server: { ...settings.server, port: 0 }, history: { ...settings.history, dir: historyDir } }))
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...settings, server: { port: 0, ...settings.server }, history: { ...settings.history, dir: historyDir } }))
 
   const real = systemClock(), startMs = options.startMs ?? (heldClock ? Date.parse('2026-01-15T18:00:00Z') : real.now())
   // Time begins only below: a held server would otherwise stand still a millisecond or two later, each time another.
@@ -80,10 +80,13 @@ export interface TestPage {
   blocked: string[]                    // any other address outside this computer; the part fails when there is one
 }
 
-// The first of three walls: Chromium cannot look up any name, not even in a worker. It draws in software.
+// The first of three walls: Chromium cannot look up any name, not even in a worker.
+// On a Mac the graphics processor draws, also headless: about eight times faster, and several tests at once no longer
+// starve each other. Elsewhere there may be none, so software draws.
+const DRAWING = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 export const launchBrowser = (): Promise<Browser> => chromium.launch({
   headless: true,
-  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', ...DRAWING, '--ignore-gpu-blocklist'],
 })
 
 export async function openPage(browser: Browser, url: string, options: OpenPageOptions = {}): Promise<TestPage> {

@@ -56,7 +56,7 @@ test('what cannot be told is said, not made up', () => {
 
 test('a file that does not fit its model.json', () => {
   const words = (more: Partial<AircraftModel>, file = facts(A321)): string =>
-    checkModelFile({ draws: [{ type: 'A321', fit: 'exact' }], lights: {}, wheels: [{ at: [0, 0, 0], main: true }], ...more } as AircraftModel, file, catalog).map((p) => p.message).join('\n')
+    checkModelFile({ draws: [{ type: 'A321', fit: 'exact' }], lights: {}, wheels: [{ at: [0, 0, 0], main: true }], ...more } as AircraftModel, file, catalog).map((p) => { assert.doesNotMatch(p.message, /\.$/, 'the tools end the sentence'); return p.message }).join('\n')
   assert.equal(words({}), '')
   assert.match(words({}, facts({ ...A321, unitsPerMetre: 100 })), /4,450 m long.*a real A321 is 44\.5.*centimetres: metresPerUnit should be 0\.01/)
   assert.match(words({ metresPerUnit: 0.01 }), /in millimetres|wrong size/)

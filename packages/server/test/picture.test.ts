@@ -100,3 +100,33 @@ test('recorded frames give the engine its memory, and no movement of their own',
   assert.deepEqual([again.takeMovements(), shown(again)], [[], []])
   assert.equal(again.status(A)?.landedHere, true)
 })
+
+test('after a restart the merge decides who has gone: held while no source works, with the memory of the engine', () => {
+  const before = make()
+  send(before, T0 - 20 * SEC, [flying(A, T0 - 20 * SEC), flying(B, T0 - 20 * SEC)])
+  send(before, T0, [flying(A, T0 - 20 * SEC), flying(B, T0)])
+  const after = make({ from: JSON.parse(JSON.stringify(before.save(T0))) })
+  send(after, T0 + 2 * SEC, [flying(A, T0 - 20 * SEC), flying(B, T0 + 2 * SEC)])
+  after.setStandings([{ ...feed, working: false }], T0 + 4 * SEC)
+  for (let s = 5; s <= 400; s++) after.tick(T0 + s * SEC)
+  assert.deepEqual([...after.tracks().values()].map((t) => [t.aircraftId, t.held, after.status(t.aircraftId)?.phase.asOf]), [[A, true, T0 - 20 * SEC], [B, true, T0 - 20 * SEC]])
+  // Working again without them, it takes 30 s as ever.
+  after.setStandings([feed], T0 + 401 * SEC)
+  send(after, T0 + 401 * SEC, [])
+  after.tick(T0 + 430 * SEC); assert.equal(shown(after).length, 2)
+  after.tick(T0 + 431 * SEC); assert.deepEqual([shown(after), after.status(A), after.status(B)], [[], undefined, undefined])
+})
+
+test('an aircraft that only the engine knows from before is let go after 90 s of working sources', () => {
+  const live = make()
+  send(live, T0, [flying(A, T0), flying(B, T0)])
+  const again = make({ from: { frames: [live.frame(T0)] } })
+  assert.ok(again.status(A) && again.status(B))
+  send(again, T0 + 10 * SEC, [flying(B, T0 + 10 * SEC)])
+  again.tick(T0 + 50 * SEC)
+  again.setStandings([{ ...feed, working: false }], T0 + 50 * SEC)
+  again.tick(T0 + 500 * SEC); assert.ok(again.status(A), 'nobody could say')
+  again.setStandings([feed], T0 + 500 * SEC)
+  again.tick(T0 + 540 * SEC); assert.ok(again.status(A))
+  again.tick(T0 + 541 * SEC); assert.equal(again.status(A), undefined); assert.ok(again.status(B))
+})

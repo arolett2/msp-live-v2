@@ -92,6 +92,7 @@ export const createRouteBook = (options: {
       if (found) return found
       const active = activeSources()
       if (active.length === 0) return { state: 'source-off' }
+      if (!isLookupCallsign(callsign)) return { state: 'not-found' }
       const heard = active.map(({ id }) => ({ source: id, answer: answerOf(callsign, id) }))
       if (heard.some(({ answer }) => !answer)) return { state: 'pending' }
       if (heard.some(({ answer }) => 'failed' in answer!.outcome)) return { state: 'source-down' }

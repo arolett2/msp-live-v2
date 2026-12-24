@@ -9,7 +9,7 @@ import { flightRows, live, openSearch, playClip, replaying } from '../fixtures/r
 const CLIMBS: AircraftId = 'icao:c00101', COMES: AircraftId = 'icao:c00102', LANDS: AircraftId = 'icao:c00103'
 const [CLIMB, COME, LANDED] = [START - 60 * MIN, START - 100 * MIN, START - 30 * MIN]
 
-acceptance('HIS-4', 'a gap over the runway gives a partial clip, never a movement', { browser: true, samples: 17, timeoutMs: 160_000 }, async (check) => {
+acceptance('HIS-4', 'a gap over the runway gives a partial clip, never a movement', { browser: true, step: 6, samples: 17, timeoutMs: 160_000 }, async (check) => {
   const it = recording(START - 150 * MIN, START - 10 * MIN, [{ aircraftId: CLIMBS, direction: 'departure', t: CLIMB, callsign: 'SKW5511' }, { aircraftId: COMES, direction: 'arrival', t: COME, callsign: 'SWA612' }, { aircraftId: LANDS, direction: 'arrival', t: LANDED, callsign: 'DAL101' }])
   // 90 s before the climb is first heard, and 75 s after the approach is last heard, there is nothing.
   it.frames = it.frames.map((frame) => ({ ...frame, aircraft: frame.aircraft.filter(({ aircraftId }) => !(aircraftId === CLIMBS && frame.t < CLIMB) && !(aircraftId === COMES && frame.t > COME)) }))

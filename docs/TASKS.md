@@ -170,3 +170,9 @@ What a builder or test author found out and a later lane needs.
 | 5D | `model:add` for an unknown type exits 0 and writes a `catalog` block with the measured size; for a backwards model it writes `noseAxis: "-z"` and says so. `#modelReplaces` names the best model the new one beats for its type, whatever the airline |
 | 4B | `/dev/outage` with `failing: false` lets the source be polled at its next normal time; `retryInMs` is the Retry-After of the made-up failure |
 | Visuals | A folder of a kind this version does not know is one problem, whatever its JSON file is called (VIS-1) |
+| 6A | `buildViewer` makes its folder before it runs its parts at once; otherwise the first `npm start` can stop with EEXIST |
+| 6B | `/ground.html` says "unavailable" for `server-lost`. Times on it are the airport's local time, `HH:MM`, except inside a broadcast's own words. A flight dated more than 2 s ahead refuses the whole picture, as in the old app |
+| 6B | `demo:flights` takes a free port when `PORT=0`, prints its address and one `#flight=` link each for an arrival and a departure, and leaves nothing in the repository |
+| 7B | The end card says "took off from 30R" and "between HH:MM:SS and HH:MM:SS". A take-off phase of `none` with "no report for 20 s" ends the camera as lost, not abandoned |
+| 7A, 7B | The lower third says "lined up" and "take-off roll". The age shows once an arrival's report is over 8 s old, and always for a take-off |
+| 7C | The Tour keeps the old captions, and its time-lapse badge starts with REPLAY and has its speed. It obeys the filters: `TourScene` gets `allowed(flight): boolean`. A Tour started with Follow that plays to its end finishes on Airport, without Follow; stopped early, it gives Follow back |
