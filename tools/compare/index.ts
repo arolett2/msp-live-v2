@@ -11,11 +11,11 @@ import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import type { Ms } from '@msp-live/model'
+import { DEFAULT_CONFIG, loadPack } from '@msp-live/server'
 import type { Page } from 'playwright'
 import { launchBrowser, startServer } from '../../tests/harness/browser.ts'
 import { repositoryRoot, temporaryFolder } from '../../tests/harness/folders.ts'
 import { startOldApp } from '../../tests/harness/old-app.ts'
-import { testPack } from '../../tests/harness/test-app.ts'
 import { CAMERAS, LIGHTS, PICTURE, nameOf, viewNames } from '../../tests/fixtures/pairs.ts'
 import type { Pair, PairOf, PairReport } from '../../tests/fixtures/pairs.ts'
 import { MAP_URL, openNewGround, openNewViewer, openOldGround, openOldViewer } from './pages.ts'
@@ -39,7 +39,7 @@ export function outFolder(out: string | undefined, root: string = repositoryRoot
 }
 
 async function compare(out: string): Promise<PairReport> {
-  const pack = testPack('kmsp'), oldClock = { now: START }
+  const pack = loadPack(join(repositoryRoot, 'airports', DEFAULT_CONFIG.airport)), oldClock = { now: START }
   const olds: Kept = { errors: [], outside: [], tiles: 0 }, news: Kept = { errors: [], outside: [], tiles: 0 }
   const pairs: Pair[] = [], errors: string[] = [], cleanups: (() => Promise<unknown>)[] = []
   const kept = <T>(it: T, close: () => Promise<unknown>): T => { cleanups.push(close); return it }

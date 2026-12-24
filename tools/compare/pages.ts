@@ -1,6 +1,7 @@
 // The two apps' pages, each on a clock that this tool moves. Both sides offer the same few actions, so that index.ts does
 // the same to both.
 import type { Ms } from '@msp-live/model'
+import { DEFAULT_CONFIG } from '@msp-live/server'
 import type { FilmReport, TestSurface } from '@msp-live/viewer'
 import type { Browser, BrowserContext, Page } from 'playwright'
 import { PICTURE } from '../../tests/fixtures/pairs.ts'
@@ -85,7 +86,7 @@ async function openOld(browser: Browser, url: string, path: string, feed: OldFee
     await route.fulfill({ response, json: { ...said, source: SOURCE_NAME, serverTime: said.serverTime + ahead, now: said.now + ahead, fetchedAt: said.fetchedAt + ahead } })
   })
   await context.route(`${url}/api/route?*`, (route) => route.fulfill({ json: { route: null } })) // its server would ask the internet
-  await context.route('**/api/KMSP', (route) => route.fulfill({ json: [], headers: { 'access-control-allow-origin': '*' } })) // the airport's broadcasts: none
+  await context.route(`**/api/${DEFAULT_CONFIG.airport.toUpperCase()}`, (route) => route.fulfill({ json: [], headers: { 'access-control-allow-origin': '*' } })) // the airport's broadcasts: none
   await context.addInitScript(() => {
     if (location.origin === 'null') return // the empty page before it
     localStorage.setItem('mspLive.onboarded.v1', '1')

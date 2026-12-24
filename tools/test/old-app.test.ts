@@ -15,7 +15,7 @@ if (process.env.FEED_URLS.endsWith('/outside')) await fetch('http://provider.exa
 createServer((_, reply) => reply.end(JSON.stringify({ PORT, BOARD, RECORD, FEED_URLS, HISTORY_DIR, HISTORY, value, cwd: process.cwd(), data: existsSync('data'), git: existsSync('.git') })))
   .listen(Number(PORT), '127.0.0.1', () => console.log('MSP Live: http://localhost:' + PORT))
 `
-const before = { OLD_APP: process.env['OLD_APP'], HISTORY: process.env['HISTORY'] }
+const before = { OLD_APP: process.env['OLD_APP'], HISTORY: process.env['HISTORY'], MSP_RESULTS: process.env['MSP_RESULTS'] }
 let original: string
 beforeEach(() => {
   original = mkdtempSync(join(tmpdir(), 'old-app-original-'))
@@ -47,6 +47,7 @@ test('the old app runs from a copy without its data, on a port of its own, and l
   assert.ok(existsSync(join(original, 'node_modules/a-package/index.js')), 'and so are its packages, which the copy only links to')
 })
 test('an old app that asks the internet is found out, and one that cannot start says why', async () => {
+  delete process.env['MSP_RESULTS'] // the attempt below is made on purpose, so verify must not count it as one of this test's own
   const app = await startOldApp({ feedUrl: 'http://127.0.0.1:1/outside' })
   await assert.rejects(app.close(), /blocked.*provider\.example/)
   writeFileSync(join(original, 'server.mjs'), "throw new Error('broken on purpose')")
