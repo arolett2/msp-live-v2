@@ -35,6 +35,13 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 26 | Section 9: "an unreadable file is skipped with a warning" | A damaged one is. One that the disk does not give now is tried again, and one from the future is left alone | C-68, C-69, decision 93 | In `history.ts` |
 | 27 | Nothing about how far `/dev/clock` and `/dev/outage` may reach | One day at most | Decision 87 | In `api.ts` |
 | 28 | PUB-1: "Nothing found" apart from three allowed names | Seven invented values are allowed as well, each in one test file | Those tests check that such values are refused or removed (decision 95) | In `PUB-1.test.ts` |
+| 29 | P-G10: a clip starts 90 s before a landing, 33 s before a take-off | If the aircraft is not in the recording at that moment, the clip starts at the first frame that has it, and its timeline does too | Movements have the times of single reports, but there is a frame only every 5 or 10 s. Such a clip jumped to the landing or was refused | In `controller.ts` |
+| 30 | HIS-3, HIS-4: movements are recorded as they are confirmed | They are listed and counted once a frame has reached them, at most 10 s later | A flight was listed that could not be played yet | In `history.ts` |
+| 31 | Nothing about a computer or phone that sleeps | The pages compare the browser's time with the computer's date; if the date moved on by over 1 s more, that time counts as passed. The next message of the server corrects it, if need be by setting the page's time back | On some devices the browser's time stands still in sleep, and old positions were shown as live, seconds old. Section 7: "nothing rather than old positions" | In `state/clock.ts` |
+| 32 | Nothing about the time until a replay opens | The quiet chip says "Preparing the replay…" until it does | The first rush takes the server 5 s or more to make, and nothing on the page showed that the click had worked | In `status.ts` |
+| 33 | P-G18: simulated replays are "always badged" | Also while there is no frame, in loading or in a gap: then it counts as simulated if any frame of the recording is | A real recording with a made-up part may be badged for a moment. The other way round would be worse | In `controller.ts` |
+| 34 | Nothing about how far ahead a report may be on the ground map | 2 s; the old app allowed 5 s | Clocks are corrected in the server now, so 2 s are enough | In `ground/rules.ts` |
+| 35 | RPL-1 names no limit for making a rush | Its test waits for the server in real time, not in held time | Held time does not wait for the server's work | In the test |
 
 ## Considered and not changed
 
