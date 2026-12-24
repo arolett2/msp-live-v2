@@ -78,7 +78,7 @@ const approach = (beforeNm: number, heightFt: number, options: { asideM?: number
 const resolve = (what: Case, claim: RouteClaim, more: Parameters<typeof question>[2] = {}): Flight => resolveFlight(question(pack(), NOW, { ...what, route: claim, ...more }))
 const shown = (flight: Flight): RouteFact['shows'] | undefined => flight.route.state === 'known' ? flight.route.value.shows : undefined
 
-acceptance('RES-5', 'the same rule for a flight: its own position, height, runway and lift-off are the evidence', { samples: 20 }, (check) => {
+acceptance('RES-5', 'the same rule for a flight: its own position, height, runway and lift-off are the evidence', { samples: 21 }, (check) => {
   const end = landingEnd(pack()).name
   const cases: [string, Case, RouteFact['shows']][] = [
     ['4 nm final', approach(4, 1300), 'to-here'],
@@ -88,6 +88,7 @@ acceptance('RES-5', 'the same rule for a flight: its own position, height, runwa
     ['4,100 ft', approach(8, 4100), 'route'],
     ['climbing', approach(4, 1300, { rate: 600 }), 'route'],
     ['a runway only guessed at', approach(4, 1300, { relation: 'likely', asideM: 2500 }), 'route'],
+    ['a runway only guessed at, though it is lined up', approach(4, 1300, { relation: 'likely' }), 'route'],
     ['lined up before, 1.5 km off the centreline now', approach(4, 1300, { asideM: 1500 }), 'route'],
     ['passing', approach(4, 1300, { role: 'passing' }), 'route'],
     // Over the runway in the flare it is still landing (old flightview.js:35-37): to 0.5 nm past, under 300 ft.
