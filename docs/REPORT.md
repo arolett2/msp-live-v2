@@ -16,7 +16,7 @@ npm start -- --simulate rush
 ```
 
 [`README.md`](../README.md) has the rest. With the private folder in place, `CONFIG_PATH=plugins/owner.config.json npm start`
-adds the owner's flight listing, broadcasts, map and models.
+adds the owner's flight listing, broadcasts and map.
 
 ## Results
 
