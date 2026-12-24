@@ -30,7 +30,7 @@ acceptance('RES-3', 'time windows, one second inside and outside each end', { sa
     ['arrival', 'lifted', ['scheduled', 'landed'], undefined],
     ['departure', 'air', ['scheduled', 'boarding', 'departed', 'unknown'], [-0.5, 8]],
     ['departure', 'lifted', ['scheduled', 'boarding', 'departed', 'unknown'], [-1, 8]],
-    // C-95: the airport writes 'Departed' at pushback, so an aircraft still taxiing keeps its flight. The old app dropped it.
+    // C-116: the airport writes 'Departed' at pushback, so an aircraft still taxiing keeps its flight. The old app dropped it.
     ['departure', 'ground', ['scheduled', 'boarding', 'departed', 'unknown'], [-3, 8]],
     ['departure', 'landed', ['scheduled', 'boarding', 'departed'], undefined],
   ]

@@ -51,6 +51,9 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 42 | VIEW-13, VIEW-16, VIS-1 name no window size | The list folds away beside open details in a window lower than 760 px, so tests that need both use a higher one | P-E15 | In the tests |
 | 43 | VIEW-10, VIEW-14: tests hold the page's clock | They wait in real time for the glide after a wheel turn or drag (decision 115) | Cesium times it by the real clock | In the tests |
 | 44 | P-A06: a notice of bad rows for 15 s | Counted from the reply that had them; a newer one replaces it | The old page kept it by itself, now it comes from the server | In `scheduler.ts` |
+| 45 | P-B12: matching as in the old app, where a departure listed as departed is never matched on the ground | It is, when nothing else fits (C-116) | "Departed" is written at pushback, so taxiing aircraft had no gate or route | In `schedule.ts`; RES-3 |
+| 46 | P-D08: the picture's middle sits in the free area. The old app moved it sideways only | It moves sideways and down, so the scene sits about 30 px off its place in the old app | What is centred would lie under the bar and its chips | In `main.ts`; VIEW-11 |
+| 47 | PERF-1 does not name the map or the screen's density | Both apps use the old page's map settings and density 2, with one local picture for every tile | Equal work for both. So the public map with its drawn runways is not what is measured | In `tools/perf.ts` |
 
 ## Considered and not changed
 

@@ -151,6 +151,8 @@ ENG-6P does not excuse them.
 | C-113 | In simulated traffic every landing hangs 2 to 4 m over the runway for about 3 s after it is told to be down. The simulator touches 300 m past the threshold without a flare, the drawing at 500 m with one | The simulator flares and touches at 500 m too. Should a real aircraft be told to be down earlier, its wheels are down within about a second | MOT-1: main wheels on the runway | Unit tests `scenario.test.ts` and `motion.test.ts` |
 | C-114 | In the wide layout an open type list is wider than the rail: its counts and Clear are cut off | It is as wide as the rail | P-E08: with counts | None; looked at |
 | C-115 | A row of the list does not tell a screen reader whether the aircraft arrives or departs; the page says it by a symbol and a colour | The group is the row's description. Its name is as before | The list is ordered by group | None |
+| C-116 | An aircraft that taxis out loses its gate and route as soon as the listing says "Departed" | It keeps them for as long as no other row fits it | The airport writes "Departed" at pushback, as the first evening with real data showed | RES-3 |
+| C-117 | By day, or once an aircraft is hidden, putting out its lights fails if its landing light had been lit, and the 3D picture stops for good | Each light is put out by itself | A number kept among the lights was treated as a light | None; read in the old code |
 
 ### Design changes
 
