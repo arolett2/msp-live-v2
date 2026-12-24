@@ -31,7 +31,10 @@ export function startPicking({ store, clock, widget }: Pick<Parts, 'store' | 'cl
     canvas.style.cursor = id === undefined ? '' : 'pointer'
     const flight = id === undefined ? undefined : store.shown?.flights.get(id)
     tip.hidden = !flight || !pointer
-    if (!flight || !pointer) return delete tip.dataset['id'], undefined
+    if (!flight || !pointer) {
+      delete tip.dataset['id']
+      return
+    }
     tip.dataset['id'] = flight.aircraftId
     tip.replaceChildren(...wordsOf(flight))
     const { width, height } = tip.getBoundingClientRect(), place = (at: number, size: number, end: number): string => `${Math.max(0, Math.min(at + FROM_POINTER_PX, end - size - FROM_EDGE_PX))}px`
