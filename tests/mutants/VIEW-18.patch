@@ -8,6 +8,6 @@ index 3949754..4d19aa4 100644
          const { height } = camera.positionCartographic, { map: { drawnSurface }, ui, film } = store.state, clear = !ui.hudHidden && !film?.close
 -        surface.show = drawnSurface === 'always' || (drawnSurface !== 'never' && height < drawnSurface.belowM)
 +        surface.show = drawnSurface === 'always' || (drawnSurface !== 'never' && height < 3000)
-         taxiLines.show = ui.layers.surface && clear
+         taxiLines.show = ui.layers.surface && !ui.hudHidden
          rings.show = clear && height > RING_ABOVE_M
          centrelines.show = clear
