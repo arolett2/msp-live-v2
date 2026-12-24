@@ -36,7 +36,7 @@ const farAbove = async (page: Page): Promise<void> => {
   await advance(page, 200)
 }
 
-acceptance('MRG-6', 'on the page: fading with age, and going after 30 s of good answers', { browser: true, samples: 6, timeoutMs: 170_000 }, async (check) => {
+acceptance('MRG-6', 'on the page: fading with age, and going after 30 s of good answers', { browser: true, step: 5, samples: 6, timeoutMs: 170_000 }, async (check) => {
   let frozenAt: Ms | undefined, left = false
   const good: Ms[] = []
   const rows = (now: Ms): PositionReport[] => {
@@ -78,7 +78,7 @@ acceptance('MRG-6', 'on the page: fading with age, and going after 30 s of good 
   await noErrors(opened)
 })
 
-acceptance('MRG-6', 'on the page: all sources fail for three minutes, and return', { browser: true, samples: 6, timeoutMs: 170_000 }, async (check) => {
+acceptance('MRG-6', 'on the page: all sources fail for three minutes, and return', { browser: true, step: 5, samples: 6, timeoutMs: 170_000 }, async (check) => {
   let frozenAt: Ms | undefined
   const good: Ms[] = []
   const feed = controlledSource((now) => {

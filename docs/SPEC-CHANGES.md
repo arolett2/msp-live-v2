@@ -15,6 +15,12 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 6 | `PARITY.md` had 154 rows | 161: P-A11, P-D12, P-D13, P-E21, P-H20, P-I11, P-I12, and exact numbers in 15 others | Old features nobody had written down, as section 2 asks | In `PARITY.md` |
 | 7 | ENG-2: the truth matches "at every report after 15 s" | 15 s of grace after an aircraft's first report, after each true change and after a gap over 20 s | The classifier waits 10 s by design before it changes its mind | In the test harness |
 | 8 | ENG-6P: every difference belongs to a row in section 3 | It also excuses up to 1 report in 10,000 at the exact edge of a runway | Rounding of coordinates in the airport pack | In the test |
+| 9 | Section 7: each identity field keeps the newest value | A source that repeats a value it already gave has no news. Its value counts again when the source of the present one has not said so for 60 s | Read literally, a type two feeds disagree about changes with every answer: the flicker of C-08 | In `merge.ts` |
+| 10 | Section 7: a partial source "never decides for another source's aircraft" | An aircraft is its own once no source that is down now reported it within a minute of the partial source's last report. A stream is treated the same way | The spec does not say whose an aircraft is that both had. A minute is the spec's own measure: "carried it in the past minute" | In `merge.ts` |
+| 11 | Section 7: held for at most 10 minutes "when only partial sources are working" | Also when only a stream works | A stream does not list everything either. Otherwise an aircraft whose source was switched off could be held for ever | In `merge.ts` |
+| 12 | Section 7: every *active* source that carried it must agree that it is gone | A source that is failing is not asked; one that works and has it is | MRG-6 allows 35 s of good answers without the aircraft, whatever another source is doing | In `merge.ts` |
+| 13 | Section 6: Retry-After is obeyed | It is a minimum: a short one is lengthened to the usual rhythm (decision 63) | A refusing source was asked more often than a healthy one | In `scheduler.ts` |
+| 14 | Section 6 names no daily limit for adsb-lol | 500 requests a day, so the standby lasts about 17 minutes a day at one poll every 2 s; after that aircraft are held until adsb.fi returns | The old notes record that adsb.lol publishes this quota for use without a key, and we do not go over a free service's limit on purpose | In `sources/adsb-lol/index.ts`; one number to change |
 
 ## Considered and not changed
 

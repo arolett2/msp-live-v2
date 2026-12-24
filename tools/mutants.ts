@@ -1,11 +1,11 @@
 // The tests of the tests: puts each deliberate fault of tests/mutants/ into a copy of the current commit, and sees
-// whether its test notices. docs/ARCHITECTURE.md, "Mutants". node tools/mutants.ts [--only ID,ID]
+// whether its test notices. docs/ARCHITECTURE.md, "Mutants". node tools/mutants.ts [--only ID,ID] [--through N]
 import { execFileSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { NO_MUTANT, TESTS } from '../tests/registry.ts'
+import { LAST_STEP, NO_MUTANT, TESTS } from '../tests/registry.ts'
 import { runProgram, runTestFile, stopAll, testEnvironment, testFile } from './acceptance-run.ts'
 import type { FileRun } from './acceptance-run.ts'
 import { caught, oneLine } from './verify-rules.ts'
@@ -16,10 +16,11 @@ const git = (...args: string[]): string => execFileSync('git', args, { cwd: root
 const commit = git('rev-parse', 'HEAD')
 const mainFolder = join(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..')
 
-const { values } = parseArgs({ options: { only: { type: 'string' } } })
-const all = TESTS.filter((test) => test.command === 'verify' && !NO_MUTANT.includes(test.id)).map((test) => test.id)
+const { values } = parseArgs({ options: { only: { type: 'string' }, through: { type: 'string', default: String(LAST_STEP) } } })
+if (!/^\d$/.test(values.through)) throw new Error(`--through needs a step from 0 to ${LAST_STEP}, not '${values.through}'`)
+const all = TESTS.filter((test) => test.command === 'verify' && !NO_MUTANT.includes(test.id) && test.step <= Number(values.through)).map((test) => test.id)
 const ids = values.only?.split(',').map((id) => id.trim()) ?? all
-for (const id of ids) if (!all.includes(id)) throw new Error(`${id} has no deliberate fault: it is private, exempt or not in the registry`)
+for (const id of ids) if (!all.includes(id)) throw new Error(`${id} has no deliberate fault: it is private, exempt, not due yet or not in the registry`)
 if (git('status', '--porcelain')) console.log('There are uncommitted changes. They are not tested: this uses the last commit.')
 
 function remove(id: string): void {
@@ -33,7 +34,7 @@ async function runBoth(folder: string, id: string, stage: string): Promise<FileR
   const runs: FileRun[] = []
   for (const browser of [false, true]) {
     const file = testFile(folder, id, browser)
-    if (file) runs.push(await runTestFile(file, { root: folder, logs: join(root, 'test-results', 'mutants', stage) }))
+    if (file) runs.push(await runTestFile(file, { root: folder, logs: join(root, 'test-results', 'mutants', stage), env: { MSP_THROUGH: values.through } }))
   }
   return runs
 }

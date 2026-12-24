@@ -13,7 +13,7 @@ const runways = async (page: Page): Promise<string | undefined> => {
   return await el.isVisible() ? (await el.innerText()).replace(/\s+/g, ' ').trim() : undefined
 }
 
-acceptance('ENG-1', 'the page names the runways in use, within the limits of the rule', { browser: true, samples: 10, timeoutMs: 170_000 }, async (check) => {
+acceptance('ENG-1', 'the page names the runways in use, within the limits of the rule', { browser: true, step: 5, samples: 10, timeoutMs: 170_000 }, async (check) => {
   const pack = testPack('kmsp'), place = placeIn(pack)
   // Straight in along the centreline at a steady height, from one time to another. Seconds after START.
   const FINALS = [
@@ -67,7 +67,7 @@ acceptance('ENG-1', 'the page names the runways in use, within the limits of the
   await noErrors(opened)
 })
 
-acceptance('ENG-1', 'the runways of a simulated rush, and none left of it in other traffic', { browser: true, samples: 3 }, async (check) => {
+acceptance('ENG-1', 'the runways of a simulated rush, and none left of it in other traffic', { browser: true, step: 5, samples: 3 }, async (check) => {
   const opened = await openViewer(check, { simulate: 'rush', settings: { map: 'plain' } }, { width: 1200, height: 800 }), { page } = opened
   await check.row('P-B09', async () => {
     await advance(page, 20_000, { frameMs: 100 })
