@@ -50,7 +50,8 @@ export interface AddressParts {
  * equal to what is chosen on the page. */
 export function startAddress({ store, clock, memory, viewNames, address, openView, goTo, say }: AddressParts): void {
   const start = address.read(), link = readLink(start), remembered = memory.read()
-  let waiting = link.select === undefined ? undefined : { select: link.select, follow: link.follow === true, until: clock.now() + WAIT_MS }
+  let waiting = link.select === undefined ? undefined : { select: link.select, follow: link.follow === true, leftMs: WAIT_MS }
+  let countedAt: Ms | undefined        // while traffic came in
 
   if (remembered.lighting) store.setUi({ lighting: remembered.lighting })
   const asked = link.view ?? (start.replace('#', '') ? undefined : remembered.view)
@@ -68,12 +69,15 @@ export function startAddress({ store, clock, memory, viewNames, address, openVie
   const find = (): void => {
     if (!waiting) return
     if (store.state.ui.selected) { waiting = undefined; return } // chosen meanwhile, and not to be taken away
-    waiting.until = Math.min(waiting.until, clock.now() + WAIT_MS) // a held server sets the page's clock back once
-    const { select, follow, until } = waiting, id = findLinked(store.shown?.flights.values() ?? [], select)
+    // A hidden tab hears of no traffic, so its time does not count. (A held server sets the page's clock back once.)
+    const now = store.state.connection.state === 'open' && store.shown ? clock.now() : undefined
+    if (now !== undefined && countedAt !== undefined) waiting.leftMs -= Math.max(0, now - countedAt)
+    countedAt = now
+    const { select, follow, leftMs } = waiting, id = findLinked(store.shown?.flights.values() ?? [], select)
     if (id) {
       waiting = undefined
       goTo(id, follow)
-    } else if (clock.now() >= until) {
+    } else if (leftMs <= 0) {
       waiting = undefined
       say(`${select.length > NOTICE_LENGTH ? `${select.slice(0, NOTICE_LENGTH)}…` : select} is not in range.`)
       clock.setTimer(() => say(undefined), NOTICE_MS)

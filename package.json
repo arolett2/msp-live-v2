@@ -22,7 +22,9 @@
     "verify:install": "node tools/verify.ts --command verify:install",
     "verify:mutants": "node tools/mutants.ts",
     "history:fill": "node tools/history-fill.ts",
-    "demo:flights": "node tools/demo-flights.ts"
+    "demo:flights": "node tools/demo-flights.ts",
+    "model:add": "node tools/model-add.ts",
+    "model:check": "node tools/model-check.ts"
   },
   "dependencies": {
     "cesium": "1.148.1"

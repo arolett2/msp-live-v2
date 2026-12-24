@@ -63,7 +63,7 @@ const settings = section({
   sources,
   priority: section(KINDS),
   history: section({ enabled: yesNo, dir: text, maxMb: rule('a number above 0', (value) => isNumber(value) && value > 0), recordWhenIdle: yesNo }),
-  map: id,
+  map: text,                           // which maps there are is known later, and then named: visuals.ts
   merge: section({ switchAfterMs: ms, preferAfterMs: ms, jumpExcessM: ms, removeAfterMs: ms, holdMaxMs: ms }),
 })
 

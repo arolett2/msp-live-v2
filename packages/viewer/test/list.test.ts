@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_TYPES, createCatalog, toggleType } from '@msp-live/engine/shared'
 import type { AircraftId, AirportPack, Fact, Flight, Role } from '@msp-live/model'
-import { START_FILTERS, emptyListMessage, hiddenBy, isShown, listRows, nameOf } from '@msp-live/viewer'
+import { START_FILTERS, listMessage, hiddenBy, isShown, listRows, nameOf } from '@msp-live/viewer'
 import type { Filters, ListFacts, Traffic, UiState } from '@msp-live/viewer'
 import { selectAircraft } from '../src/state/selection.ts'
 
@@ -30,7 +30,7 @@ const only = (...on: Role[]): Filters => ({ ...START_FILTERS, groups: Object.fro
 const ofType = (...ids: string[]) => ids.reduce((selection, id) => toggleType(selection, { kind: 'type', id }), NO_TYPES)
 const ids = (of: Traffic, state: UiState): string[] => listRows(of, state, pack, catalog, NOW).map(({ aircraftId, hiddenBy }) => aircraftId.slice(5) + (hiddenBy ? ` ${hiddenBy}` : ''))
 const says = (of: Traffic | undefined, state: UiState, more: Partial<ListFacts> = {}) => {
-  const message = emptyListMessage(of ? listRows(of, state, pack, catalog, NOW) : [], of, state, { pack, catalog, waiting: false, ...more })
+  const message = listMessage(of ? listRows(of, state, pack, catalog, NOW) : [], of, state, { pack, catalog, waiting: false, ...more })
   return message && `${message.text}${message.action ? ` [${message.action.id}: ${message.action.label}]` : ''}`
 }
 

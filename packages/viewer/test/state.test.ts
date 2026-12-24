@@ -155,6 +155,10 @@ test('the store follows the stream, and asks for a snapshot after a gap', () => 
   assert.equal(store.shown, live, 'what is shown stays')
 })
 
+test('the lists by size begin with what is at the airport', () => {
+  assert.equal(newStore().state.ui.groundOnly, true)
+})
+
 test('an open replay is what is shown, and live goes on behind it', () => {
   const store = newStore()
   store.applyStream(snapshot(1, ['a']))
@@ -250,7 +254,7 @@ test('a lost server is tried every 5 s and stays lost until it speaks', () => {
   s.opened[0]!.failed()
   assert.deepEqual(s.store.state.connection, { state: 'lost', lastMessageAt: NOW, retryAt: NOW + 6000 })
   s.b.pass(5000)
-  assert.deepEqual([s.opened.length, s.state()], [2, 'lost'])
+  assert.deepEqual([s.opened.length, s.state()], [2, 'lost'], 'also while it tries')
   s.opened[1]!.failed()
   assert.equal(s.store.state.connection.retryAt, NOW + 11_000)
   s.b.pass(5000)

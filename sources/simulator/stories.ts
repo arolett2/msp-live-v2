@@ -8,7 +8,11 @@ import { STEP_S } from './aircraft.ts'
 import type { Aircraft, Story } from './aircraft.ts'
 
 const GLIDE = Math.tan(3 * Math.PI / 180)
-const AIM_M = 300                      // touchdown, past the threshold
+const AIM_M = 300                      // where the straight path would touch, past the threshold
+// The last 10 m are a flare that ends at 500 m, as the page draws every landing (packages/motion/src/pose.ts). The power
+// is the one with which it begins at the slope of the straight path.
+const FLARE_FROM_HEIGHT_M = 10, TOUCHDOWN_M = 500
+const FLARE_LENGTH_M = TOUCHDOWN_M - AIM_M + FLARE_FROM_HEIGHT_M / GLIDE, FLARE_POWER = (GLIDE * FLARE_LENGTH_M) / FLARE_FROM_HEIGHT_M
 const TAXI_MS = 9, TURN_OFF_MS = 12
 const SHORT_M = 120
 export const VEHICLE_MS = 11
@@ -18,7 +22,9 @@ const ROLLOUT_BRAKING = 2.2
 const RUNWAY_KNOWN_M = 12 * NM_M       // from here an arrival's runway is part of the truth
 
 const toAim = (runway: Runway, toGoM: number): Pose => placeOn(runway, -toGoM)
-const glideHeightM = (toGoM: number): number => Math.max(0, (toGoM + AIM_M) * GLIDE)
+const toTouchdown = (toGoM: number): number => Math.max(0, toGoM + TOUCHDOWN_M) / FLARE_LENGTH_M // 1 where the flare begins
+const glideHeightM = (toGoM: number): number => toTouchdown(toGoM) > 1 ? (toGoM + AIM_M) * GLIDE : FLARE_FROM_HEIGHT_M * toTouchdown(toGoM) ** FLARE_POWER
+const glideSlope = (toGoM: number): number => GLIDE * Math.min(1, toTouchdown(toGoM) ** (FLARE_POWER - 1))
 
 export function* wait(a: Aircraft, seconds: number): Story {
   a.speedMs = 0
@@ -32,7 +38,7 @@ const approachSpeed = (toGoM: number): number => (toGoM > 15 * NM_M ? 230 : toGo
 const placeOnFinal = (a: Aircraft, runway: Runway, toGoM: number): void => {
   a.move(toAim(runway, toGoM))
   a.toGoM = toGoM
-  a.heightM = glideHeightM(toGoM); a.climbMs = -a.speedMs * GLIDE
+  a.heightM = glideHeightM(toGoM); a.climbMs = -a.speedMs * glideSlope(toGoM)
   if (toGoM <= RUNWAY_KNOWN_M) a.approach = runway.name
 }
 export const beginFinal = (a: Aircraft, runway: Runway, toGoM: number): void => {
@@ -40,7 +46,7 @@ export const beginFinal = (a: Aircraft, runway: Runway, toGoM: number): void => 
   a.speedMs = approachSpeed(toGoM)
   placeOnFinal(a, runway, toGoM)
 }
-// Down the 3 degree path until `untilM` is left, or to the ground. Gives back the distance still to go.
+// Down the 3 degree path and the flare until `untilM` is left, or to the ground. Gives back the distance still to go.
 export function* descend(a: Aircraft, runway: Runway, toGoM: number, untilM = -Infinity): Story<number> {
   while (toGoM > untilM) {
     a.speedMs += Math.max(-1, Math.min(1, approachSpeed(toGoM) - a.speedMs)) * STEP_S * 0.6

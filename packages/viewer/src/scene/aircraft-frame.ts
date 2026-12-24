@@ -2,6 +2,7 @@
 // +x to the left wing, +y up, +z to the nose.
 import { Cartesian3, Matrix3, Matrix4, Transforms } from 'cesium'
 import type { AircraftModel, Vec3 } from '@msp-live/model'
+import { fromFile } from '../visuals/choose.ts'
 
 /** From the aircraft frame to the world. `attitude` is in radians, nose up positive. */
 export function standAt(origin: Cartesian3, headingDeg: number, attitude: number, scale: Vec3, result = new Matrix4()): Matrix4 {
@@ -15,14 +16,10 @@ export function standAt(origin: Cartesian3, headingDeg: number, attitude: number
   return Matrix4.multiplyByMatrix3(Transforms.eastNorthUpToFixedFrame(origin), turned, result)
 }
 
-const AXES: Record<NonNullable<AircraftModel['noseAxis']>, Matrix3> = {
-  '+z': new Matrix3(1, 0, 0, 0, 1, 0, 0, 0, 1),
-  '-z': new Matrix3(-1, 0, 0, 0, 1, 0, 0, 0, -1),
-  '+x': new Matrix3(0, 0, -1, 0, 1, 0, 1, 0, 0),
-  '-x': new Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0),
-}
 /** From the file's own axes and units to the aircraft frame. */
-export const fileToAircraft = ({ noseAxis = '+z', metresPerUnit = 1 }: Pick<AircraftModel, 'noseAxis' | 'metresPerUnit'>): Matrix4 =>
-  Matrix4.multiplyByUniformScale(Matrix4.fromRotationTranslation(AXES[noseAxis]), metresPerUnit, new Matrix4())
+export function fileToAircraft(model: Pick<AircraftModel, 'noseAxis' | 'metresPerUnit'>): Matrix4 {
+  const [x, y, z] = [fromFile(model, [1, 0, 0]), fromFile(model, [0, 1, 0]), fromFile(model, [0, 0, 1])]
+  return Matrix4.fromRotationTranslation(new Matrix3(x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]))
+}
 
 export const inWorld = (frame: Matrix4, [x, y, z]: Vec3): Cartesian3 => Matrix4.multiplyByPoint(frame, new Cartesian3(x, y, z), new Cartesian3())

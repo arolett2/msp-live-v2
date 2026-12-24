@@ -82,13 +82,13 @@ export function startPanel({ store, clock, shown, estimate, follow, goTo }: Pane
     const { selected, following, panelSmall } = store.state.ui, flight = selected && store.shown?.flights.get(selected)
     panel.hidden = !flight
     document.body.classList.toggle('has-sel', !!flight)
+    followButton.setAttribute('aria-pressed', String(!!flight && following !== false))
+    setText(followButton, flight && following ? 'Following' : 'Follow')
     if (!flight) { delete panel.dataset['id']; return }
     panel.dataset['id'] = selected
     panel.classList.toggle('chip-mode', panelSmall)
     expandButton.hidden = !panelSmall
     flyButton.hidden = panelSmall
-    followButton.setAttribute('aria-pressed', String(following !== false))
-    setText(followButton, following ? 'Following' : 'Follow')
     drawFlight(flight)
   }
 
