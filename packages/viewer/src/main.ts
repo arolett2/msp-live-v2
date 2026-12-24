@@ -5,6 +5,8 @@ import type { AirportReply, CatalogType, Ms } from '@msp-live/model'
 import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
+import { startCameras } from './camera/cameras.ts'
+import type { Cameras } from './camera/cameras.ts'
 import { startCamera } from './camera/move.ts'
 import { viewsOf } from './camera/views.ts'
 import { RUSH, createReplay } from './replay/controller.ts'
@@ -74,12 +76,12 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sceneStore: SceneStore = {
     get state() { return store.state },
-    get shown() { return store.shown },
+    get shown() { return cameras.studio.shown() },
     drawn: motion.drawn,
     trails: trails.points,
     isShown(id) {
-      const flight = store.shown?.flights.get(id), { ui: { filters, selected }, catalog } = store.state
-      return flight !== undefined && isShown(flight, filters, catalog, selected)
+      const flight = sceneStore.shown?.flights.get(id), { ui: { filters, selected }, catalog, film } = store.state
+      return flight !== undefined && (id === film?.subject || isShown(flight, filters, catalog, selected))
     },
     footprints: new Map(),
     get coveredByPanels() { return panelRects() },
@@ -132,16 +134,20 @@ function start({ pack, map, serverNow }: AirportReply): void {
       known = next
     },
     motion({ now, serverNow }) {
-      motion.step({ now, jump, easeFast, feedFailing: feedStatus(store.state, serverNow).failing })
+      const { filmed } = cameras.studio
+      motion.step({ now, jump, easeFast, feedFailing: feedStatus(store.state, serverNow).failing, ...(filmed ? { filmed } : {}) })
       jump = false
     },
-    camera: moves.step,
+    camera(frame) {
+      moves.step(frame)
+      cameras.studio.step(frame)
+    },
     'picture-centre'(frame) {
       aim(frame)
       scene.globe.maximumScreenSpaceError = imageDetail(scene.camera.positionCartographic.height)
     },
     layers: ({ now, elapsedMs, serverNow, realElapsedMs }) => layers.update({ now, elapsedMs, realNow: serverNow, realElapsedMs, night: night(now) }),
-    overlay() {},
+    overlay() {},                      // the cameras write theirs in their own step
     sample(frame) { for (const fn of parts.afterFrame) fn(frame) },
   }
   const counts = { streamOpens: 0, streamMessages: 0, errors: [] as string[] }
@@ -172,7 +178,12 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startTypePicker(parts)
   startHelp({ store, memory })
   const viewNames = viewsOf(pack).map(({ name }) => name)
-  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo, replay: () => void replays.toggle(), flightSearch: () => byId('btnFlights').click() }
+  const actions: PageActions = {
+    openView: moves.openView, follow: moves.follow, goTo: moves.goTo, flightSearch: () => byId('btnFlights').click(),
+    tour: () => cameras.tour(), arrival: () => cameras.arrival(), takeoff: () => cameras.takeoff(),
+    // From a camera first back to what was there: that replay is the one to close, not the camera's own.
+    replay: () => void (cameras.studio.film?.end('left') ?? Promise.resolve()).then(replays.toggle),
+  }
   startList({
     store, clock, shown, goTo: actions.goTo,
     quietOffer() {
@@ -185,9 +196,11 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startKeyboard({ store, viewNames, actions })
   const recorded: RecordedFlights = { movements: [] }
   startFlightSearch({ ...parts, replay, recorded })
-  startClip({ store, clock, shown, recorded })
+  startClip({ store, clock, shown, recorded, film: () => cameras.filmClip() })
   startCompass(parts, moves)
   startPicking(parts)
+  const cameras: Cameras = startCameras({ ...parts, moves, replay, firstView: viewNames[0]! })
+  parts.waits.push(() => (cameras.studio.restoring ? 'the way back from a camera' : undefined))
   startAddress({
     store, clock, memory, viewNames, openView: moves.openView,
     address: { read: () => location.hash, write: (hash) => history.replaceState(null, '', hash || location.pathname + location.search) },
@@ -257,7 +270,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const { expose } = await import('./testing/expose.ts')
     expose({
       ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, night, counts,
-      moving: () => moves.moving, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
+      moving: () => moves.moving, film: () => cameras.studio.report, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
       setHidden(hidden) { pretended = hidden; tellHidden() },
     })
   }
