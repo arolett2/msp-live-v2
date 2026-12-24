@@ -208,7 +208,7 @@ acceptance('API-1', 'the stream: a snapshot, deltas and heartbeats as the contra
   }
 })
 
-acceptance('API-1', 'nothing in the sky, and nothing switched on', { samples: 13 }, async (check) => {
+acceptance('API-1', 'nothing in the sky, and nothing switched on', { samples: 14 }, async (check) => {
   const none = { arriving: 0, departing: 0, ground: 0, passing: 0, vehicle: 0 }
   const envelope = (app: TestApp) => ({ apiVersion: 1, airport: 'testfield', mode: 'live', serverNow: app.clock.now() })
   const nothingYet = { frames: 0, simulatedFrames: 0, buckets: [], movements3h: 0 }
@@ -243,6 +243,12 @@ acceptance('API-1', 'nothing in the sky, and nothing switched on', { samples: 13
   broken.fail = new Error('made to fail')
   const down = await open(check, { sources: [broken.source, feed(() => []).source], settings: { sources: { [FEED]: { enabled: false } } } })
   await down.advance(3 * SEC)
+  // Nobody is looking, so it waits for the idle interval, which is longer than the 5 s after a first failure
+  // (docs/ARCHITECTURE.md, "Scheduler", Idle). With a page open only those 5 s count (SPEC.md section 6).
+  const idle = await ask<SourcesReply>(check, down, 'SourcesReply', '/api/v1/sources')
+  assert.equal(idle.sources.find((s) => s.id === 'weather')!.retryAt, START + 10 * SEC)
+  down.viewer()
+  await down.advance(SEC)              // the replies are worked out once a second
   const { sources } = await ask<SourcesReply>(check, down, 'SourcesReply', '/api/v1/sources')
   assert.deepEqual(sources.map((s) => [s.id, s.state]).sort(), [['sample-feed', 'off'], ['weather', 'failing']])
   const failing = sources.find((s) => s.id === 'weather')!

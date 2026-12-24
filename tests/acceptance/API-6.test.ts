@@ -117,6 +117,7 @@ acceptance('API-6', 'npm start serves the Cesium that is installed', { samples: 
 acceptance('API-6', 'a stream over the network is compressed for the client that can read it', { samples: 1 }, async (check) => {
   const app = await createTestApp({ sources: [scenarioSource(createScenario('rush', 11, PACK, { startMs: START }))] })
   check.after(() => app.close())
+  app.viewer()                         // the first page to open makes the server ask at once, and that must be over
   await app.advance(5 * SEC)
   const { port } = await app.listen()
   let connected = 0

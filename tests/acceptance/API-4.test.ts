@@ -285,7 +285,10 @@ acceptance('API-4', 'no reply and no log line says where data comes from, where 
     },
   })
   const viewer = app.viewer(), said: [string, string][] = []
-  const words = [...Object.values(HIDDEN), root, dir, repositoryRoot]
+  // The words of a provider or a plugin may be in the log, where they help to find a fault. In a reply they may not
+  // (SPEC.md section 8). An address, a secret or a path inside them may be in neither.
+  const nowhere = [HIDDEN.provider, HIDDEN.query, HIDDEN.routes, HIDDEN.secret, HIDDEN.disk, root, dir, repositoryRoot]
+  const notInReplies = [...nowhere, HIDDEN.header, HIDDEN.theirWords, HIDDEN.ourWords]
   const listen = async (when: string): Promise<void> => {
     const targets = [...ADDRESSES.filter((a) => !a.endsWith('stream')), '/', '/nothing.html', '/link.txt', '/%', '/api/v1/nothing', '/api/v1/flights/icao:ffffff', '/api/v1/history?from=1']
     for (const target of targets) {
@@ -306,10 +309,11 @@ acceptance('API-4', 'no reply and no log line says where data comes from, where 
   diskFull = true
   await app.advance(2 * MIN + 5 * SEC)
   await listen('with a full disk')
-  said.push(['the stream', JSON.stringify(viewer.messages)], ...app.log.map((line, i): [string, string] => [`log line ${i}`, line]))
+  said.push(['the stream', JSON.stringify(viewer.messages)])
   assert.ok(app.log.length > 0, 'something was logged')
   assert.ok(viewer.messages.some((m) => JSON.stringify(m).includes('a00100')), 'and data came through')
-  for (const [where, text] of said) {
+  const looked = (list: [string, string][], words: string[]): [string, string, string[]][] => list.map(([where, text]) => [where, text, words])
+  for (const [where, text, words] of [...looked(said, notInReplies), ...looked(app.log.map((line, i) => [`log line ${i}`, line]), nowhere)]) {
     // Without case and with JSON's own escapes undone, so that a disguise does not count as removal.
     const plain = text.replaceAll('\\/', '/').toLowerCase()
     for (const word of words) assert.ok(!plain.includes(word.toLowerCase()), `${where} has "${word}": ${text.slice(Math.max(0, plain.indexOf(word.toLowerCase()) - 80), plain.indexOf(word.toLowerCase()) + 80)}`)
@@ -334,6 +338,21 @@ acceptance('API-4', 'a fault in the server is told as one plain sentence', { sam
     for (const word of Object.values(HIDDEN)) assert.ok(!text.includes(word), `${target}: ${text}`)
     check.sample()
   }
+})
+
+acceptance('API-4', 'a fault in the server while it handles traffic is logged without a folder', { samples: 1 }, async (check) => {
+  const app = await open(check, { sources: [plane().source] })
+  let broken = false
+  check.after(app.openStream({
+    // The first page to open makes the server ask at once, so the first change it sends comes from handling an answer.
+    send() { if (broken) { broken = false; throw new Error(`${HIDDEN.ourWords}, open '${HIDDEN.disk}/x'`) } },
+    behindBytes: () => 0, close: () => {},
+  }))
+  broken = true
+  await app.advance(2 * SEC)
+  assert.ok(!broken && app.log.length > 0, 'the fault happened, and was logged')
+  for (const line of app.log) for (const word of [HIDDEN.disk, repositoryRoot]) assert.ok(!line.includes(word), `the log names a folder: ${line.slice(0, 300)}`)
+  check.sample()
 })
 
 acceptance('API-4', 'the page policy lets the page reach this server and its map, and nothing else', { samples: 5 }, async (check) => {
