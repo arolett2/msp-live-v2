@@ -13,6 +13,7 @@ import type { FileRun } from './acceptance-run.ts'
 import { makeCleanClone } from './clean-clone.ts'
 import { dueRows, format, isProven, judge, oneLine, parityRows, registryProblems, specIds } from './verify-rules.ts'
 import type { Line } from './verify-rules.ts'
+import { takeTurn } from './dev/take-turns.ts'
 
 const COMMANDS: Command[] = ['verify', 'verify:private', 'verify:perf', 'verify:install']
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -39,6 +40,7 @@ function options(): { command: Command; through: number; only: string[] | undefi
   return { command, through: Number(values.through ?? LAST_STEP), only }
 }
 const { command, through, only } = options()
+if (!only) await takeTurn(root, console.log)
 
 // ---- 1. the lists, the types and the unit tests
 const lists = {
