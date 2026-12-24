@@ -5,6 +5,7 @@
   "name": "Bombardier CRJ900",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "CRJ9",
@@ -22,17 +23,17 @@
   "wheels": [
     {
       "at": [
-        -2,
+        -2.055,
         0,
-        -2.5
+        -2.7
       ],
       "main": true
     },
     {
       "at": [
-        2,
+        2.055,
         0,
-        -2.5
+        -2.7
       ],
       "main": true
     },
@@ -40,36 +41,36 @@
       "at": [
         0,
         0,
-        14.8
+        14.6
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      11.741,
-      1.763,
-      -4.42
+      11.967,
+      1.944,
+      -4.742
     ],
     "rightWing": [
-      -11.741,
-      1.763,
-      -4.42
+      -11.967,
+      1.944,
+      -4.742
     ],
     "tail": [
       0,
-      3.016,
-      -18
+      2.995,
+      -17.5
     ],
     "beacon": [
       0,
-      3.69,
-      -0.5
+      3.91,
+      1.724
     ],
     "landing": [
       0,
-      1,
-      15.4
+      1.3,
+      15
     ]
   },
   "credit": "Made for this project by tools/build-models",

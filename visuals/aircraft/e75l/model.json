@@ -5,6 +5,7 @@
   "name": "Embraer 175 (long wing)",
   "priority": -100,
   "file": "model.glb",
+  "farFile": "far.glb",
   "draws": [
     {
       "type": "E75L",
@@ -36,7 +37,7 @@
       "at": [
         -2.6,
         0,
-        -2.16
+        1.04
       ],
       "main": true
     },
@@ -44,7 +45,7 @@
       "at": [
         2.6,
         0,
-        -2.16
+        1.04
       ],
       "main": true
     },
@@ -52,36 +53,36 @@
       "at": [
         0,
         0,
-        12.34
+        12.44
       ],
       "main": false
     }
   ],
   "lights": {
     "leftWing": [
-      14.011,
-      2.814,
-      -3.617
+      13.202,
+      3.166,
+      -1.128
     ],
     "rightWing": [
-      -14.011,
-      2.814,
-      -3.617
+      -13.202,
+      3.166,
+      -1.128
     ],
     "tail": [
       0,
-      3.907,
-      -15.74
+      3.725,
+      -15.84
     ],
     "beacon": [
       0,
-      4.65,
-      -0.16
+      4.75,
+      1.267
     ],
     "landing": [
       0,
-      1.02,
-      12.94
+      1.32,
+      12.84
     ]
   },
   "credit": "Made for this project by tools/build-models",

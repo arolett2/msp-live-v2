@@ -3,6 +3,8 @@
 import type { Vec3 } from '@msp-live/model'
 import { a320 } from './a320.ts'
 import { b737 } from './b737.ts'
+import { crj } from './crj.ts'
+import { FIRST_TIPS, WIDE_TIPS, e175 } from './ejet.ts'
 import { airliner } from './airliner.ts'
 import type { Airliner } from './airliner.ts'
 import { BELLY, DARK, Mesh, ROTOR, WHITE, WING, add, box, disc, fin, loft, nacelle, strut, sub, surface, tan, wheel, wings } from './parts.ts'
@@ -62,23 +64,6 @@ const a220 = (length: number, main: number, wheelbase: number, lastWindow: numbe
   tail: { lead: length - 8.3, height: 6.0, root: 5.9, tip: 2.3, sweep: 37, plane: { lead: length - 6.2, z: 0.12 }, planeSpan: 11.6, planeRoot: 3.2, planeTip: 1.2, planeSweep: 32 },
   gear: { main, nose: main - wheelbase, track: 6.7, mainR: 0.53, mainWidth: 0.37, noseR: 0.33, noseWidth: 0.22 },
   doors, windows: { from: 6.2, to: lastWindow, pitch: 0.55, width: 0.3, height: 0.42 },
-})
-interface Crj { length: number; span: number; main: number; wheelbase: number; engineStation: number; lastWindow: number; doors: Doors }
-const crj = ({ length, span, main, wheelbase, engineStation, lastWindow, doors }: Crj) => () => airliner({
-  length, span, width: 2.69, height: 2.69, belly: 0.95, nose: 'crj', noseLength: 5.4, tailLength: 6.4, tailUp: 0.45,
-  wing: { lead: main - 3.9, root: 4.6, tip: 1.05, sweep: 27, dihedral: 2.5, z: 0.3, tipStyle: 'canted', tipHeight: 1.25 },
-  engines: { station: engineStation, diameter: 1.45, length: 3.6, z: 0.42, gap: 0.42 },
-  tail: { lead: length - 7.0, height: 4.1, root: 4.5, tip: 3.1, sweep: 43, statusFrom: 0.3, plane: 'on top', planeSpan: 8.5, planeRoot: 2.3, planeTip: 1.1, planeSweep: 30, planeDihedral: -3 },
-  gear: { main, nose: main - wheelbase, track: 4.0, mainR: 0.43, mainWidth: 0.3, noseR: 0.3, noseWidth: 0.18 },
-  doors, windows: { from: 4.6, to: lastWindow, pitch: 0.508, width: 0.24, height: 0.3 },
-})
-const e175 = (span: number, tipStyle: 'ejet' | 'fence') => () => airliner({
-  length: 31.68, span, width: 3.01, height: 3.35, belly: 1.25, nose: 'ejet', noseLength: 4.6, tailLength: 6.6, tailUp: 0.5,
-  wing: { lead: 13, root: 5.2, tip: 1.3, sweep: 25, dihedral: 5, z: 0.4, tipStyle, tipHeight: 2.0 },
-  engines: { x: [4.35], diameter: 1.55, length: 3.4, clear: 0.5, forward: 2.2 },
-  tail: { lead: 24.58, height: 5.2, root: 4.6, tip: 1.9, sweep: 38, plane: { lead: 26.28, z: 0.16 }, planeSpan: 10.0, planeRoot: 2.7, planeTip: 1.1, planeSweep: 31 },
-  gear: { main: 18.0, nose: 3.5, track: 5.2, mainR: 0.47, mainWidth: 0.33, noseR: 0.31, noseWidth: 0.2 },
-  doors: [[3.7, 0.86, 1.83], [13.9, 0.51, 0.92], [27.6, 0.76, 1.65]], windows: { from: 5.3, to: 26.6, pitch: 0.55, width: 0.28, height: 0.38 },
 })
 const b744 = () => airliner({
   length: 70.66, span: 64.44, width: 6.5, height: 7.0, belly: 2.6, nose: 'wide', noseLength: 9.5, tailLength: 15, tailUp: 0.4, hump: { to: 26, height: 2.3 },
@@ -251,10 +236,10 @@ export const BUNDLED: Bundled[] = [
   { id: 'a339', type: 'A339', build: a330(true, true) },
   { id: 'bcs1', type: 'BCS1', build: a220(35.0, 17.6, 12.9, 29.4, [[4.9, 0.81, 1.83], [30.9, 0.76, 1.68]]) },
   { id: 'bcs3', type: 'BCS3', build: a220(38.7, 19.8, 14.835, 33.1, [[4.9, 0.81, 1.83], [17.4, 0.51, 0.97], [34.6, 0.76, 1.68]]) },
-  { id: 'crj7', type: 'CRJ7', relatives: ['CRJ1', 'CRJ2'], build: crj({ length: 32.5, span: 23.2, main: 18.5, wheelbase: 14.8, engineStation: 22.6, lastWindow: 23.5, doors: [[3.6, 0.86, 1.7], [12.4, 0.51, 0.92], [24.6, 0.6, 1.2]] }) },
-  { id: 'crj9', type: 'CRJ9', relatives: ['CRJX'], build: crj({ length: 36.2, span: 24.9, main: 20.6, wheelbase: 17.3, engineStation: 26.2, lastWindow: 27.4, doors: [[3.6, 0.86, 1.7], [14.0, 0.51, 0.92], [14.8, 0.51, 0.92], [28.3, 0.6, 1.2]] }) },
-  { id: 'e75s', type: 'E75S', relatives: ['E170'], build: e175(26.0, 'fence') },
-  { id: 'e75l', type: 'E75L', relatives: ['E190', 'E195', 'E290', 'E295'], build: e175(28.7, 'ejet') },
+  { id: 'crj7', type: 'CRJ7', relatives: ['CRJ1', 'CRJ2'], build: crj({ length: 32.5, span: 23.2, main: 18.5, engine: 21.5, exits: [16.9] }) },
+  { id: 'crj9', type: 'CRJ9', relatives: ['CRJX'], build: crj({ length: 36.2, span: 24.9, main: 20.8, engine: 25.2, exits: [18.3, 19.1] }) },
+  { id: 'e75s', type: 'E75S', relatives: ['E170'], build: e175(26, FIRST_TIPS) },
+  { id: 'e75l', type: 'E75L', relatives: ['E190', 'E195', 'E290', 'E295'], build: e175(28.7, WIDE_TIPS) },
   { id: 'b744', type: 'B744', relatives: ['B748'], build: b744 },
   { id: 'narrowbody', generic: 'narrowbody', name: 'Two-engined airliner', build: narrowbody },
   { id: 'widebody', generic: 'widebody', name: 'Two-engined wide airliner', build: widebody },
