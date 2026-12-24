@@ -1,0 +1,12 @@
+diff --git a/airports/testfield/airport.json b/airports/testfield/airport.json
+index afb6055..00ebd30 100644
+--- a/airports/testfield/airport.json
++++ b/airports/testfield/airport.json
+@@ -69,7 +69,6 @@
+   "defaultMap": "plain",
+   "licences": [
+     { "file": "airport.json", "origin": "Invented for the tests of this project. The airport does not exist", "licence": "MIT" },
+-    { "file": "geometry.json", "origin": "Invented for the tests of this project. The airport does not exist", "licence": "MIT" },
+     { "file": "status.json", "origin": "Invented for the tests of this project. The airport does not exist", "licence": "MIT" }
+   ]
+ }
