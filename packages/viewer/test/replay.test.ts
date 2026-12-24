@@ -81,6 +81,15 @@ test('the playhead moves at each speed, fetches ahead, crosses the edge of a pie
   assert.deepEqual([one.state?.at, one.state?.playing, one.state?.atEnd], [TO - 30 * MIN, true, false])
 })
 
+test('just after the edge of a piece the last frame of the piece before it is on screen', async () => {
+  const late = frames.map((frame) => ({ ...frame, t: frame.t + 4 * SEC })), { replay, callsign } = make({ recorded: late })
+  await replay.open()
+  const edge = FROM + 25 * MIN         // half past: the next frame comes 4 s later
+  replay.seek(edge + 2 * SEC)
+  await settle()
+  assert.equal(callsign(), 'M24')
+})
+
 test('a seek gives the two minutes before it to the trails, apart from the store', async () => {
   const one = make(), told: unknown[] = []
   await one.replay.open({ playing: false })

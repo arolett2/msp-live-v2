@@ -85,6 +85,8 @@ export function startStatus({ store, clock, shown, openReplay, opening }: Status
     speak()
     draw()                             // a replay must not look live for a quarter of a second
   })
+  let madeUp = store.state.live?.simulated
+  store.on('traffic', () => { if (madeUp !== (madeUp = store.state.live?.simulated)) draw() }) // and made-up traffic never real
   const refresh = (): void => {
     draw()
     clock.setTimer(refresh, REFRESH_MS)

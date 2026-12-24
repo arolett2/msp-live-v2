@@ -18,8 +18,8 @@ const FLEET: Mover[] = [
 const GOES: Mover = { id: hex(8), callsign: 'GOES8', typeCode: 'A320', category: 'A3', eastM: 9000, northM: 9000, track: 0, kt: 200, heightFt: 8000 }
 const COMES: Mover = { ...GOES, id: hex(9), callsign: 'COMES9', eastM: 12_000 }
 
-// More than 5 s hidden: jump. Both sides of that limit, and the two times the spec names.
-const HIDDEN = [{ ms: 3_000, jumps: false }, { ms: 4_500, jumps: false }, { ms: 6_000, jumps: true }, { ms: 60_000, jumps: true }]
+// More than 5 s hidden: jump. Both sides of that limit, the two times the spec names, and a short one after a long one.
+const HIDDEN = [{ ms: 3_000, jumps: false }, { ms: 4_500, jumps: false }, { ms: 6_000, jumps: true }, { ms: 60_000, jumps: true }, { ms: 3_000, jumps: false }]
 
 acceptance('VIEW-15', 'after a hidden tab aircraft glide, or after more than 5 s jump, to where they are', { browser: true, samples: HIDDEN.length * (FLEET.length + 1), timeoutMs: 170_000 }, async (check) => {
   let moves = 0, changed = false        // how often they were moved aside; whether one has left and one has come

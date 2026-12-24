@@ -213,6 +213,8 @@ const LIT: Lit[] = [
   { name: 'fast on the ground', craft: { ...base, aircraftId: craftId(4), eastM: -900, northM: 200, heightM: 0, ground: true, speedKt: 55, trackDeg: 300 }, rule: () => true },
   { name: 'slow on the ground', craft: { ...base, aircraftId: craftId(5), eastM: 900, northM: -400, heightM: 0, ground: true, speedKt: 25, trackDeg: 120 }, rule: () => false },
   { name: 'helicopter', craft: { typeCode: 'EC35', category: 'A7', aircraftId: craftId(6), eastM: -5000, northM: -5000, heightM: 500, speedKt: 80, trackDeg: 200, climbFpm: -500 }, rule: () => true },
+  // Last, for the parts below take the others by their place.
+  { name: 'sinking a little', craft: { ...base, typeCode: 'C172', category: 'A1', aircraftId: craftId(8), eastM: -15_000, northM: -6000, heightM: 700, speedKt: 100, trackDeg: 200, climbFpm: -200 }, rule: (f) => { assert.ok(!['arriving', 'departing'].includes(f.role.value), `it passes: ${f.role.value}`); return false } },
 ]
 /** What is lit every 10 ms, and for how long. */
 const flashes = (stage: Stage, id: AircraftId, ms: number) => stage.run(async (t, [id, ms]) => {

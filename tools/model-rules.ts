@@ -88,7 +88,7 @@ export function guessModel(facts: GlbFacts, type: string, catalog: Catalog): Gue
   const { unit = UNITS[0]!, length } = best, [metresPerUnit, unitName] = unit
   const noseAxis: Axes['noseAxis'] = best.wheels?.nose === -1 ? (best.noseAxis === '+z' ? '-z' : '-x') : best.noseAxis, axes: Axes = { noseAxis, metresPerUnit }
 
-  if (metresPerUnit !== 1) said.push(`The file seems to be in ${unitName}: its length is ${show(length)}, which would be ${show(length)} metres. Written down as metresPerUnit ${metresPerUnit}.`)
+  if (metresPerUnit !== 1) said.push(`The file seems to be in ${unitName}: its length is ${show(length)}, too much or too little for metres. Written down as metresPerUnit ${metresPerUnit}.`)
   const box = boxOf(facts, axes), size = sizeOf(box), sizeM = { length: round(size.length), span: round(size.span) }
   said.push(`Measured: ${show(size.length)} m long, ${show(size.span)} m from wing tip to wing tip, ${facts.triangles.toLocaleString('en-US')} triangles.`)
   said.push(best.wheels ? `The nose points to ${noseAxis}: the wheel that stands alone is there.`

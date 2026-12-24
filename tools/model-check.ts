@@ -15,17 +15,22 @@ function options(): { root?: string } {
     process.exit(1)
   }
 }
+type Origin = 'public' | 'private'
+type Found = { origin: Origin } & ReturnType<typeof findVisuals>
 const root = resolve(options().root ?? fileURLToPath(new URL('../', import.meta.url)))
 const dirs = { public: join(root, 'visuals'), private: join(root, 'plugins/visuals') }
-const { models, maps, problems } = findVisuals([{ dir: dirs.public, origin: 'public' }, { dir: dirs.private, origin: 'private' }])
+// One in plugins/ may have the name of a public one.
+const nameOf = (origin: Origin, item: string): string => `${origin === 'private' ? 'plugins/visuals/' : ''}${item}`
+const [open, own] = (['public', 'private'] as const).map((origin) => ({ origin, ...findVisuals([{ dir: dirs[origin], origin }]) })) as [Found, Found]
+const models = [...open.models, ...own.models], maps = [...open.maps, ...own.maps]
 const catalog = createCatalog(models.flatMap((model) => model.catalog ?? []))
 
-const found = [...problems.map(({ kind, id, severity, message }) => ({ item: `${kind}/${id}`, severity, message }))]
+const found = [open, own].flatMap(({ origin, problems }) => problems.map(({ kind, id, severity, message }) => ({ item: nameOf(origin, `${kind}/${id}`), severity, message })))
 for (const model of models) {
   const facts = readGlb(readFileSync(join(dirs[model.origin], 'aircraft', model.id, model.file)))
-  for (const problem of checkModelFile(model, facts, catalog)) found.push({ item: `aircraft/${model.id}`, ...problem })
+  for (const problem of checkModelFile(model, facts, catalog)) found.push({ item: nameOf(model.origin, `aircraft/${model.id}`), ...problem })
 }
-const items = [...new Set([...models.map(({ id }) => `aircraft/${id}`), ...maps.map(({ id }) => `map/${id}`), ...found.map(({ item }) => item)])].sort()
+const items = [...new Set([...models.map(({ id, origin }) => nameOf(origin, `aircraft/${id}`)), ...maps.map(({ id, origin }) => nameOf(origin, `map/${id}`)), ...found.map(({ item }) => item)])].sort()
 for (const item of items) {
   const mine = found.filter((one) => one.item === item)
   console.log(mine.length === 0 ? `${item}: good` : mine.map(({ severity, message }) => `${item}: ${severity}: ${message}.`).join('\n'))

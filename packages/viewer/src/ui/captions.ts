@@ -54,13 +54,23 @@ export function createCaptions(): Captions {
       if (!words || key === drawn) return
       drawn = key
       third.classList.toggle('big', words.big === true)
-      setText(title, words.title)
-      if (typeof words.sub === 'string') return setText(sub, words.sub)
-      sub.replaceChildren(...(Object.entries(words.sub) as [PartName, string][]).flatMap(([part, text], i) => {
+      const joined = (nodes: Node[]): (Node | string)[] => nodes.flatMap((node, i) => i > 0 ? [' · ', node] : [node])
+      if (typeof words.sub === 'string') {
+        setText(title, words.title)
+        sub.replaceChildren(...joined(words.sub.split(' · ').map((text) => {
+          const [, count, rest] = /^([↓↑•→] \d+)(.*)$/.exec(text) ?? [], span = make('span', '', rest ?? text)
+          if (count) span.prepend(make('b', '', count))
+          return span
+        })))
+        return
+      }
+      const { airline, ...parts } = words.sub, partOf = ([part, text]: [string, string]): HTMLElement => {
         const span = make('span', '', text)
         span.dataset['part'] = part
-        return i > 0 ? [' · ', span] : [span]
-      }))
+        return span
+      }
+      title.replaceChildren(...joined([make('span', '', words.title), ...(airline ? [partOf(['airline', airline])] : [])]))
+      sub.replaceChildren(...joined(Object.entries(parts).map(partOf)))
     },
     caption: (text) => say(byId('caption'), text),
     inset: (text) => say(byId('shotInset'), text),

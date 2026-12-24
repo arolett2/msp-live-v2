@@ -46,7 +46,7 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
   let read = 0, sawAge = false
   const reads = (seen: Overlay): void => {
     const { title, parts, now } = seen
-    assert.match(title, /DAL1234/)
+    assert.match(title, /^DAL1234 · Sample Air$/)
     const truth = truthAt(now)
     assert.deepEqual([parts['airline'], parts['type'], parts['route']], ['Sample Air', 'A321', 'SEA → MSP'])
     assert.match(parts['runway'] ?? '', /\b30L\b/)
@@ -79,15 +79,17 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
 
   // ---- the rest of the film
   await watch(page, HERO)
+  let taxiLines = 0                   // unlike the rings and centrelines, they stay in a filmed shot
   const context2: { shot: string; placed: Awaited<ReturnType<typeof placed>> }[] = [], insets = new Map<string, string>()
   const rest = await follow(page, 230_000, {
     frameMs: 1000 / 30,
     at: async (seen, { shot, ended }) => {
       if (ended || seen.shot !== shot) return
       insets.set(shot, seen.inset)
-      if (context2.filter((one) => one.shot === shot).length < 2) { context2.push({ shot, placed: await placed(page) }); await isClean(page, seen); check.sample() }
+      if (context2.filter((one) => one.shot === shot).length < 2) { context2.push({ shot, placed: await placed(page) }); if (await on(page, (t) => t.placed('taxi-line').some((one) => one.shown))) taxiLines++; await isClean(page, seen); check.sample() }
     },
   })
+  assert.ok(taxiLines > 0, 'taxi lines stay on in the close shots')
   const frames: FrameSeen[] = [...inChase, ...(await watched(page)).filter(({ ended }) => !ended)], ended = ends(rest, 'finished')
 
   await check.row('P-H02', () => {

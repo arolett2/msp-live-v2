@@ -121,18 +121,23 @@ function start({ pack, map, serverNow }: AirportReply): void {
     return known && lengthM !== undefined && spanM !== undefined ? { type, lengthM, spanM } : {}
   }
 
+  /** As model:check has it. */
+  const isFar = (own: ReturnType<typeof sizeOf>, real: ReturnType<typeof realSize>): boolean =>
+    (['lengthM', 'spanM'] as const).some((key) => own[key] !== undefined && real[key] !== undefined && Math.abs(own[key] / real[key] - 1) > 0.1)
+
   function showState(): void {
     const note = byId('modelState'), state = !coming ? 'ready' : coming.failed ? 'failed' : 'loading'
     note.hidden = state === 'ready'
     if (!chosen) return
-    buttons.querySelector<HTMLElement>(`[data-model="${CSS.escape(chosen.id)}"]`)!.dataset.state = state
+    const { id, origin } = chosen // one in plugins/ may have the name of a public one
+    buttons.querySelector<HTMLElement>(`[data-model="${CSS.escape(id)}"][data-origin=${origin}]`)!.dataset.state = state
     setText(note, state === 'loading' ? `Loading ${chosen.name}…` : `${chosen.name} cannot be loaded. The browser's console says why.`)
   }
 
   function choose(model: UsableModel | undefined): void {
     chosen = model
     if (model?.baseUrl !== (coming?.model ?? drawn?.from)?.baseUrl || coming?.failed) want(model)
-    for (const button of buttons.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.model === model?.id))
+    for (const button of buttons.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.model === model?.id && button.dataset.origin === model?.origin))
     showState()
     describe(model)
   }
@@ -148,7 +153,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
 
       const own = sizeOf(model), real = realSize(model), metres = (value: number): string => value.toFixed(1)
       const say = ({ lengthM, spanM }: typeof own): string => (lengthM === undefined || spanM === undefined ? 'not known' : `${metres(lengthM)} m long, ${metres(spanM)} m from wing tip to wing tip`)
-      size.textContent = `This model: ${say(own)}, ${model.triangles.toLocaleString('en')} triangles.${real.type ? ` A real ${real.type}: ${say(real)}.` : ''}`
+      size.textContent = `This model: ${say(own)}, ${model.triangles.toLocaleString('en')} triangles.${real.type ? ` A real ${real.type}: ${say(real)}.` : ''}${isFar(own, real) ? ' It is stretched to that. Does the file show this aircraft at all?' : ''}`
       const { lengthM, spanM } = own
       for (const [key, value] of Object.entries({ lengthM, spanM, realLengthM: real.lengthM, realSpanM: real.spanM, triangles: model.triangles })) if (value !== undefined) size.dataset[key] = String(value)
 
@@ -172,13 +177,13 @@ function start({ pack, map, serverNow }: AirportReply): void {
   }
 
   function show({ aircraft, problems }: VisualsReply): void {
-    const focused = (document.activeElement as HTMLElement | null)?.dataset.model
+    const focused = (document.activeElement as HTMLElement | null)?.dataset
     buttons.replaceChildren(...aircraft.map((model) => {
       const button = make('button', '', model.name)
       Object.assign(button.dataset, { model: model.id, origin: model.origin })
       button.type = 'button'
       button.addEventListener('click', () => choose(model))
-      if (model.id === focused) queueMicrotask(() => button.focus())
+      if (model.id === focused?.model && model.origin === focused.origin) queueMicrotask(() => button.focus())
       return button
     }))
     byId('problems').replaceChildren(...problems.length === 0 ? [make('li', '', 'None')] : problems.map(({ kind, id, severity, message }) => {
@@ -186,7 +191,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
       Object.assign(item.dataset, { item: id, kind, severity })
       return item
     }))
-    choose(aircraft.find(({ id }) => id === chosen?.id) ?? aircraft[0])
+    choose(aircraft.find(({ id, origin }) => id === chosen?.id && origin === chosen.origin) ?? aircraft[0])
   }
 
   // ---------------------------------------------------------------- the server

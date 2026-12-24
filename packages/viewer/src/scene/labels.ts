@@ -41,7 +41,7 @@ const STYLES: Record<LabelKind, Style> = {
   ring: style(20, 700, '#e8eef6', 'rgba(12,16,22,0.55)', [8, 3], Infinity, 12_000),
   gate: style(20, 700, '#d8ecff', 'rgba(12,16,22,0.72)', [8, 3], 900),
 }
-const KINDS = Object.keys(STYLES) as LabelKind[]
+const KINDS = Object.keys(STYLES) as LabelKind[], COLOURED: LabelKind[] = ['badge', 'runway', 'taxiway']
 const SELECTED = Color.fromCssColorString('#ffd84a')
 const fontOf = ({ weight, px }: Style): string => `${weight} ${px}px -apple-system, system-ui, "Segoe UI", sans-serif`
 
@@ -150,7 +150,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
 
   // ---------------------------------------------------------------- drawing
 
-  // Dimmer at night, so that labels do not glare against a dark scene.
+  // Dimmer at night, so that labels do not glare against a dark scene. Signs are read by their colour, so they dim less.
   const dim = (css: string, by: number, alphaBy: number) => {
     const day = Color.fromCssColorString(css)
     return (night: number): Color => {
@@ -158,7 +158,7 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
       return new Color(day.red * k, day.green * k, day.blue * k, day.alpha * (1 - alphaBy * night))
     }
   }
-  const dimmed = new Map(KINDS.map((kind) => [kind, { text: dim(STYLES[kind].text, 0.18, 0), pill: dim(STYLES[kind].pill, 0.45, 0.15) }]))
+  const dimmed = new Map(KINDS.map((kind) => [kind, { text: dim(STYLES[kind].text, 0.18, 0), pill: COLOURED.includes(kind) ? dim(STYLES[kind].pill, 0.15, 0) : dim(STYLES[kind].pill, 0.45, 0.15) }]))
   let night = -1, colours = new Map<LabelKind, { text: Color; pill: Color }>()
 
   function draw({ key, kind, label }: Drawn, realNow: number, fade = 1, text = colours.get(kind)!.text): void {
