@@ -141,9 +141,9 @@ export function checkModelFile(model: AircraftModel, facts: GlbFacts, catalog: C
   if (!wanted) warn(`its size is not known. It is ${show(length)} m long and ${show(span)} m wide: write that down as sizeM`)
   else if (far(length, wanted.length, 0.05) || far(span, wanted.span, 0.05)) {
     const unit = unitOf(length, wanted.length)
-    const why = unit ? ` It seems to be in ${unit[1]}: ${unit[0] === 1 ? 'take metresPerUnit away' : `metresPerUnit should be ${round((model.metresPerUnit ?? 1) * unit[0], 6)}`}.`
-      : !far(length, wanted.span, 0.05) && !far(span, wanted.length, 0.05) ? ' It seems to lie across: change noseAxis.' : ''
-    warn(`the file is ${show(length)} m long and ${show(span)} m wide, but ${sizeM ? 'sizeM says' : `a real ${exact!.type} is`} ${show(wanted.length)} by ${show(wanted.span)} m. It will be drawn at the wrong size.${why}`)
+    const why = unit ? `. It seems to be in ${unit[1]}: ${unit[0] === 1 ? 'take metresPerUnit away' : `metresPerUnit should be ${round((model.metresPerUnit ?? 1) * unit[0], 6)}`}`
+      : !far(length, wanted.span, 0.05) && !far(span, wanted.length, 0.05) ? '. It seems to lie across: change noseAxis' : ''
+    warn(`the file is ${show(length)} m long and ${show(span)} m wide, but ${sizeM ? 'sizeM says' : `a real ${exact!.type} is`} ${show(wanted.length)} by ${show(wanted.span)} m. It will be drawn at the wrong size${why}`)
   } else if (sizeM && real && (far(sizeM.length, real.length, 0.1) || far(sizeM.span, real.span, 0.1))) {
     warn(`it is ${show(sizeM.length)} by ${show(sizeM.span)} m, and a real ${exact!.type} is ${show(real.length)} by ${show(real.span)} m. It will be stretched to that`)
   }
