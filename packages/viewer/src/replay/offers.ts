@@ -38,6 +38,7 @@ export function chipButtonWords({ kind, button }: QuietOffer, { pack: { timeZone
 export interface ReplayActions {
   open(options?: OpenReplay): Promise<void>
   toggle(): Promise<void>              // opens, or goes back to live
+  readonly opening: boolean            // asked for and not there yet: the server needs seconds to make a rush
 }
 export function createReplayActions({ store, replay, api, say }: {
   store: Pick<Store, 'state'>; replay: Pick<Replay, 'open' | 'close'>; api: Pick<Api, 'historyIndex'>
@@ -58,6 +59,7 @@ export function createReplayActions({ store, replay, api, say }: {
   }
   return {
     open,
+    get opening() { return opening },
     async toggle() {
       if (store.state.replay) replay.close()
       else await open()

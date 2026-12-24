@@ -168,7 +168,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startStatus({ store, clock, shown, openReplay: (options) => void replays.open(options) })
   startTimeline({ store, clock, replay })
   startHistoryIndex(parts)
-  parts.waits.push(() => (store.state.replay?.loading ? 'a piece of the recording' : undefined))
+  parts.waits.push(() => (replays.opening ? 'a replay that was asked for' : store.state.replay?.loading ? 'a piece of the recording' : undefined))
   startTypePicker(parts)
   startHelp({ store, memory })
   const viewNames = viewsOf(pack).map(({ name }) => name)
