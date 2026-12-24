@@ -1,7 +1,7 @@
 // The three cameras as the page has them: their buttons and keys, and the keys, clicks and wheel that end them.
 import { byId } from '../ui/elements.ts'
 import type { PageActions } from '../ui/keyboard.ts'
-import type { SessionInput } from './session.ts'
+import { HEARD, createEnding } from './ending.ts'
 import { createStudio } from './studio.ts'
 import type { Studio, StudioParts } from './studio.ts'
 import { createSubjectCamera } from './subject-camera.ts'
@@ -41,26 +41,22 @@ export function startCameras(parts: StudioParts): Cameras {
   }
 }
 
-// Before the listeners of the controls and the map. An event that ends a camera does nothing else, and neither does the rest of
-// the same click: it would select an aircraft, or take the focus.
+// Before the listeners of the controls and the map.
 function endByHand(studio: Studio): void {
   const hudToggle = byId('hudToggle'), scene = byId('scene')
-  let inEndingClick = false
-  const swallow = (event: Event): void => {
-    event.preventDefault()
-    event.stopImmediatePropagation()
+  const isSwallowed = createEnding({
+    get filming() { return studio.film !== undefined },
+    get restoring() { return studio.restoring },
+    handleInput: studio.handleInput,
+  })
+  for (const type of HEARD) {
+    addEventListener(type, (event) => {
+      const target = event.target as Node, { type, timeStamp } = event
+      const heard = { type, timeStamp, onMap: scene.contains(target), onHudToggle: hudToggle.contains(target) }
+      const more = event instanceof KeyboardEvent ? { key: event.key, repeat: event.repeat, withModifier: event.ctrlKey || event.altKey || event.metaKey } : { detail: (event as UIEvent).detail }
+      if (!isSwallowed({ ...heard, ...more })) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }, { capture: true, passive: false })
   }
-  const hear = (event: Event, input: SessionInput): boolean => {
-    const ends = studio.film !== undefined && !hudToggle.contains(event.target as Node) && studio.handleInput(input)
-    if (ends) swallow(event)
-    return ends
-  }
-  const onMap = ({ target }: Event): boolean => scene.contains(target as Node)
-  addEventListener('keydown', (event) => {
-    if (studio.film && event.repeat) return swallow(event) // held down, a key would start and end it by turns
-    hear(event, { kind: 'key', key: event.key, withModifier: event.ctrlKey || event.altKey || event.metaKey })
-  }, true)
-  addEventListener('pointerdown', (event) => { inEndingClick = hear(event, { kind: 'click', onMap: onMap(event) }) }, true)
-  addEventListener('wheel', (event) => { hear(event, { kind: 'wheel', onMap: onMap(event) }) }, { capture: true, passive: false })
-  for (const rest of ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) addEventListener(rest, (event) => { if (inEndingClick) swallow(event) }, true)
 }

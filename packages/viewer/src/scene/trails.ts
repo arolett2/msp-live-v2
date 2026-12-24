@@ -112,6 +112,7 @@ function create(scene: Scene, store: SceneStore) {
     update({ now }: LayerFrame): void {
       shownAt = now
       const { state: { ui: { layers, selected, hudHidden }, film, replay }, shown } = store, replaying = replay !== undefined
+      const withTrails = !film || (replaying && film.shot === 'timelapse') // an hour in 20 s: without them it is dots
       for (const [id, lines] of aircraft) if (!store.drawn.has(id)) remove(id, lines)
       for (const [id, pose] of store.drawn) {
         const flight = shown?.flights.get(id), visible = flight !== undefined && !hudHidden && store.isShown(id), points = store.trails.get(id)
@@ -119,7 +120,7 @@ function create(scene: Scene, store: SceneStore) {
         if (!lines) aircraft.set(id, lines = {})
 
         const colour = flight ? ROLE_COLOURS[flight.role.value] : ROLE_COLOURS.passing
-        if (visible && !film && points && points.length >= 2 && (layers.trails || id === selected) && (replaying || !pose.onSurface)) drawTrail(lines, points, colour, replaying)
+        if (visible && withTrails && points && points.length >= 2 && (layers.trails || id === selected) && (replaying || !pose.onSurface)) drawTrail(lines, points, colour, replaying)
         else if (lines.trail) removeTrail(lines)
 
         if (visible && !film && layers.stems && !pose.onSurface && pose.trackingHeightM > STEM.fromM) drawStem(lines, pose)

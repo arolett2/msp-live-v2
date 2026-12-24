@@ -82,6 +82,9 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `scene/airport-shapes.ts` | Places and outlines of the drawn airport from the pack (pure) | `js/airport.js`, `js/night.js` |
 | `scene/pick.ts` | Hover and click | `js/main.js:51-100` |
 | `camera/pose.ts`, `camera/session.ts` | Camera units; save and restore round every camera | `js/demo/takeoff.js:74-103`, `js/demo/tour.js:62-90` |
+| `camera/studio.ts` | One film at a time: cuts, captions, record; what is remembered and how it is put back | `js/demo/tour.js:62-90` |
+| `camera/cameras.ts`, `camera/ending.ts` | Buttons and keys of the cameras; which key, click or wheel ends one, and swallowing the rest of that gesture | the same |
+| `camera/subject-camera.ts` | What Arrival and Takeoff share: choice, offers, waiting, replays of their own | `js/demo/chase.js`, `takeoff.js` |
 | `camera/views.ts` | View list, the next Close-up, how far a view is | `js/camera.js`, `js/ui/compass.js` |
 | `camera/move.ts`, `camera/path.ts` | Moves the camera for views, Follow, Close-up, Fly to, compass and zoom; the pure paths of its flights | `js/camera.js` |
 | `camera/shots.ts` | Moves the camera for a shot | `js/demo/shots.js` |
@@ -192,7 +195,7 @@ When things show:
 | Centrelines | Hidden in close shots and with the HUD |
 | Glow | Runways in use; hidden below 450 m camera height and in Arrival Cam |
 | Outline and ring | Not with the HUD hidden. A camera's subject has no outline |
-| Trails and stems | In the air only. A selected aircraft's trail shows with the switch off. None while a camera runs |
+| Trails and stems | In the air only. A selected aircraft's trail shows with the switch off. None while a camera runs, except the trails of the replay in the Tour's time-lapse |
 | Aircraft labels while a camera runs | The subject, and airborne arrivals and departures. In close shots the others only if drawn as a model; the subject's own is hidden once it covers over 90 px |
 
 `CesiumPrivate` hides every private part. Each function checks at start that what it needs exists and names it if not, so
@@ -212,7 +215,7 @@ Arrival, Takeoff and Tour each have a pure rules file and a runner. The runner a
 - If one camera replaces another, the first snapshot is kept.
 - `end('finished')` for the Tour goes to the pack's first view instead. Everything else is still restored.
 - `handleInput` sees keys, clicks and wheel before anything else. If it returns true the event is over, so the click that
-  ends a camera selects nothing.
+  ends a camera selects nothing. The rest of the same click, key or turn of the wheel is swallowed too (`ending.ts`).
 - `film.subject` lets motion coast (arrivals only). When the server drops that aircraft, motion keeps it up to 45 s, and
   the runner uses the last `Flight` it had. It is not in the list or the counts.
 - **The picture's centre.** While `film` is set the free area is the whole canvas and the shift is 0, because the controls are

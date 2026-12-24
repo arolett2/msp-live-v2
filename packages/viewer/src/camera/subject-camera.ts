@@ -80,7 +80,12 @@ export function createSubjectCamera(parts: CameraParts, rules: SubjectCameraRule
     starting()
     return studio.begin(rules.camera, { letterbox: false, ...options })
   }
-  const roll = (film: Film, choice: Choice): void => { if (!film.over) film.run(rules.run(film, choice, parts)) }
+  const roll = (film: Film, choice: Choice): void => {
+    if (film.over) return
+    film.run(rules.run(film, choice, parts))
+    // Gone since it was chosen. A film of nobody would never end.
+    if (!film.subject) film.finish('nothing-shown', rules.nobody(store, shown.now()), SAID_MS)
+  }
 
   async function filmReplay(options: OpenReplay, only: AircraftId | undefined, until: Ms): Promise<void> {
     const film = await begin() // it remembers what was there before the replay opens
@@ -95,7 +100,8 @@ export function createSubjectCamera(parts: CameraParts, rules: SubjectCameraRule
         lookIn = LOOK_MS
         const choice = choose(only === undefined ? { freely: true } : { only })
         if (choice) roll(film, choice)
-        else if (waited >= GIVES_UP_MS && now >= until) nothing()
+        // Its clock stands still at its end, which may be before `until`.
+        else if (waited >= GIVES_UP_MS && (now >= until || store.state.replay?.atEnd)) nothing()
       },
       words: () => undefined,
     })
@@ -138,6 +144,8 @@ export function createSubjectCamera(parts: CameraParts, rules: SubjectCameraRule
     async toggle() {
       if (waiting) return stopWaiting()
       starting()
+      // Until then the last film's replay may be on screen, and whom it shows is not here to be filmed.
+      if (studio.restoring) await studio.settled()
       const { film } = studio
       if (film && store.state.film?.camera === rules.camera) return film.end('left')
       let choice = film?.inOwnReplay ? undefined : best()
@@ -149,6 +157,7 @@ export function createSubjectCamera(parts: CameraParts, rules: SubjectCameraRule
       else offer()
     },
     async filmClip() {
+      if (studio.restoring) await studio.settled()
       const before = replay.place(), flight = before?.flight
       if (!flight || store.state.film) return false
       replay.setRate(1)

@@ -153,6 +153,18 @@ ENG-6P does not excuse them.
 | C-115 | A row of the list does not tell a screen reader whether the aircraft arrives or departs; the page says it by a symbol and a colour | The group is the row's description. Its name is as before | The list is ordered by group | None |
 | C-116 | An aircraft that taxis out loses its gate and route as soon as the listing says "Departed" | It keeps them for as long as no other row fits it | The airport writes "Departed" at pushback, as the first evening with real data showed | RES-3 |
 | C-117 | By day, or once an aircraft is hidden, putting out its lights fails if its landing light had been lit, and the 3D picture stops for good | Each light is put out by itself | A number kept among the lights was treated as a light | None; read in the old code |
+| C-118 | The camera beside the threshold begins with the wide lens and visibly zooms in after the cut | Its lens is right from the cut on, and follows slowly from there | A cut hides the change of lens | Unit test `shots.test.ts`; P-H20 in CAM-1 |
+| C-119 | Arrival Cam never lets go of an arrival that went around | More than 2 nm past the threshold and still flying, the film ends and claims no landing | It waited only for a rollout | Unit test `arrival.test.ts`. The card "went around" has none |
+| C-120 | Shift, on its way to a capital U, ends the Tour | Shift alone is ignored | `U` hides the HUD during cameras too | Unit test `session.test.ts` |
+| C-121 | A key held down starts and ends a camera by turns | It ends it once. Until it is let go it does nothing else either | One press is one wish | Unit test `ending.test.ts` |
+| C-122 | When a recording ends while a camera films in it, its clock stops and with it every time limit, so the film stays until someone leaves it | The film ends: finished if there was enough to see, else lost. A replay whose aircraft has not appeared by then is given up too, after 15 s | Nothing more will come | Unit tests `takeoff.test.ts` and `run-cameras.test.ts`. Read in the old code |
+| C-123 | "DAL1 is climb seen after the roll." is said of a selected aircraft that has left | "DAL1 is already climbing away." | The words of the engine do not follow "is" | Unit test `takeoff.test.ts` |
+| C-124 | The Tour goes on saying "X on final" after it has landed, gone around or been lost | It says what the aircraft does now | A false claim about traffic | Unit test `tour.test.ts` |
+| C-125 | The Tour calls a recorded arrival "earlier tonight" at any time of day | "recorded earlier" | False by day | Unit test `tour.test.ts` |
+| C-126 | The Tour counts ground vehicles as aircraft in range | It does not | False | Unit test `tour.test.ts` |
+| C-127 | The Tour says "Quiet skies right now" whenever it finds nobody to film, also with arrivals about, or before any data has come | Only when it is quiet. Without data it says that it waits for traffic | A false claim about traffic | Unit test `tour.test.ts` |
+| C-128 | The Tour picks a parked aircraft that the filters hide | It obeys them | Section 9: automatic choices obey the filters | Unit test `tour.test.ts` |
+| C-129 | The Tour opens a recorded arrival 100 s before the landing even if the aircraft is not in the recording yet, and then gives up | Not before the aircraft is in it, plus 5 s | The recording was there and was not shown | Unit test `tour.test.ts` |
 
 ### Design changes
 

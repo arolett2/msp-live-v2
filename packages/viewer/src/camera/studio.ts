@@ -64,6 +64,8 @@ export interface Film {
   /** To the next shot, through a dip to dark. `place` begins it, at the darkest moment; not before, or the old picture
    * jumps. The first shot begins at once, out of the dark. Does nothing during a cut. */
   cut(shot: Shot, place: () => void): void
+  /** The same dip within one shot: the camera goes elsewhere, and the record knows of nothing new. */
+  dip(place: () => void): void
   caption(text: string): void
   /** Instead of the badge for made-up or replayed traffic, which is there by itself. */
   badge(badge: Badge | undefined): void
@@ -91,6 +93,7 @@ export interface Studio {
   /** Of the last film, until the next one starts. For tests. */
   readonly report: FilmReport | undefined
   readonly restoring: boolean
+  settled(): Promise<void>             // see CameraSession
 }
 
 export type StudioParts = Pick<Parts, 'store' | 'clock' | 'shown' | 'widget' | 'motion'> & {
@@ -139,6 +142,7 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
       store.setUi({
         ...ui, selected, following: selected !== undefined && !toFirstView && ui.following, activeView: ui.activeView,
         popover: ui.popover === 'offer' ? undefined : ui.popover,
+        hudHidden: store.state.ui.hudHidden, // no camera touches it, and U and 'Hide HUD' work during one
       })
       if (location.hash !== snapshot.address) history.replaceState(null, '', snapshot.address || location.pathname + location.search)
       const focus = snapshot.focus === undefined ? undefined : document.getElementById(snapshot.focus)
@@ -223,6 +227,9 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
         if (!first && !next.noDip) { dip = { passedMs: 0, atDark: change }; return }
         if (first) dip = { passedMs: DIP_MS / 2 }
         change()
+      },
+      dip(place: () => void) {
+        if (!self.over && !dip) dip = { passedMs: 0, atDark: () => { if (!self.over) place() } }
       },
       // The overlay may be another film's by now.
       caption(text: string) { if (!self.over) captions.caption(text) },
@@ -311,5 +318,6 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
     },
     get report() { return report && { ...report, cutting: dip !== undefined && !report.ended } },
     get restoring() { return restoring },
+    settled: () => session.settled(),
   }
 }
