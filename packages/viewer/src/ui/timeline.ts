@@ -13,7 +13,7 @@ const MIN = 60_000, BAR_MS = 10 * MIN  // a bucket of the history index
 const KEYS: Record<string, Ms> = { ArrowLeft: -MIN, ArrowRight: MIN, PageUp: -10 * MIN, PageDown: 10 * MIN }
 const MARKS_MIN = [1, 2, 5, 10, 20, 30, 60, 120, 180, 240, 360]
 const MARK_PX = 52                     // room for '12:00'
-const COLOURS = { aircraft: 'rgba(159,196,232,0.18)', arrival: '#5fe08a', departure: '#ff7ad9', partial: '#9aa7b7', playhead: '#ffd24a', mark: 'rgba(207,216,227,0.55)' }
+const COLOURS = { aircraft: 'rgba(159,196,232,0.18)', arrival: '#5fe08a', departure: '#ff7ad9', partial: '#9aa7b7', playhead: '#ffd24a', mark: 'rgba(235,240,246,0.85)' }
 
 export function startTimeline({ store, clock, replay }: TimelineParts): void {
   const box = byId('timeline'), badge = byId('replayBadge'), play = byId('tlPlay'), time = byId('tlTime'), range = byId('tlRange'), canvas = byId<HTMLCanvasElement>('tlHist')
@@ -47,11 +47,13 @@ export function startTimeline({ store, clock, replay }: TimelineParts): void {
     for (let t = Math.ceil(from / every) * every; t <= to; t += every) marks.push(t)
     pen.fillStyle = COLOURS.mark
     pen.font = '9px system-ui, sans-serif'
+    Object.assign(pen, { shadowColor: '#000', shadowBlur: 3 * scale }) // to be read over the bars
     for (const t of marks) {
       const words = localTimeWords(t, timeZone, 'clock'), room = x(t) + 3 + pen.measureText(words).width <= width
       pen.fillRect(Math.round(x(t)), 0, 1, height)
       if (room) pen.fillText(words, Math.round(x(t)) + 3, 9)
     }
+    pen.shadowBlur = 0
     if (flight) {
       pen.fillStyle = flight.partial ? COLOURS.partial : COLOURS[flight.direction]
       pen.fillRect(x(flight.t) - 1, 1, 3, height - 2)
