@@ -1,13 +1,9 @@
 diff --git a/packages/server/src/merge.ts b/packages/server/src/merge.ts
-index dd6371f..9c6e7fe 100644
+index e19483d..546a2a2 100644
 --- a/packages/server/src/merge.ts
 +++ b/packages/server/src/merge.ts
-@@ -229,7 +229,7 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
-     for (const aircraft of known.values()) {
-       const state = situation(aircraft)
+@@ -234,3 +234,3 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
        for (const [source, voice] of aircraft.voices) if (state !== 'held' || working.has(source)) voice.silentMs += passed
 -      if (state === 'missing') aircraft.missingMs += passed
 +      if (state !== 'listed') aircraft.missingMs += passed
        if (state === 'held' && working.size > 0) aircraft.heldMs += passed
-     }
-   }

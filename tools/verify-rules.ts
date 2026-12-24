@@ -104,8 +104,12 @@ export function judge(test: TestEntry, { runs, missing, needs, noChromium }: { r
   // A part in the test's main file, not only one for a row the page shows.
   if (!parts.some((part) => part.browser === test.browser)) return fail('missing: no part of it is due')
   const samples = parts.reduce((sum, part) => sum + part.samples, 0)
-  return { id, status: 'PASS', note: `${samples} samples${later > 0 ? `, ${later} part${later === 1 ? '' : 's'} not due` : ''}`, ms }
+  const leftOut = parts.flatMap(({ claim }) => LEFT_OUT.exec(claim)?.[1] ?? []).map((what) => `; ${what}`).join('')
+  return { id, status: 'PASS', note: `${samples} samples${later > 0 ? `, ${later} part${later === 1 ? '' : 's'} not due` : ''}${leftOut}`, ms }
 }
+// PUB-1 and PUB-2 pass on a computer without the private patterns or OLD_APP, and say in brackets at the end of a claim
+// what they did NOT look at. A pass must not hide that.
+const LEFT_OUT = /\(([^()]*\bNOT\b[^()]*)\)$/
 
 export const oneLine = (text: string): string => {
   const line = text.replace(/\s+/g, ' ').trim()
