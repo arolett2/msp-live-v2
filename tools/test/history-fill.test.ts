@@ -13,14 +13,14 @@ const fill = (storage: Storage, more: { hours?: number; force?: boolean; maxMb?:
 const file = (hour: number): string => `traffic-2026-01-15T${hour}.ndjson.gz`
 const content = (storage: Storage) => Object.fromEntries(storage.list().map(({ name }) => [name, Buffer.from(storage.read(name)!).toString('latin1')]))
 
-test('with a file in the way nothing changes; with force only the files of those hours are replaced', () => {
+test('with a file in the way nothing changes; with force only the files of those hours are replaced', async () => {
   const disk = createMemoryStorage(), mine = new TextEncoder().encode('mine')
   for (const name of [file(12), file(16), file(18), 'engine-state.json', 'notes.txt']) disk.write(name, mine)
   const before = content(disk)
-  assert.deepEqual(fill(disk), { taken: [file(16), file(18)] })
+  assert.deepEqual(await fill(disk), { taken: [file(16), file(18)] })
   assert.deepEqual(content(disk), before)
 
-  const done = fill(disk, { force: true })
+  const done = await fill(disk, { force: true })
   assert.ok('written' in done)
   assert.deepEqual(done.written, [file(16), file(17), file(18)])
   const after = content(disk)
@@ -39,10 +39,10 @@ test('with a file in the way nothing changes; with force only the files of those
   assert.ok(early.length > 5 && early.every((m) => m.since >= seam))
 })
 
-test('the size limit holds for the whole folder, and no old file of those hours is left among the new', () => {
+test('the size limit holds for the whole folder, and no old file of those hours is left among the new', async () => {
   const disk = createMemoryStorage(), old = new Uint8Array(100_000)
   for (const hour of [16, 17, 18]) disk.write(file(hour), old)
-  const done = fill(disk, { force: true, maxMb: 0.5 })
+  const done = await fill(disk, { force: true, maxMb: 0.5 })
   assert.ok('written' in done && done.written.includes(file(18)) && !done.written.includes(file(16)))
   assert.ok(disk.list().reduce((sum, { bytes }) => sum + bytes, 0) <= 512 * 1024)
   for (const { name } of disk.list()) assert.ok(done.written.includes(name), `${name} is not new`)

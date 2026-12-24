@@ -16,7 +16,7 @@ import { isMadeUp } from './plugins.ts'
 import type { ConfiguredSource } from './plugins.ts'
 import { createRouteBook } from './route-book.ts'
 import { loadState, saveState } from './saved-state.ts'
-import { createScheduler } from './scheduler.ts'
+import { createScheduler, faultOf } from './scheduler.ts'
 import type { Fetch } from './scheduler.ts'
 import { createSimulatedHistories } from './simulated-history.ts'
 import type { SkippableClock } from './clock.ts'
@@ -232,11 +232,7 @@ export function createApp(options: AppOptions): App {
     ...(createScenario ? { simulated: createSimulatedHistories({ pack, clock, createScenario }) } : {}),
     ...(options.pagesDir === undefined ? {} : { pagesDir: options.pagesDir }), ...(options.cesiumDir === undefined ? {} : { cesiumDir: options.cesiumDir }),
     ...(dev ? { dev } : {}),
-  }, (error) => {
-    // Its message can hold a path or an address, so only its kind and its place in our files are told.
-    const { code, name, stack = '' } = error as NodeJS.ErrnoException, place = /[\w-]+\.ts:\d+/.exec(stack)?.[0]
-    log(`a request failed inside the server (${code ?? name}${place ? ` at ${place}` : ''})`)
-  })
+  }, (error) => log(`a request failed inside the server (${faultOf(error)})`))
   return {
     handle,
     openStream,
