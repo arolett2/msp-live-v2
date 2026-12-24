@@ -190,7 +190,8 @@ Frames are never less than 5 s apart.
 
 Two private files, both ignored by git:
 
-- `plugins/private-patterns.txt`: one regular expression a line, for PUB-1. Without it PUB-1 runs its built-in patterns and
+- `plugins/private-patterns.txt`: one regular expression a line, for PUB-1. (`plugins/public-scan.json`, with names and
+  examples, is read as well.) Without it PUB-1 runs its built-in patterns and
   says so. When a `plugins/` folder exists, a missing file is a failure.
 - `licences.json` beside any data, fixture or image that no pack or visual describes: `{ path, origin, licence, url? }[]`,
   for PUB-2. This one is public and tracked, except inside `plugins/`.
@@ -327,8 +328,8 @@ Acceptance tests import from `tests/harness/index.ts`, and browser tests also fr
 ### Writing a test
 
 One file per ID: `tests/acceptance/<ID>.test.ts`, or `<ID>.browser.test.ts` when it needs Chromium. An ID can have both: ENG-2
-runs in Node, and its row about the badge in the browser. So no Node file ever needs Chromium. PAR-2P, which names private
-plugins, is in `plugins/tests/`.
+runs in Node, and its row about the badge in the browser. So no Node file ever needs Chromium. PAR-2P is a tracked
+loader; its rows name private plugins, so they are in `plugins/tests/private-rows.ts`.
 
 ```ts
 import assert from 'node:assert/strict'

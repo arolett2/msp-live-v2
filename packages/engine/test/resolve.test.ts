@@ -106,6 +106,9 @@ test('an arrival by the listing alone has the runway it points at; without one t
   assert.deepEqual(resolve({ schedule: listed.schedule }).runway, { state: 'unknown', reason: 'pending' })
   assert.deepEqual(resolve({ runwayToward: ahead('aligned') }).runway, { state: 'unknown', reason: 'not-applicable' }, 'it passes')
   assert.deepEqual(resolve({ ...listed, status: status('ground', 'taxiing'), position: at(0, { ground: 'ground' }) }).runway, { state: 'unknown', reason: 'not-applicable' })
+  // The engine alone calls it arriving: its own answer counts, not a guess left from when it was passing.
+  assert.deepEqual(resolve({ runwayToward: ahead('likely'), status: status('arriving', 'descending', { runway: { state: 'unknown', reason: 'pending' } }) }).runway, { state: 'unknown', reason: 'pending' })
+  assert.deepEqual(resolve({ ...listed, status: status('arriving', 'descending', { runway: { state: 'unknown', reason: 'pending' } }) }).runway, { state: 'known', ...ahead('likely') }, 'listed too, so it does not go out when the engine agrees')
   // What the engine says itself stays.
   assert.deepEqual(resolve({ ...listed, status: status('arriving', 'descending', runway('aligned')) }).runway, { state: 'known', ...seen({ name: '36', relation: 'aligned' }, NOW - 3000) })
 })
