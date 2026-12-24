@@ -10,7 +10,7 @@ import type { AirportPack, LonLat, XY } from '@msp-live/model'
 import { fromEnd, surfaceShapes } from './airport-shapes.ts'
 import type { Shape } from './airport-shapes.ts'
 import type { Placed, SceneLayer } from './layers.ts'
-import { gradeImagery } from './sky.ts'
+import { DRAWN_NIGHT, gradeImagery } from './sky.ts'
 
 const FILL: Record<Shape['fill'], string> = { taxiway: '#62666a', terminal: '#9a9ea4', runway: '#474b50', paint: '#dfe2e4' }
 const TAXI_LINE_REACH_M = 3200, RING_ABOVE_M = 14_000, GLOW_ABOVE_M = 450
@@ -77,7 +77,7 @@ export const groundLayer: SceneLayer = {
         drawGlow()
         if (night !== drawnNight) {
           drawnNight = night
-          gradeImagery(surface, night, { brightness: 1, saturation: 1, contrast: 1, gamma: 1 })
+          gradeImagery(surface, night, { brightness: 1, saturation: 1, contrast: 1, gamma: 1 }, DRAWN_NIGHT)
           for (const { kind, line } of lines) if (kind === 'glow') (line.material.uniforms as { color: Color }).color = glowColour()
         }
       },

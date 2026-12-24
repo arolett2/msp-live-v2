@@ -61,7 +61,13 @@ export function strip(line: readonly XY[], widthM: number): XY[] {
       else side.push(move({ x: before.x + after.x, y: before.y + after.y }, sign / (1 + dot)))
     }
   })
-  return [...left, ...right.reverse()]
+  // Round ends, so that two lines that meet at an angle leave no notch.
+  const cap = ({ x: px, y: py }: XY, { x, y }: XY): XY[] => [1, 2, 3, 4, 5].map((i) => {
+    const cos = Math.cos(i * Math.PI / 6), sin = Math.sin(i * Math.PI / 6)
+    return { x: px + x * cos + y * sin, y: py + y * cos - x * sin }
+  })
+  const last = beside.at(-1)!, first = beside[0]!
+  return [...left, ...cap(points.at(-1)!, last), ...right.reverse(), ...cap(points[0]!, { x: -first.x, y: -first.y })]
 }
 
 // ---------------------------------------------------------------- runway markings

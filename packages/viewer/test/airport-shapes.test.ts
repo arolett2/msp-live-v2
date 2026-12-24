@@ -31,8 +31,8 @@ test('a line drawn wide is filled on both sides, without holes at any corner', (
     const ring = strip(line, 23)
     for (let x = -45; x < 145; x += 2.7) for (let y = -145; y < 145; y += 2.7) {
       const p = { x, y }, off = offLine(p, line), inside = winding(p, ring) !== 0
-      const byEnd = [line[0]!, line.at(-1)!].some((e) => Math.hypot(e.x - x, e.y - y) < 12) // it ends square, not round
-      if (off < 11.4 && !byEnd) assert.ok(inside || n === 3 && x > 95, `line ${n}: a hole at ${x.toFixed(1)}, ${y.toFixed(1)}`)
+      if (off < 11) assert.ok(inside || n === 3 && x > 95, // the tip of a hairpin is cut off
+        `line ${n}: a hole at ${x.toFixed(1)}, ${y.toFixed(1)}`)
       if (off > 17) assert.ok(!inside, `line ${n}: filled ${off.toFixed(0)} m away`)
     }
   }
