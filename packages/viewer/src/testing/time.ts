@@ -12,10 +12,12 @@ export interface TimeParts {
   stream(): Pick<StoreState, 'connection' | 'live'> // how far this page has read
   holdLoop(on: boolean): void          // stop or start the browser's own frames
   frame(draw: boolean): void           // one frame at the clock's time
+  drawingEnds?(): () => boolean        // whether what was drawn until now is finished
 }
 export type PageClock = Pick<TestClock, 'serverNow' | 'held' | 'hold' | 'release' | 'advance'>
 
 const MESSAGE_MS = 10_000              // real time in which a message that was sent must arrive
+const DRAWING_MS = 60_000              // and in which the frames must be finished
 
 /** Waits in real time until something is so. Rejects with what it was waiting for. */
 export async function until(time: BrowserTime, limitMs: number, waitingFor: () => string | undefined): Promise<void> {
@@ -26,7 +28,7 @@ export async function until(time: BrowserTime, limitMs: number, waitingFor: () =
   }
 }
 
-export function createPageClock({ clock, time, devClock, stream, holdLoop, frame }: TimeParts): PageClock {
+export function createPageClock({ clock, time, devClock, stream, holdLoop, frame, drawingEnds }: TimeParts): PageClock {
   let serverMoves = clock.held         // a page that began held did so because its server's clock is
   let advancing = false
 
@@ -62,6 +64,8 @@ export function createPageClock({ clock, time, devClock, stream, holdLoop, frame
         await null
       }
     }
+    const ended = drawingEnds?.()
+    if (ended) await until(time, DRAWING_MS, () => (ended() ? undefined : 'the drawing of the last frame'))
   }
   return {
     get serverNow() { return clock.now() },
