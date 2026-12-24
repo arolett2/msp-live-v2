@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { notBuilt } from '@msp-live/model'
 
 export const repositoryRoot: string = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -14,5 +13,10 @@ export const temporaryFolder = (name: string): string => {
   process.on('exit', () => rmSync(folder, { recursive: true, force: true }))
   return folder
 }
-// The viewer's own pages, built once for each test process. From step 5.
-export const builtPages = (): Promise<string> => notBuilt('builtPages')
+// The viewer's own pages, built once for each test process.
+let pages: Promise<string> | undefined
+export const builtPages = (): Promise<string> => pages ??= (async () => {
+  const { buildViewer } = await import('@msp-live/viewer/build'), folder = temporaryFolder('pages') // most tests need no bundler
+  await buildViewer(folder)
+  return folder
+})()

@@ -1,6 +1,7 @@
 // npm start. The one server file that uses the real clock, network, environment and process.
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { buildViewer } from '@msp-live/viewer/build'
 import { StartupError } from './config.ts'
 import { systemClock } from './clock.ts'
 import { start } from './start.ts'
@@ -15,7 +16,7 @@ process.on('unhandledRejection', (reason) => {
 try {
   const { close } = await start({
     root: fileURLToPath(new URL('../../../', import.meta.url)),
-    // Step 5 adds: buildPages: buildViewer, from '@msp-live/viewer/build'
+    buildPages: buildViewer,
     epoch: randomUUID(),
     args: process.argv.slice(2),
     env: process.env,
