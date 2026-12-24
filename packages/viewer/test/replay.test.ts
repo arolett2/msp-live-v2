@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AirportPack, HistoryIndex, LivePicture, MapSetup, Movement, Ms, RecordedFrame, RecordedStatus, StreamMessage } from '@msp-live/model'
 import { encodeHistory } from '@msp-live/model'
-import { createReplay, createReplayClock, createStore } from '@msp-live/viewer'
+import { createReplay, isMadeUp, createReplayClock, createStore } from '@msp-live/viewer'
 import type { Traffic } from '@msp-live/viewer'
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN
@@ -25,7 +25,7 @@ const index: HistoryIndex = {
 const pack = { id: 'kxyz' } as AirportPack // nothing here reads more of it
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await null }
 
-function make({ index: shown = index, arriving = 0 } = {}) {
+function make({ index: shown = index, arriving = 0, recorded = frames } = {}) {
   let now = TO + HOUR
   const store = createStore(pack, {} as MapSetup, createCatalog()), clock = createReplayClock({ now: () => now, setTimer: () => () => {} })
   const asked: { from: Ms; to: Ms; answer(ok?: boolean): void }[] = [], restarts: (readonly Traffic[])[] = []
@@ -37,7 +37,7 @@ function make({ index: shown = index, arriving = 0 } = {}) {
     api: {
       historyIndex: () => new Promise((resolve) => { if (it.holdIndex) it.indexes.push(() => resolve(shown)); else resolve(shown) }),
       history: (from, to) => new Promise((resolve, reject) => {
-        const answer = (ok = true): void => { if (ok) resolve(encodeHistory(envelope, from, to, frames.filter(({ t }) => t >= from && t <= to))); else reject(new Error('gone')) }
+        const answer = (ok = true): void => { if (ok) resolve(encodeHistory(envelope, from, to, recorded.filter(({ t }) => t >= from && t <= to))); else reject(new Error('gone')) }
         asked.push({ from, to, answer })
         if (!it.hold) answer(!it.broken)
       }),
@@ -133,10 +133,10 @@ test('only the newest of several seeks and openings counts, and an opening that 
   const opening = late.replay.open()
   late.replay.close()
   late.it.indexes[0]!()
-  assert.equal(await opening, false, 'back to live was asked for meanwhile')
+  assert.equal(await opening, undefined, 'back to live was asked for meanwhile')
   const old = late.replay.open(), next = late.replay.open({ rate: 1 })
   for (const give of late.it.indexes) give()
-  assert.deepEqual([await old, await next, late.state?.rate], [false, true, 1])
+  assert.deepEqual([await old, await next, late.state?.rate], [undefined, true, 1])
 
   await late.replay.seek(FROM + 5 * MIN)
   late.it.hold = true
@@ -197,4 +197,53 @@ test('a clip keeps to its flight, and back to live is at once', async () => {
   one.replay.close()
   assert.deepEqual([one.store.shown?.kind, one.state, one.replay.place(), one.store.state.replayed], ['live', undefined, undefined, undefined])
   assert.equal(await one.replay.open({ flight: { ...flight, t: TO + MIN } }), false)
+})
+
+// The flight is one that is heard only from `heard` on, between two frames; the recording has it from the next frame.
+const heardFrom = (heard: Ms): RecordedFrame[] => frames.map((frame) => ({ ...frame, aircraft: frame.t < heard ? [] : frame.aircraft }))
+const clip = (t: Ms, more: Partial<Movement>): Movement => ({ id: 'x', aircraftId: 'icao:a00001', direction: 'arrival', partial: false, t, notBefore: t - SEC, since: t, end: t + 2 * MIN, aliases: [], simulated: false, ...more })
+
+test('a clip opens at the first frame that has its aircraft', async () => {
+  // An arrival heard from 62 s before its landing. The landing itself would leave out the whole approach.
+  const t = FROM + 90 * MIN + 5 * SEC, one = make({ recorded: heardFrom(t - 62 * SEC) }), arrival = clip(t, { since: t - 62 * SEC })
+  assert.equal(await one.replay.open({ flight: arrival }), true)
+  assert.deepEqual([one.state?.at, one.state?.from, one.callsign()], [t - 55 * SEC, t - 55 * SEC, 'M89'])
+
+  // A climb after a gap is confirmed by its first report or the one after it, so before the first frame that has it.
+  const climb = clip(t + SEC, { direction: 'departure', partial: true, since: t + SEC }), two = make({ recorded: heardFrom(t + SEC) })
+  assert.equal(await two.replay.open({ flight: climb }), true)
+  assert.deepEqual([two.state?.at, two.callsign()], [t + 5 * SEC, 'M90'])
+
+  // Into the next piece of the recording, which begins at 16:30.
+  const edge = Date.UTC(2026, 0, 15, 16, 30) + 3 * MIN, three = make({ recorded: heardFrom(edge - 20 * SEC) })
+  await three.replay.open({ flight: clip(edge, { since: edge - 5 * MIN }) })
+  assert.equal(three.state?.at, edge - 20 * SEC)
+  const four = make({ recorded: heardFrom(edge) }), before = edge - 3 * MIN - 5 * SEC
+  await four.replay.open({ flight: clip(before, { since: before, end: edge + MIN }) })
+  assert.equal(four.state?.at, edge)
+
+  // Put back where it was: not at its beginning.
+  await one.replay.open({ flight: arrival, at: t + 5 * SEC, playing: false })
+  assert.deepEqual([one.state?.at, one.state?.playing], [t + 5 * SEC, false])
+})
+
+test('a clip without its aircraft does not open, and what is on screen stays', async () => {
+  const one = make({ recorded: heardFrom(TO) })
+  await one.replay.open({ at: FROM + MIN, rate: 1 })
+  assert.equal(await one.replay.open({ flight: clip(FROM + 90 * MIN, {}) }), false)
+  assert.deepEqual([one.state?.flight, one.state?.at], [undefined, FROM + MIN])
+  one.it.hold = true
+  const opening = one.replay.open({ flight: clip(FROM + 150 * MIN, {}) })
+  await settle()
+  void one.replay.seek(FROM + 2 * MIN)
+  for (const { answer } of one.asked) answer()
+  assert.equal(await opening, undefined, 'overtaken by a seek: that is no failure')
+})
+
+test('made-up traffic is never called real, also not while loading or in a gap', async () => {
+  const made = { ...index, simulatedFrames: 9 }
+  assert.deepEqual([isMadeUp({ index }), isMadeUp({ index: made }), isMadeUp({ index: made }, { simulated: false }), isMadeUp({ index }, { simulated: true }), isMadeUp({ index, simulation: 'rush' })], [false, true, false, true, true])
+  const one = make({ index: made })
+  await one.replay.open({ at: GAP[0] + 3 * MIN, rate: 1 })
+  assert.deepEqual([one.store.shown?.flights.size, one.store.shown?.simulated], [0, true])
 })

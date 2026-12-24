@@ -204,20 +204,23 @@ test('one connection has one reply under way, however much it asks for, and gets
 })
 
 test('a reply that is not taken is given up; a slow client, a silent stream and an idle connection are not', async () => {
+  const stalledMs = 2000                // a busy computer may take nothing for some tenths of a second
   const { port, close } = await listen(async ({ target }) => target === '/stream'
     ? { status: 200, headers: { 'cache-control': 'no-store' }, stream: (sink) => { sink.send('x'); return () => {} } }
-    : { status: 200, headers: { 'cache-control': 'no-store' }, body: LARGE }, { port: 0, bind: '127.0.0.1', stalledMs: 300 })
+    : { status: 200, headers: { 'cache-control': 'no-store' }, body: LARGE }, { port: 0, bind: '127.0.0.1', stalledMs })
   cleanups.push(close)
   const stuck = await silent(port, GET)
   let gone = 0
   const stream = await silent(port, GET + GET.replace('/', '/stream'))
   let bytes = 0
+  const began = performance.now()
   stream.on('close', () => { gone++ }).on('data', (chunk: Buffer) => {
     bytes += chunk.length
-    if (bytes < LARGE.length) { stream.pause(); setTimeout(() => stream.resume(), 5) } // over a second in all
+    if (bytes < LARGE.length) { stream.pause(); setTimeout(() => stream.resume(), 15) }
   }).resume()
-  await until('the whole reply and the stream after it', () => bytes > LARGE.length)
-  await new Promise((resolve) => setTimeout(resolve, 1000))
+  await until('the whole reply and the stream after it', () => bytes > LARGE.length || gone > 0)
+  assert.ok(performance.now() - began > stalledMs, 'the client was slow for longer than a reply may stand still')
+  await new Promise((resolve) => setTimeout(resolve, stalledMs + 700))
   assert.equal(gone, 0)
   // Cut off long ago: what had been sent is there, and no more.
   let got = 0

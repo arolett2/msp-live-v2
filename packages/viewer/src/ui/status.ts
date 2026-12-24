@@ -13,6 +13,7 @@ export interface StatusParts {
   clock: Clock                         // the server's time
   shown: { now(): Ms }                 // the shown clock: the replay's while one is open
   openReplay(options: OpenReplay): void // what the quiet chip offers
+  opening(): boolean                   // asked for and not there yet: a rush takes the server some seconds to make
 }
 
 const REFRESH_MS = 250
@@ -21,7 +22,7 @@ const COUNTS = [['n-arr', 'arriving'], ['n-dep', 'departing'], ['n-gnd', 'ground
 const LIGHTING: Record<LightingMode, string> = { auto: 'Auto', day: 'Day', night: 'Night' }
 const CAMERAS: Record<FilmState['camera'], string> = { arrival: 'Arrival cam', takeoff: 'Takeoff cam', tour: 'Tour' }
 
-export function startStatus({ store, clock, shown, openReplay }: StatusParts): void {
+export function startStatus({ store, clock, shown, openReplay, opening }: StatusParts): void {
   const line = byId('status'), text = byId('statusText'), banner = byId('banner'), bannerText = byId('bannerText'), runways = byId('rwyUse'), time = byId('clock'), simulated = byId('simChip'), announce = byId('announce')
   const quiet = byId('quietChip'), quietText = quiet.querySelector('span')!, quietButton = quiet.querySelector('button')!
   quietButton.onclick = () => { const offer = offerNow(store.state, clock.now()); if (offer) openReplay(offer.open) }
@@ -53,9 +54,11 @@ export function startStatus({ store, clock, shown, openReplay }: StatusParts): v
     const landing = runwaysInUseWords(traffic?.runwaysInUse.map(({ name }) => name) ?? [])
     runways.hidden = !landing
     setText(runways, landing)
-    const offer = offerNow(state, now)
-    quiet.hidden = !offer
-    if (offer) {
+    const offer = offerNow(state, now), isOpening = !replay && opening()
+    quiet.hidden = !offer && !isOpening
+    quietButton.hidden = isOpening
+    if (isOpening) setText(quietText, 'Preparing the replay…')
+    else if (offer) {
       quiet.dataset['offer'] = offer.kind
       setText(quietText, offer.text)
       setTitle(quiet, `No arrivals or departures right now. ${pack.shortName} is quiet from ${pack.quietHours.from} to ${pack.quietHours.to}.`)

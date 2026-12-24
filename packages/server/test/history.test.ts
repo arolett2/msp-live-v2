@@ -91,15 +91,26 @@ test('movements: not from before the record, cut to it, the newer of two with on
   const store = open(createVirtualClock(T0 + HOUR), createMemoryStorage())
   assert.deepEqual([store.movements(), store.index()], [[], { enabled: true, frames: 0, simulatedFrames: 0, buckets: [], movements3h: 0 }])
   store.add(frame(T0))
+  store.add(frame(T0 + 2 * MIN))
   const t = T0 + MIN, before = landing(T0 + SEC), one = landing(T0 + 5 * MIN, { id: 'one', partial: true, since: T0 + 5 * MIN })
   store.addMovements([before, one, landing(t), landing(t, { end: t + MIN })])
   assert.deepEqual(store.movements(), [landing(t, { since: T0, end: t + MIN })])
+})
+
+test('a movement is listed and counted once a frame has reached it, for a replay cannot show it before', () => {
+  const store = open(createVirtualClock(T0 + HOUR), createMemoryStorage()), t = T0 + 3 * SEC
+  store.add(frame(T0))
+  store.addMovements([landing(t, { notBefore: T0 })])
+  assert.deepEqual([store.movements().length, store.index().movements3h, store.index().buckets[0]?.arrivals], [0, 0, 0])
+  store.add(frame(T0 + 5 * SEC))
+  assert.deepEqual([store.movements().length, store.index().movements3h, store.index().buckets[0]?.arrivals], [1, 1, 1])
 })
 
 test('an event confirmed again by the next report after a restart is the one already recorded', () => {
   const store = open(createVirtualClock(T0 + 2 * HOUR), createMemoryStorage()), t = T0 + HOUR - SEC
   store.add(frame(T0))
   store.add(frame(t))
+  store.add(frame(t + MIN))
   store.addMovements([landing(t)])
   store.addMovements([landing(t + 2 * SEC, { end: t + 40 * SEC })]) // in the next hour's file
   store.addMovements([landing(t + 21 * SEC), landing(t + 3 * SEC, { id: 'out', direction: 'departure' }), landing(t + 4 * SEC, { id: 'other', aircraftId: 'icao:a00001' })])
@@ -115,17 +126,18 @@ test('playable: a known runway, and 50 s before a landing or 20 s before a take-
 
 test('an hour that is only on disk keeps its frames when one of its flights is changed', async () => {
   const clock = createVirtualClock(T0 + MIN), disk = createMemoryStorage(), store = open(clock, disk)
-  store.add(frame(T0))
+  const frames = [frame(T0), frame(T0 + 40 * SEC)]
+  for (const f of frames) store.add(f)
   store.addMovements([landing(T0 + 30 * SEC)])
   store.flush()
   await clock.advance(5 * HOUR)
   store.flush() // out of memory
-  assert.equal(everything(store).length, 1)
+  assert.equal(everything(store).length, 2)
   store.flush()
   store.addMovements([landing(T0 + 30 * SEC, { aliases: ['LATE1'] })])
   store.flush()
   const again = open(clock, disk)
-  assert.deepEqual([everything(again), again.movements()[0]?.aliases], [[frame(T0)], ['LATE1']])
+  assert.deepEqual([everything(again), again.movements()[0]?.aliases], [frames, ['LATE1']])
   // Somebody deletes the file: what is gone is not in the index either.
   disk.remove(FILE)
   store.flush()

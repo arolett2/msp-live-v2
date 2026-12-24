@@ -2,7 +2,6 @@
 import { describeMovement, directionWords, matchFlight } from '@msp-live/engine/shared'
 import type { SearchableFlight } from '@msp-live/engine/shared'
 import type { Clock, Direction, Movement, Ms } from '@msp-live/model'
-import { clipStart } from '../replay/controller.ts'
 import type { Replay } from '../replay/controller.ts'
 import type { Api } from '../api.ts'
 import { readLink, writeLink } from '../state/links.ts'
@@ -16,7 +15,7 @@ export interface FlightSearchParts {
   store: Store
   clock: Clock
   api: Pick<Api, 'historyFlights'>
-  replay: Pick<Replay, 'open' | 'seek' | 'setPlaying' | 'close'>
+  replay: Pick<Replay, 'open' | 'setPlaying'>
   recorded: RecordedFlights
   waits: (() => string | undefined)[]
 }
@@ -94,24 +93,22 @@ export function startFlightSearch({ store, clock, api, replay, recorded, waits }
     opening = flight
     // Somebody asked for another clip, or went back to live, while this one was read. That is no failure.
     const overtaken = (): boolean => opening !== flight || store.state.replay?.flight?.id !== flight.id
-    const isThere = (): boolean => store.shown?.flights.has(flight.aircraftId) === true
     try {
-      const opened = await replay.open({ flight, at: clipStart(flight), rate: 1, playing: false })
+      const opened = await replay.open({ flight, rate: 1, playing: false })
       if (opening !== flight) return
-      if (!opened) return show(SAYS.notPlayable)
+      if (opened === false) return show(SAYS.notPlayable)
       if (overtaken()) return
-      if (!isThere()) {
-        await replay.seek(flight.t, false)
-        if (overtaken()) return
-        if (!isThere()) { replay.close(); return show(SAYS.notPlayable) }
-      }
       dialog.close()
       store.setUi({ selected: flight.aircraftId, following: 'close', panelSmall: false, activeView: undefined })
       replay.setPlaying(true)
     } catch {
       if (opening === flight) show(SAYS.notPlayable)
     } finally {
-      if (opening === flight) opening = undefined
+      if (opening === flight) {
+        opening = undefined
+        // Overtaken, the address may still name this one. A window says why it did not play; then closing it does this.
+        if (!dialog.open && !store.state.film) address(playing())
+      }
     }
   }
 
