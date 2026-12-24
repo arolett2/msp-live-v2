@@ -1,12 +1,13 @@
 // ENG-3: a restart changes nothing. Two servers run the same made-up traffic side by side; one is restarted, the other
 // never. Both poll at the same moments, because the restart takes no time on the virtual clock and falls on a poll.
 import assert from 'node:assert/strict'
-import { ENGINE_VERSION, createEngine, seedEngine } from '@msp-live/engine'
+import { ENGINE_VERSION, aircraftIn, createEngine, seedEngine } from '@msp-live/engine'
 import type { AircraftId, EngineCheckpoint, Flight, LivePicture, Ms, RecordedFrame } from '@msp-live/model'
 import { createMemoryStorage } from '@msp-live/server'
 import type { Storage } from '@msp-live/server'
 import type { ScenarioName, Truth } from '@msp-live/source-kit'
-import { acceptance, testPack } from '../harness/index.ts'
+import { acceptance, controlledSource, createTestApp, testPack } from '../harness/index.ts'
+import { orbitReport, parkedReport } from '../fixtures/resolving.ts'
 import type { Check, TestApp } from '../harness/index.ts'
 import { JET, finalApproach, follow, inputOf, placeIn, rollout, statusOf, takeOff } from './support/engine-tracks.ts'
 import type { Report } from './support/engine-tracks.ts'
@@ -174,6 +175,53 @@ acceptance('ENG-3', 'off for a while: what was known before is still known, unle
   }
 })
 
+// SPEC section 7: 30 s of good answers without it and an aircraft is removed, and 60 s later a wanted one is forgotten
+// too. A restart in between changes nothing about that, so one that returns much later is as new as without a restart.
+for (const memory of ['its saved state', 'history only'] as const) {
+  acceptance('ENG-3', `an aircraft never heard again after a restart with ${memory} is forgotten, and starts anew when it returns`, { samples: 8 }, async (check) => {
+    const pack = testPack('kmsp'), restartAt = START + 2 * MIN, returnAt = restartAt + 5 * MIN
+    const STAYS = 'icao:a00001', PARKED = 'icao:a00002', FLYING = 'icao:a00003', WANTED = 'icao:a00004'
+    const reports = (now: Ms) => {
+      const there = (until: Ms): boolean => now < until || now >= returnAt
+      return [orbitReport(STAYS, now, pack), ...(there(restartAt) ? [parkedReport(PARKED, now, pack), orbitReport(FLYING, now, pack)] : []),
+        // Removed about 50 s before the restart, so that only the engine still knows it then.
+        ...(there(restartAt - 80_000) ? [orbitReport(WANTED, now, pack)] : [])]
+    }
+    const storage = createMemoryStorage()
+    const start = (storage: Storage) => createTestApp({ pack: 'kmsp', startMs: START, storage, sources: [controlledSource((now) => ({ positions: reports(now) }), { intervalMs: POLL_MS, idleIntervalMs: POLL_MS }).source] })
+    const steady = await start(createMemoryStorage())
+    let other = await start(memory === 'history only' ? forgetful(storage) : storage)
+    check.after(() => steady.close()); check.after(() => other.close())
+    const known = (): AircraftId[] => {
+      const bytes = storage.read('engine-state.json')
+      assert.ok(bytes, 'the state is saved')
+      return aircraftIn((JSON.parse(Buffer.from(bytes).toString('utf8')) as { engine: EngineCheckpoint }).engine).sort()
+    }
+    for (let t = START; t < restartAt; t += 10_000) {
+      for (const app of [steady, other]) {
+        if (byId(app.flights()).has(WANTED)) assert.equal((await app.get(`/api/v1/flights/${WANTED}`)).status, 200)
+        await app.advance(10_000)
+      }
+    }
+    other = await other.restart()
+    if (memory === 'its saved state') { assert.deepEqual(known(), [STAYS, PARKED, FLYING, WANTED], 'what was saved at the restart') }
+    check.sample()
+
+    await steady.advance(returnAt - restartAt - 10_000); await other.advance(returnAt - restartAt - 10_000)
+    assert.deepEqual([...byId(other.flights()).keys()], [STAYS])
+    assert.deepEqual(known(), [STAYS], 'what the engine still knows after 4 minutes of good answers without the others'); check.sample()
+
+    await steady.advance(12_000); await other.advance(12_000)
+    const [without, after] = [byId(steady.flights()), byId(other.flights())]
+    for (const id of [PARKED, FLYING, WANTED] as const) {
+      const flight = without.get(id)
+      assert.ok(flight, `${id} is back`)
+      assert.ok(flight.phase.asOf >= returnAt, `${id} starts anew without a restart`); check.sample()
+      assert.deepEqual(after.get(id), flight, `${id} is back`); check.sample()
+    }
+  })
+}
+
 // The history has them already, from the live reports.
 acceptance('ENG-3', 'recorded frames give no movement, not even a later end of one', { samples: 2 }, (check) => {
   const pack = testPack('kmsp'), place = placeIn(pack), approach = finalApproach(place, '30L', START, { fromNm: 6, toNm: 0.1 })
@@ -190,6 +238,45 @@ acceptance('ENG-3', 'recorded frames give no movement, not even a later end of o
   const last = reports.at(-1)!
   follow(engine, JET, [{ ...last, t: last.t + 5000 }])
   assert.deepEqual(engine.takeMovements(), []); check.sample()
+})
+
+// js/seed.js, goneBefore: an aircraft last recorded on the ground that is missing from the frames of the next 2 minutes had
+// gone. One in the air may only have been above or beyond what history keeps, so its rows count across the gap.
+acceptance('ENG-3', 'seeding: missing for 2 minutes, one on the ground had gone, one in the air is remembered', { samples: 8 }, (check) => {
+  const pack = testPack('kmsp'), place = placeIn(pack), STEP = 5000
+  const approach = finalApproach(place, '30L', START, { fromNm: 12, toNm: 1 }) // 4 min 40 s
+  const parked = approach.map(({ t }): Report => ({ t, ...place.move(place.center, 70, 600), ground: 'ground', kt: 0 }))
+  // Frames every 5 s, but for `pause`. The aircraft is in those that `has` names; the rest are empty.
+  const seeded = (reports: Report[], untilS: number, has: (s: number) => boolean, pause: (s: number) => boolean = () => false) => {
+    const recorder = createEngine(pack), engine = createEngine(pack), frames: RecordedFrame[] = []
+    for (let s = 0, i = 0; s <= untilS; s += STEP / 1000, i++) {
+      if (pause(s)) continue
+      const aircraft = []
+      if (has(s)) {
+        const { aircraftId, report: position } = inputOf(JET, reports[i]!)
+        recorder.accept(inputOf(JET, reports[i]!))
+        aircraft.push({ aircraftId, kind: 'jet' as const, identity: {}, position, status: statusOf(recorder, aircraftId) })
+      }
+      frames.push({ t: START + s * 1000, simulated: false, runwaysInUse: [], aircraft })
+    }
+    seedEngine(engine, frames)
+    return engine.status(JET.id)
+  }
+  const early = (s: number): boolean => s <= 30, gap = (s: number): boolean => s <= 30 || s >= 200
+  for (const [what, status, since] of [
+    ['in the air, missing at the end', seeded(approach, 230, early), 0],
+    ['in the air, back after 170 s', seeded(approach, 230, gap), 0],
+    ['on the ground, missing for 110 s', seeded(parked, 140, early), 0],
+    ['on the ground, back after 110 s', seeded(parked, 170, (s) => s <= 30 || s >= 140), 0],
+    ['on the ground, missing for 200 s', seeded(parked, 230, early), undefined],
+    ['on the ground, back after 170 s', seeded(parked, 230, gap), 200],
+    // Nobody recorded for a while: that says nothing about it.
+    ['on the ground, with no frames for 170 s', seeded(parked, 230, gap, (s) => s > 30 && s < 200), 0],
+  ] as const) {
+    assert.equal(status && (status.phase.asOf - START) / 1000, since, `${what}: known since`)
+    check.sample()
+  }
+  assert.equal(seeded(approach, 230, early)?.role.value, 'arriving'); check.sample()
 })
 
 acceptance('ENG-3', 'a saved state of other rules or another airport is refused', { samples: 3 }, (check) => {
