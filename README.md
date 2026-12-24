@@ -11,7 +11,7 @@ Minneapolis–Saint Paul (MSP).
 You need Node 24 or newer, git, and a current Chrome, Edge or Safari with 3D graphics.
 
 ```
-git clone https://github.com/<owner>/msp-live-v2.git
+git clone https://github.com/arolett2/msp-live-v2.git
 cd msp-live-v2
 npm ci
 npm start -- --simulate rush

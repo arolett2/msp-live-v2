@@ -64,6 +64,7 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 55 | P-H08: why an asked-for aircraft cannot be filmed. The old app said "not taking off from MSP" | "not taking off from here" | C-28; CAM-3 only asks that no airport is named | In `takeoff.ts` |
 | 56 | CAM-1 gives no figure for "no jump" | A step may be 35% off for two frames in a row, and at most 1.1 m too far in one | The limits of the old test and of MOT-3 | In the test |
 | 57 | CAM-2: the position is marked as estimated until reports are back | The mark may go up to 250 ms early | The held server runs ahead of the page in steps of that size | In the test |
+| 58 | The build ends with a local repository without a remote (section 13) | The owner had it published on GitHub before PERF-1 had run | The owner's decision | Done |
 
 ## Considered and not changed
 

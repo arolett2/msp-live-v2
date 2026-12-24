@@ -197,7 +197,7 @@ The first live run was left to the owner by the spec. The owner asked for it dur
 
 ## What changed while building
 
-- [`SPEC-CHANGES.md`](SPEC-CHANGES.md): 57 departures from the spec that was reviewed, each with its reason. Any of them can be vetoed.
+- [`SPEC-CHANGES.md`](SPEC-CHANGES.md): 58 departures from the spec that was reviewed, each with its reason. Any of them can be vetoed.
 - [`SPEC.md`](../SPEC.md), section 3: 124 deliberate differences from the old app, among them its faults found while building.
 - [`DECISIONS.md`](DECISIONS.md): 125 choices the spec left open.
 
@@ -219,4 +219,4 @@ The ones most worth a look:
 1. Try it beside the old app.
 2. Let it run live for a day.
 3. Confirm the terms of adsbdb and aviationweather.gov.
-4. Create the GitHub repository, and decide when it becomes public. This repository has no remote, and nothing was published.
+4. Done on 2026-12-24: the owner had it published at <https://github.com/arolett2/msp-live-v2>, before the speed test had run.
