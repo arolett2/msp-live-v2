@@ -194,7 +194,7 @@ function create(scene: Scene, store: SceneStore) {
         ...(icon.show ? { icon: {
           glyph: kind, sizePx: icon.scale * ICON_PX * ICON_ART, opacity: icon.color.alpha, colour: hexOf(icon.color), noseDeg: turned(-CesiumMath.toDegrees(icon.rotation)),
         } } : {}),
-        ...(body ? { model: reportModel(body) } : {}),
+        ...(body?.look.model.ready ? { model: reportModel(body) } : {}),
         ...(ring?.primitive.show ? { ring: { widthM: 2 * Matrix4.getScale(ring.primitive.modelMatrix, new Cartesian3()).x, opacity: colourOf(ring.material).alpha } } : {}),
       }
     },
