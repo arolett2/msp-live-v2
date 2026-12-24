@@ -1,0 +1,12 @@
+diff --git a/packages/server/src/merge.ts b/packages/server/src/merge.ts
+index dd6371f..3ed2a9b 100644
+--- a/packages/server/src/merge.ts
++++ b/packages/server/src/merge.ts
+@@ -96,7 +96,6 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
+   // ---------------------------------------------------------------- which report
+ 
+   const outranks = (a: { direct: boolean; source: string }, b: { direct: boolean; source: string }): boolean => {
+-    if (a.direct !== b.direct) return a.direct
+     const place = (source: string) => { const i = priority.indexOf(source); return i < 0 ? priority.length : i }
+     return place(a.source) !== place(b.source) ? place(a.source) < place(b.source) : a.source < b.source
+   }

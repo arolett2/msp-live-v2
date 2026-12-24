@@ -287,3 +287,69 @@ acceptance('MRG-6', 'an aircraft known from a stream alone goes 60 s after its l
     check.sample(2)
   })
 })
+
+acceptance('MRG-6', 'a slow source that still lists an aircraft must agree before it goes', { samples: 200 }, async (check) => {
+  // Asked every 40 s, so between its answers 30 s of the other's pass without the aircraft.
+  let listed = [1, 2]
+  const main = feed('main', (now) => rows(now, 1))
+  const slow = feed('slow', (now) => rows(now, ...listed))
+  slow.source = { ...slow.source, intervalMs: 40_000, idleIntervalMs: 40_000 }
+  const app = await open(check, [main, slow])
+  await watch(app, 200_000, (now) => { assert.equal(mustHave(app, B, `after ${seconds(START, now)}, listed by the slow source`).held, false); check.sample() })
+  assert.ok(slow.good.length >= 5)
+  listed = [1]
+  await watchUntil(app, 45_000, 'an answer from the slow source without it', () => app.clock.now() - lastGood(slow) < 1000 && lastGood(slow) > START + 200_000)
+  await mustGo(check, app, B, lastGood(slow), 0, 35_000, 'neither lists it')
+})
+
+acceptance('MRG-6', 'held twice, together for over 10 min: the limit counts from each failure', { samples: 540, timeoutMs: 60_000 }, async (check) => {
+  const main = feed('main', (now) => rows(now, 1))
+  const receiver = feed('receiver', (now) => rows(now, 3))
+  const app = await open(check, [main, receiver], { sources: { receiver: { partial: true } } })
+  // With a failure of 270 s the wait for the next question, which doubles from 5 s, ends 315 s after the last answer.
+  let heldMs = 0
+  for (const time of ['first', 'second']) {
+    await watch(app, 10_000)
+    const failedAt = await nextAnswer(app, main)
+    main.down = true
+    await watch(app, 270_000, (now) => {
+      const flight = mustHave(app, A, `${seconds(failedAt, now)} into the ${time} failure`)
+      if (now - failedAt >= 4_000) assert.equal(flight.held, true)
+      check.sample()
+    })
+    main.down = false
+    await watchUntil(app, 90_000, 'the return of the main source', () => lastGood(main) > failedAt, () => { mustHave(app, A, `before the end of the ${time} failure`) })
+    assert.equal(mustHave(app, A, 'which is back').held, false)
+    heldMs += app.clock.now() - failedAt
+  }
+  assert.ok(heldMs > 10 * 60_000 + 10_000, `held for only ${heldMs / 1000} s in all`)
+})
+
+acceptance('MRG-6', 'one that was removed starts anew, but a wanted one is remembered for 60 s more', { samples: 6 }, async (check) => {
+  // 1 and 3 are wanted, 2 is not. All fly level, so `asOf` of the phase says how far back the memory goes.
+  let listed = [1, 2, 3, 4]
+  const main = feed('main', (now) => rows(now, ...listed))
+  const app = await open(check, [main])
+  await watch(app, 10_000)
+  await nextAnswer(app, main)
+  listed = [4]
+  const missedAt = lastGood(main) + POLL_MS, first = mustHave(app, A, 'at the start').phase.asOf
+  for (const id of [A, B, C]) assert.equal(mustHave(app, id, 'at the start').phase.asOf, first)
+  await watch(app, missedAt + 34_000 - app.clock.now(), (now) => {
+    if ((now - START) % 5000 === 0) for (const id of [A, C]) if (flightOf(app, id)) void app.get(`/api/v1/flights/${encodeURIComponent(id)}`)
+  })
+  for (const id of [A, B, C]) { assert.equal(flightOf(app, id), undefined, `${id} is still there`); check.sample() }
+
+  // Removed at 30 s. 1 and 2 return 50 to 55 s after that, 3 more than 60 s after it.
+  await watch(app, missedAt + 80_000 - app.clock.now())
+  listed = [1, 2, 4]
+  await nextAnswer(app, main)
+  assert.equal(mustHave(app, A, 'which is back').phase.asOf, first, 'a wanted one was forgotten within 60 s'); check.sample()
+  const anew = mustHave(app, B, 'which is back')
+  assert.equal(anew.phase.asOf, anew.position.observedAt, 'one that nobody wanted is still remembered'); check.sample()
+  await watch(app, missedAt + 100_000 - app.clock.now())
+  listed = [1, 2, 3, 4]
+  await nextAnswer(app, main)
+  const late = mustHave(app, C, 'which is back')
+  assert.equal(late.phase.asOf, late.position.observedAt, 'a wanted one is remembered for more than 60 s'); check.sample()
+})

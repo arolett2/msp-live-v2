@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { resolveFlight } from '@msp-live/engine'
 import type { AircraftId, Flight, Ms, PositionReport, RunwayFact, ScheduleRow } from '@msp-live/model'
 import { acceptance } from '../harness/index.ts'
-import { circling, detailsOf, eventually, fields, injected, kmsp, openGroup, openViewer, rolling, rows, select, setBox, skySources, text, until } from '../fixtures/page.ts'
-import { HOUR, MIN, SEC, START, accepted, engineSays, listed, listingClaim, move, named, question, seen } from '../fixtures/resolving.ts'
+import { advance, circling, detailsOf, eventually, fields, injected, kmsp, openGroup, openViewer, rolling, rows, select, setBox, skySources, text, until } from '../fixtures/page.ts'
+import { HOUR, MIN, NM, SEC, START, accepted, engineSays, listed, listingClaim, move, named, onCentreline, question, seen } from '../fixtures/resolving.ts'
 
 const EDV = 'icao:a38237', DAL = 'icao:a00100'
 // The case of tests/acceptance/RES-1.test.ts: climbing away while the listing still says Boarding.
@@ -125,4 +125,61 @@ acceptance('RES-1', 'the page: the words for what an aircraft does, and where it
     }
   })
   check.sample(2)
+})
+
+// Old js/runways.js:66-90 and js/flight.js:116-122, with the role as shown in place of the classifier's.
+acceptance('RES-1', 'the page: a runway it only points at is shown for an arriving aircraft and for no other', { samples: 13, step: 5, browser: true, timeoutMs: 170_000 }, async (check) => {
+  await check.row('P-B21', async () => {
+    // Through the server: four alike, high up and 1,500 m to the right of the way in to 30R, on which 30R is only likely.
+    // On their own they pass over. The listing makes one an arrival and one a departure. The last is on the centreline.
+    const end = kmsp().runwayEnds.find(({ name }) => name === '30R')!
+    const toward = (aircraftId: AircraftId, callsign: string, behindNm: number, asideM: number) => (now: Ms): PositionReport => ({
+      aircraftId, callsign, observedAt: now, ...onCentreline(end, (15 + behindNm) * NM - (250 * 0.514444 * (now - START)) / SEC, asideM), ground: 'air',
+      altBaroFt: 17_000, baroRateFpm: 0, groundSpeedKt: 250, trackDeg: end.trueBearingDeg, method: 'adsb', category: 'A3', typeCode: 'A320',
+    })
+    const ARRIVES = 'icao:a00401', LEAVES = 'icao:a00402', PASSES = 'icao:a00403', LINED = 'icao:a00404'
+    const { sources } = skySources((now) => [
+      toward(ARRIVES, 'DAL401', 0, 1500)(now), toward(LEAVES, 'DAL402', 2, 1500)(now), toward(PASSES, 'TST403', 4, 1500)(now), toward(LINED, 'DAL404', 6, 0)(now),
+    ], () => [
+      listed({ direction: 'arrival', flightNumber: 401, scheduledAt: START + 10 * MIN }), listed({ direction: 'arrival', flightNumber: 404, scheduledAt: START + 12 * MIN }),
+      listed({ direction: 'departure', flightNumber: 402, scheduledAt: START - 15 * MIN, state: 'departed', statusText: 'Departed' }),
+    ])
+    const live = await openViewer(check, { sources })
+    await until(live.page, 'the listing gives the roles', async () => Object.fromEntries((await rows(live.page)).map(({ id, role }) => [id, role])), { [ARRIVES]: 'arriving', [LEAVES]: 'departing', [PASSES]: 'passing', [LINED]: 'arriving' }, 6000)
+    for (const [id, words] of [[ARRIVES, 'likely Rwy 30R · estimated from its track'], [LEAVES, undefined], [PASSES, undefined], [LINED, 'Rwy 30R · lined up']] as const) {
+      const it = await detailsOf(live.page, id)
+      assert.equal(it['runway'], words, `${it.name}, ${it['role']}`)
+      check.sample()
+    }
+    await live.page.context().close()
+
+    // The rest, as the resolver gives them: what the engine itself says, and a listing that says otherwise.
+    const guess = runway('30R', 'likely')
+    const row = (direction: ScheduleRow['direction'], flightNumber: number) => listingClaim([listed({ direction, flightNumber, scheduledAt: START, ...(direction === 'departure' ? { state: 'departed' as const } : {}) })], START - MIN)
+    const of = (i: number, status: ReturnType<typeof engineSays>, more: Parameters<typeof question>[2] = {}) => flightOf(`icao:a0050${i}`, `DAL50${i}`, { status, ...more })
+    const cases: [what: string, Flight, role: string, words: string | undefined][] = [
+      ['the engine says arriving', of(0, engineSays('arriving', 'descending', START, guess)), 'arriving', 'likely Rwy 30R · estimated from its track'],
+      ['the engine says departing', of(1, engineSays('departing', 'climbing', START, guess)), 'departing', undefined],
+      ['the engine says passing', of(2, engineSays('passing', 'level', START, guess)), 'passing', undefined],
+      ['on the ground', of(3, engineSays('ground', 'taxiing', START, guess), { position: onField(12) }), 'ground', undefined],
+      ['the engine says arriving, the listing departing', of(4, engineSays('arriving', 'descending', START, guess), { schedule: row('departure', 504) }), 'departing', undefined],
+      ['the engine says departing, the listing arriving', of(5, engineSays('departing', 'climbing', START, guess), { schedule: row('arrival', 505) }), 'arriving', 'likely Rwy 30R · estimated from its track'],
+      // Only the guess is for arrivals. A runway it is lined up with is a fact.
+      ['departing and lined up', of(6, engineSays('departing', 'climbing', START, runway('30R', 'aligned'))), 'departing', 'Rwy 30R · lined up'],
+    ]
+    const { page } = await openViewer(check, { sources: skySources(() => [], () => []).sources }, injected(cases.map(([, flight]) => flight)))
+    for (const [what, flight, role, words] of cases) {
+      const it = await detailsOf(page, flight.aircraftId)
+      assert.deepEqual([(await rows(page)).find(({ id }) => id === flight.aircraftId)?.role, it['runway']], [role, words], what)
+      check.sample()
+    }
+    // Two more looks: the arrival keeps its line, and the lost guess does not come back with the next update.
+    for (const i of [0, 1]) {
+      const [what, flight, , words] = cases[i]!
+      await detailsOf(page, flight.aircraftId)
+      await advance(page, 3000)
+      assert.equal((await fields(page))['runway'], words, `${what}, 3 s later`)
+      check.sample()
+    }
+  })
 })

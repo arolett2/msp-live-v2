@@ -1,0 +1,12 @@
+diff --git a/packages/server/src/merge.ts b/packages/server/src/merge.ts
+index dd6371f..db4251e 100644
+--- a/packages/server/src/merge.ts
++++ b/packages/server/src/merge.ts
+@@ -114,7 +114,6 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
+     const { source, observedAt, receivedAt } = report
+     if (accepted && (observedAt < accepted.observedAt || (observedAt === accepted.observedAt && source === accepted.source))) return false
+     const doubt = voice.doubt
+-    voice.doubt = undefined
+     if (!track) return true
+     const current = track.position
+     if (source !== current.source && observedAt - current.observedAt < limits.switchAfterMs) {
