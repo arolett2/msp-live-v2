@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_TYPES, createCatalog } from '@msp-live/engine/shared'
 import type { Flight } from '@msp-live/model'
-import { START_FILTERS, chooseDeparture, nextTakeoffStep, noDepartureWords, takeoffCardWords, takeoffOffers, takeoffParts, takeoffReplayStart, whyNotDeparture } from '@msp-live/viewer'
+import { START_FILTERS, chooseDeparture, nextTakeoffStep, noDepartureWords, takeoffCardWords, takeoffOffers, takeoffReplayStart, whyNotDeparture } from '@msp-live/viewer'
+import { takeoffLowerThird } from '../src/camera/run-takeoff.ts'
+import type { PartName } from '../src/ui/captions.ts'
 import { NOW, climbing, departing, flight, movement, onFinal, onRunway, pack } from '../../../tests/fixtures/camera-rules.ts'
 
 const SEC = 1000, MIN = 60 * SEC
@@ -11,6 +13,8 @@ const left = (agoS: number) => ({ phase: 'airborne' as const, liftoff: { notBefo
 const routed = (one: Flight, from: string, to: string): Flight => ({
   ...one, route: { state: 'known', basis: 'reported', source: 'x', asOf: NOW, value: { shows: 'route', origin: { iata: from }, destination: { iata: to }, airline: 'Sample Air' } },
 })
+
+const takeoffParts = (...facts: Parameters<typeof takeoffLowerThird>) => takeoffLowerThird(...facts).sub as Partial<Record<PartName, string>>
 
 test('the lower third: what it does, no height before it flies, an age always, and a route only if it begins here', () => {
   const lined = onRunway({ phase: 'lineup' }, { callsign: 'EDV5198', type: 'CRJ9', end: '17' })
@@ -70,13 +74,11 @@ test('the server taking its word back after 20 s of silence is a loss, whatever 
   assert.deepEqual(nextTakeoffStep(departing('roll', silent)), { do: 'end', reason: 'lost' })
 })
 
-test('the last recorded take-off is offered for three hours, by the best name it has, and opens 70 s before', () => {
+test('the last recorded take-off is offered for three hours, and opens 70 s before', () => {
   const ids = (agoMin: number) => takeoffOffers(movement('departure', NOW - agoMin * MIN), NOW, pack).map(({ id }) => id)
   assert.deepEqual([ids(179), ids(181)], [['watch', 'last-recorded', 'simulated'], ['watch', 'simulated']])
-  const { callsign: _, ...unnamed } = movement('departure', NOW - 40 * MIN, { simulated: true })
-  const [, offer] = takeoffOffers(unnamed, NOW, pack)
-  assert.equal(offer!.label, 'Replay last departure · 11:20')
-  assert.match(offer!.note, /^C0[0-9A-F]{4}, as recorded \(simulated history\)$/)
+  const [, offer] = takeoffOffers(movement('departure', NOW - 40 * MIN, { simulated: true }), NOW, pack)
+  assert.deepEqual([offer!.label, offer!.note], ['Replay last departure · 11:20', 'DAL909, as recorded (simulated history)'])
   assert.equal(takeoffReplayStart(movement('departure', NOW)), NOW - 70 * SEC)
   assert.equal(takeoffReplayStart(movement('departure', NOW, { since: NOW - 40 * SEC })), NOW - 35 * SEC)
 })
