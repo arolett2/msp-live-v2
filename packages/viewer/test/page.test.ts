@@ -16,7 +16,7 @@ const serve = async (options: Parameters<typeof startServer>[0]): Promise<string
 test('a page on a held server starts held, moves in step with it, and glides or jumps after a hidden tab', LONG, async () => {
   browser ??= await launchBrowser()
   const { page, consoleErrors, tiles, blocked } = await openPage(browser, await serve({ heldClock: true }), {
-    width: 400, height: 300,
+    width: 400, height: 300, deviceScaleFactor: 2,
     replies: {
       '/api/v1/airport': (body) => { const reply = body as AirportReply; return { ...reply, pack: { ...reply.pack, appName: 'Changed' } } },
       '/api/v1/stream': (body) => ({ ...body as object, scenario: 'changed' }),
@@ -38,13 +38,14 @@ test('a page on a held server starts held, moves in step with it, and glides or 
     await t.settled()
     t.setCamera({ heightM: 900, pitchDeg: -90 })
     await t.clock.advance(50)
-    const { lat, lon, pictureCentre } = t.camera(), { x, width } = t.freeArea(), below = t.groundAt(pictureCentre)!
+    const { lat, lon, pictureCentre } = t.camera(), { x, y, width, height } = t.freeArea(), below = t.groundAt(pictureCentre)!
     return {
       start, held, frames: samples.length, passed: t.clock.now - start, seq: first.seq, hidden, state: t.connection().state, opened, opens: t.counters().streamOpens,
-      errors: t.counters().errors, ids: t.ids().length, off: Math.hypot(below[0] - lon, below[1] - lat), back: t.project(below), middle: pictureCentre, aside: Math.abs(x + width / 2 - pictureCentre.x),
+      errors: t.counters().errors, ids: t.ids().length, off: Math.hypot(below[0] - lon, below[1] - lat), back: t.project(below), middle: pictureCentre, aside: Math.hypot(x + width / 2 - pictureCentre.x, y + height / 2 - pictureCentre.y), ratio: devicePixelRatio,
     }
   })
   assert.deepEqual([seen.start, seen.held, seen.frames, seen.passed], [Date.parse('2026-01-15T18:00:00Z'), true, 60, 7050])
+  assert.equal(seen.ratio, 2)
   assert.ok(seen.seq! >= 1 && seen.ids > 5, `${seen.seq} messages, ${seen.ids} aircraft`)
   assert.deepEqual([seen.hidden, seen.state, seen.opened, seen.opens], ['paused', 'open', 1, 2])
   assert.ok(seen.off < 1e-6 && Math.hypot(seen.back!.x - seen.middle.x, seen.back!.y - seen.middle.y) < 0.1 && seen.aside < 1, `straight down is the middle of the free area: ${JSON.stringify(seen)}`)

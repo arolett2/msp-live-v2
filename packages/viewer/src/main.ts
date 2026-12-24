@@ -70,13 +70,17 @@ function start({ pack, map, serverNow }: AirportReply): void {
     return lighting === 'auto' ? nightFactor(sunElevationDeg(sky.at ?? now, pack.center.lat, pack.center.lon)) : lighting === 'night' ? 1 : 0
   }
   // The map fills the window, so places in the window are places on the canvas.
-  let centreX: number | undefined, filming = false
+  let centre: { x: number; y: number } | undefined, filming = false
   function aim({ realElapsedMs }: FrameInfo): void {
-    const { x, width } = freeArea(), target = x + width / 2, away = target - (centreX ?? target)
+    const { x, y, width, height } = freeArea(), target = { x: x + width / 2, y: y + height / 2 }
     // A camera takes the controls away, and gives them back, behind a dip to black: nothing slides then.
     const cut = filming !== (filming = store.state.film !== undefined)
-    centreX = cut || Math.abs(away) <= 0.25 ? target : target - away * Math.exp(-realElapsedMs / 1000 / CENTRE_S)
-    cesium.setPictureCentre(centreX, scene.canvas.clientHeight / 2)
+    if (!centre || cut || Math.hypot(target.x - centre.x, target.y - centre.y) <= 0.25) centre = target
+    else {
+      const left = Math.exp(-realElapsedMs / 1000 / CENTRE_S)
+      centre = { x: target.x - (target.x - centre.x) * left, y: target.y - (target.y - centre.y) * left }
+    }
+    cesium.setPictureCentre(centre.x, centre.y)
   }
 
   const recovery = createRecoveryWatch()
@@ -182,7 +186,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const { expose } = await import('./testing/expose.ts')
     expose({
       ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, counts,
-      moving: () => false, pictureCentre: () => ({ x: centreX ?? 0, y: scene.canvas.clientHeight / 2 }),
+      moving: () => false, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
       setHidden(hidden) { pretended = hidden; tellHidden() },
     })
   }
