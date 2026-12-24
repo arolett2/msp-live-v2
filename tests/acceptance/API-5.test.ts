@@ -170,8 +170,10 @@ for (const packId of ['kmsp', 'testfield'] as const) acceptance('API-5', `a made
       // An hour of it, busy from the first frame: the ten minutes in which it fills up are thrown away.
       const early = await rangeOf(app, index.from!, index.from! + 10 * MIN, name)
       assert.ok(readRange(early)[0]!.aircraft.size > 60, `${readRange(early)[0]!.aircraft.size} aircraft in the first frame`)
-      // Runways are in use because somebody landed or took off before the first frame; a cold start has none yet.
-      assert.ok(early.frames[0]!.runwaysInUse.length > 0, 'the ten minutes before the first frame were not simulated')
+      // Those that were there all the time have had their callsigns since then.
+      const oldest = Math.min(...[...readRange(early)[0]!.aircraft.values()].flatMap((a) => a.identity.callsign?.asOf ?? []))
+      assert.ok(Math.abs(index.from! - 10 * MIN - oldest) <= 5 * SEC, `simulated from ${(index.from! - oldest) / SEC} s before the first frame, not from ten minutes`)
+      assert.ok(early.frames[0]!.runwaysInUse.length > 0, 'nobody has landed or taken off before the first frame')
       for (const direction of ['arrival', 'departure'] as const) assert.ok(flights.filter((m) => m.direction === direction && !m.partial).length > 50, `${direction}s in an hour of rush`)
       assert.ok(flights.some((m) => m.t < index.from! + 3 * MIN)); check.sample()
     } else {

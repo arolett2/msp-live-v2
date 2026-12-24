@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createCatalog, describeMovement, matchFlight } from '@msp-live/engine'
 import { decodeHistoryFrame } from '@msp-live/model'
 import type { HistoryRange, Movement, Ms } from '@msp-live/model'
 import { createMemoryStorage, isPlayable } from '@msp-live/server'
@@ -131,6 +132,30 @@ acceptance('HIS-5', 'traffic goes on through a restart: no flight twice, none lo
   }
 })
 
+acceptance('HIS-5', 'a restart in the seconds around a landing or lift-off leaves one flight with one link', { samples: 24, timeoutMs: 120_000 }, async (check) => {
+  // From history alone the engine has seen only the frames, one each 6 s, and may come to its conclusion a second time.
+  const pack = testPack('testfield')
+  for (const name of ['arrival', 'departure'] as const) {
+    const traffic = scenarios([[name, 7]], pack, START), steps = 12
+    let t = START, event: Ms | undefined
+    while (event === undefined) { t += SEC; assert.ok(t < START + 10 * MIN, `no ${name} in ten minutes`); event = traffic.truth(t)[0]?.wheelsAt }
+    for (let step = 0; step < steps; step++) {
+      const own = scenarios([[name, 7]], pack, START)
+      const app = await createTestApp({ startMs: START, sources: [feed((now) => own.rows(now), steady).source] })
+      await app.advance(event - 4 * SEC + step * 2 * SEC - START)
+      const before = (await flightsOf(app)).flights
+      await app.close()
+      const again = await app.restart({ storage: historyAlone(app.storage) })
+      check.after(() => again.close())
+      await again.advance(90 * SEC)
+      const { flights } = await flightsOf(again), what = `${name}, stopped ${step * 2 - 4} s after it`
+      assert.deepEqual(flights.map((m) => [m.direction, m.partial]), [[name, false]], what)
+      if (before[0]) assert.equal(flights[0]!.id, before[0].id, `${what}: another link`)
+      check.sample()
+    }
+  }
+})
+
 acceptance('HIS-5', 'a link to a flight of more than 24 hours ago: gone, and the page can tell why', { samples: 6 }, async (check) => {
   // Three arrivals, at about 5, 10 and 16 minutes. A day later the first has expired and the second only just has not.
   const pack = testPack('testfield'), traffic = scenarios([['arrival', 7]], pack, START)
@@ -170,4 +195,34 @@ acceptance('HIS-5', 'a link to a flight of more than 24 hours ago: gone, and the
   assert.deepEqual([index.enabled, index.frames, index.from, index.to, index.buckets, index.lastPlayableArrival, index.movements3h], [true, 0, undefined, undefined, [], undefined, 0]); check.sample()
   assert.deepEqual((await rangeOf(day, third.since, third.end)).frames, []); check.sample()
   assert.deepEqual(day.storage.list().filter((f) => f.name.startsWith('traffic-')), []); check.sample()
+})
+
+// The words of a flight and what finds it. Expected answers from the old js/flightbook.js:16-39, run in a copy on this
+// invented flight; the old words were compared without spaces and signs.
+acceptance('HIS-5', 'which words find a recorded flight', { samples: 65, step: 6 }, (check) => {
+  const t = Date.UTC(2026, 0, 15, 17, 5, 9), catalog = createCatalog(), zone = 'America/Chicago'
+  const flight: Movement = {
+    id: `icao:c00101.${t}.arrival`, aircraftId: 'icao:c00101', direction: 'arrival', partial: false, t, notBefore: t - 5 * SEC, since: t - 5 * MIN, end: t + 5 * MIN,
+    callsign: 'SKW5511', aliases: ['SKW5511', 'SKW5844'], registration: 'N551SY', typeCode: 'E75L', runway: '30L', simulated: false,
+  }
+  const it = describeMovement(flight, catalog, zone)
+  assert.deepEqual([it.title, it.date, it.time, it.movement.id], ['SKW5511', 'Jan 15, 2026', '11:05:09 CST', flight.id]); check.sample()
+  const found = {
+    match: ['', '  ', 'skw 5511', '5511', '5844', 'SKW5844', 'n551', 'N551SY 30L', 'E75L 30L', 'rwy30L', 'rwy 30l', 'c00101', 'Embraer', 'ejet', 'E-Jet', '175', 'arrival', '(arrival)', 'Jan 15', 'jan', '2026', '11:05', '11:05:09', 'CST', 'n-551-sy', '5844 embraer 11:05 30l'],
+    possible: ['DL 5511', 'DL5511', 'dl5844', 'UA5511', 'AA 5511', 'AS5511', 'embraer dl5511 11:05', 'DL 5511 N551'],
+    none: ['30R', 'NK5511', 'B6 5511', 'departure', '17:05', 'SKW5512', 'DL', 'DL 551', 'dl5511 30R', 'DELTA', 'SKW5511 30R', 'embraer boeing'],
+  }
+  for (const [want, queries] of Object.entries(found)) for (const query of queries) { assert.equal(matchFlight(it, query) ?? 'none', want, `"${query}"`); check.sample() }
+  // A callsign that says its airline is never only possible; and no partner flies for this one.
+  const delta = describeMovement({ ...flight, callsign: 'DAL1234', aliases: ['DAL1234'], registration: 'N123DX', typeCode: 'A321' }, catalog, zone)
+  for (const [query, want] of [['DAL1234', 'match'], ['1234', 'match'], ['UA1234', undefined], ['airbus', 'match'], ['embraer', undefined]] as const) { assert.equal(matchFlight(delta, query), want, query); check.sample() }
+  // Without a callsign, then without a registration as well: something that names it.
+  const { callsign: _c, ...unnamed } = flight, { registration: _r, ...bare } = unnamed
+  assert.equal(describeMovement({ ...unnamed, aliases: [] }, catalog, zone).title, 'N551SY'); assert.match(describeMovement({ ...bare, aliases: [] }, catalog, zone).title, /C00101$/); check.sample(2)
+  // A climb after a gap, in summer, late in the evening: local date and time, and no runway.
+  const { runway: _w, ...noRunway } = flight
+  const climb = describeMovement({ ...noRunway, direction: 'departure', partial: true, gapMs: 60 * SEC, t: Date.UTC(2026, 6, 15, 4, 5, 9) }, catalog, zone)
+  assert.deepEqual([climb.date, climb.time], ['Jul 14, 2026', '23:05:09 CDT']); check.sample()
+  for (const [query, want] of [['departure', 'match'], ['Jul 14', 'match'], ['23:05', 'match'], ['CDT', 'match'], ['Jul 15', undefined], ['04:05', undefined], ['30L', undefined], ['arrival', undefined]] as const) { assert.equal(matchFlight(climb, query), want, query); check.sample() }
+  for (const airport of ['Asia/Tokyo', 'UTC'] as const) { assert.equal(describeMovement(flight, catalog, airport).time.slice(0, 8), airport === 'UTC' ? '17:05:09' : '02:05:09', 'the airport, not this computer'); check.sample() }
 })

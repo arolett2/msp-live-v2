@@ -17,7 +17,8 @@ export interface PickId { aircraftId: AircraftId }
 /** Something a layer has put at a place, for tests: read back from the objects drawn, not from the plan. */
 export interface Placed { kind: string; name: string; at: LonLat[]; heightM: number; shown: boolean }
 
-/** The built-in layers can also report on themselves. A replacement need not. */
+/** The built-in layers can also report on themselves. A replacement need not. `report` gives the parts of a DrawnAircraft
+ * (testing/surface.ts) that this layer draws, read back from what is drawn, with places on the canvas in CSS px. */
 export interface Reporting { placed?(): Placed[]; report?(id: AircraftId): unknown }
 
 export interface LayerSet {

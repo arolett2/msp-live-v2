@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/resolve.ts b/packages/engine/src/resolve.ts
+index 2befb17..5fa4f85 100644
+--- a/packages/engine/src/resolve.ts
++++ b/packages/engine/src/resolve.ts
+@@ -137,7 +137,7 @@ export const resolveFlight = (input: ResolveInput): Flight => {
+     flight.gate = row.gate === undefined ? unknown('not-found') : { state: 'known', ...reported(row.gate, claim) }
+     flight.route = { state: 'known', ...reported(listedRoute(row, input.pack), claim) }
+     // On the ground, and on a take-off roll whatever the ground flag says, what it does outranks the listing.
+-    if (!onGround && engineRole !== 'ground' && status.phase.value !== 'takeoff-roll') {
++    if (!onGround && engineRole !== 'ground') {
+       flight.role = matchedBy !== 'track' ? reported(role, claim)
+         : { value: role, basis: 'observed', source: 'engine', asOf: status.role.asOf } // the landing or lift-off was seen here
+     }

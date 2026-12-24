@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/resolve.ts b/packages/engine/src/resolve.ts
+index 2befb17..e878b55 100644
+--- a/packages/engine/src/resolve.ts
++++ b/packages/engine/src/resolve.ts
+@@ -71,7 +71,7 @@ const evidenceOf = ({ pack, position, status }: ResolveInput, onGround: boolean)
+   const end = runway && pack.runwayEnds.find((e) => e.name === runway.name)
+   // It has to be lined up now: the engine keeps a runway once aligned. A guessed one proves nothing.
+   let aligned = false, toThresholdNm: number | undefined
+-  if (end && runway.relation !== 'likely') {
++  if (end) {
+     const { alongM, acrossM, offHeadingDeg } = runwayOffset(createField(pack.center), end, position, position.trackDeg)
+     toThresholdNm = -alongM / NM_M
+     const lined = offHeadingDeg !== undefined && offHeadingDeg <= RUNWAY.trackDeg && acrossM <= RUNWAY.alignedM && alongM <= RUNWAY.pastThresholdM

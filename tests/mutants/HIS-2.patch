@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/app.ts b/packages/server/src/app.ts
+index ecbeff7..82ba3b5 100644
+--- a/packages/server/src/app.ts
++++ b/packages/server/src/app.ts
+@@ -95,7 +95,7 @@ export function createApp(options: AppOptions): App {
+         if (!secret.has(received.source)) {
+           if (recording !== picture) recording.batch(received)
+           recordMovements()
+-          history?.offer(() => recording.frame(received.receivedAt))
++          history?.offer(() => picture.frame(received.receivedAt))
+         }
+       }
+       update()

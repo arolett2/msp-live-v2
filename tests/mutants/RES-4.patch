@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/claims.ts b/packages/server/src/claims.ts
+index 023e25b..583a538 100644
+--- a/packages/server/src/claims.ts
++++ b/packages/server/src/claims.ts
+@@ -70,7 +70,7 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
+ 
+   return {
+     batch({ source, mode, receivedAt, batch }) {
+-      const readAt = Math.min(batch.readAt ?? receivedAt, receivedAt), adds = mode === 'stream'
++      const readAt = receivedAt, adds = mode === 'stream'
+       let copy = copies.get(source)
+       if (!copy) copies.set(source, copy = { readAt: {}, rows: [], index: new Map(), bulletins: [], links: [] })
+       // A kind that is not in the batch is not news. An empty list is.

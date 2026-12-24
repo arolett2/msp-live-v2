@@ -32,6 +32,8 @@ acceptance('RES-2', 'DAL100 parked with a believable arrival and departure: neit
   const only = (): Flight => { const flights = app.flights(); assert.equal(flights.length, 1); return flights[0]! }
   withheld(only(), ['A1', 'B2'])
   assert.deepEqual([only().role.value, only().role.source], ['ground', 'engine'])
+  // spec/contracts.examples.ts, ambiguousGate: an aircraft that came and will go again is no conflict.
+  assert.deepEqual(only().conflicts, [])
   check.sample()
   // The order of the rows decides nothing.
   rows = [leaves, lands]
@@ -143,6 +145,8 @@ acceptance('RES-2', 'a number listed in and out: settled by the track or by the 
   // On the ground both are believable (the old rule took the nearer): only a landing seen here settles it.
   for (const later of [0, 1.1 * HOUR]) assert.equal(ask(gone, { onGround: true, role: 'ground' }, NOW + later).state, 'ambiguous')
   assert.equal(found(ask(gone, { onGround: true, landedHere: true, role: 'ground' })), 'in track')
+  // Nor does a flight path choose for an aircraft on the ground (C-06), not even while it rolls.
+  assert.equal(ask(gone, { onGround: true, role: 'departing' }).state, 'ambiguous')
   // Landed here, but only its next departure is listed: that row is not this landing (old matchBoard, landedMsp).
   assert.equal(found(ask([gone[1]!], { onGround: true, landedHere: true, role: 'ground' })), 'none')
   check.sample(8)

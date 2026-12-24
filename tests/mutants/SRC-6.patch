@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/route-book.ts b/packages/server/src/route-book.ts
+index 29e9c43..c9209e9 100644
+--- a/packages/server/src/route-book.ts
++++ b/packages/server/src/route-book.ts
+@@ -70,7 +70,7 @@ export const createRouteBook = (options: {
+         if (!next) break
+         asked.add(next.id)
+         const outcome = await options.lookup(next.id, callsign), { foundMs, unknownMs, errorMs } = next.cache
+-        keep(callsign, next.id, { outcome, at: clock.now(), keepMs: 'found' in outcome ? foundMs : 'unknown' in outcome ? unknownMs : errorMs })
++        keep(callsign, next.id, { outcome, at: clock.now(), keepMs: 'found' in outcome ? foundMs : errorMs })
+       }
+     } finally { asking.delete(callsign) }
+     if (asked.size > 0) options.onAnswer(callsign)

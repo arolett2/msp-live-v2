@@ -1,0 +1,13 @@
+diff --git a/packages/model/src/live-picture.ts b/packages/model/src/live-picture.ts
+index 8e48b98..20814fb 100644
+--- a/packages/model/src/live-picture.ts
++++ b/packages/model/src/live-picture.ts
+@@ -30,7 +30,7 @@ export const applyStreamMessage = (current: LivePicture | undefined, message: St
+   if (upsert.length > 0 || remove.length > 0) { // else the same map, so nobody looks through it for nothing
+     const next = new Map(flights)
+     for (const id of remove) next.delete(id)
+-    for (const flight of upsert) next.set(flight.aircraftId, flight)
++    for (const flight of upsert) next.set(flight.aircraftId, { ...next.get(flight.aircraftId), ...flight })
+     flights = next
+   }
+   return { picture: { ...current, ...rest, flights }, needSnapshot: false }

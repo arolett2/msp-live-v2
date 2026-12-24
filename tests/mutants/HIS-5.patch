@@ -1,0 +1,12 @@
+diff --git a/packages/server/src/history.ts b/packages/server/src/history.ts
+index aac36f1..4cd3990 100644
+--- a/packages/server/src/history.ts
++++ b/packages/server/src/history.ts
+@@ -140,7 +140,6 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
+     const contents = read(key)
+     if (!contents) continue
+     hours.set(key, { key, notes: contents.notes, movements: contents.movements, dirty: false })
+-    lastT = Math.max(lastT, contents.notes.at(-1)?.t ?? -Infinity)
+   }
+ 
+   // ---------- writing and removing ----------

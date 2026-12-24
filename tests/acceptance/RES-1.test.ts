@@ -112,7 +112,7 @@ acceptance('RES-1', '"not yet updated" only when the aircraft is plainly past wh
   check.sample()
 })
 
-acceptance('RES-1', 'role: vehicle, then a take-off roll, then the ground, then the listing, then the flight path', { samples: 10 }, (check) => {
+acceptance('RES-1', 'role: vehicle, then a take-off roll, then the ground, then the listing, then the flight path', { samples: 11 }, (check) => {
   const pack = testPack('kmsp')
   const leaves = listed({ direction: 'departure', flightNumber: 200, scheduledAt: T - 0.3 * HOUR, state: 'departed', statusText: 'Departed', place: { iata: 'MEX' } })
   const comes = listed({ direction: 'arrival', flightNumber: 200, scheduledAt: T + 0.3 * HOUR })
@@ -161,6 +161,11 @@ acceptance('RES-1', 'role: vehicle, then a take-off roll, then the ground, then 
   assert.deepEqual([lifted.role.value, lifted.role.basis, lifted.schedule.value.matchedBy, lifted.conflicts], ['departing', 'observed', 'track', []])
   check.sample()
 
+  // Seen lifting off, that settles it: a path that looks like an approach again is no conflict (old flight.js:80).
+  const circuit = resolve({ status: engineSays('arriving', 'level', T, { liftedOffHere: true }) })
+  assert.deepEqual([circuit.role.value, circuit.role.basis, circuit.conflicts], ['departing', 'observed', []])
+  check.sample()
+
   const alone = resolve({ schedule: { state: 'source-off' }, status: engineSays('arriving', 'descending', T) })
   assert.deepEqual(alone.role, seen('arriving', T, 'inferred'))
   check.sample()
@@ -172,7 +177,7 @@ acceptance('RES-1', 'role: vehicle, then a take-off roll, then the ground, then 
   check.sample()
 })
 
-acceptance('RES-1', 'the words for what an aircraft is doing', { samples: 24 }, (check) => {
+acceptance('RES-1', 'the words for what an aircraft is doing', { samples: 25 }, (check) => {
   const pack = testPack('kmsp')
   const flight = (phase: Phase, gs: number, more: Parameters<typeof engineSays>[3] = {}, kind: Flight['kind'] = 'jet'): Flight =>
     resolveFlight(question(pack, T, { kind, position: accepted(T, move(pack.center, 40, 900), { ground: 'ground', groundSpeedKt: gs }), status: engineSays(kind === 'vehicle' ? 'vehicle' : 'ground', phase, T, more) }))
@@ -183,7 +188,7 @@ acceptance('RES-1', 'the words for what an aircraft is doing', { samples: 24 }, 
     [flight('climbing', 160, { goAround: true }), 'Airborne · climbing · go-around'],
     [flight('uncertain', 60), 'Ground flag unclear · awaiting movement'],
     [flight('on-runway', 95, { landedHere: true, ...on('landed') }), 'On runway 30L · rolling out'],
-    [flight('on-runway', 45, on('on')), 'On runway 30L · 45 kt'], [flight('on-runway', 29, on('on')), 'On runway 30L'],
+    [flight('on-runway', 45, on('on')), 'On runway 30L · 45 kt'], [flight('on-runway', 30, on('on')), 'On runway 30L · 30 kt'], [flight('on-runway', 29, on('on')), 'On runway 30L'],
     [flight('taxiing', 12), 'On the ground · taxiing'], [flight('stopped', 0), 'On the ground · stopped'], [flight('vehicle', 12, {}, 'vehicle'), 'Ground vehicle'],
   ]
   for (const [it, words] of phases) { assert.equal(phaseWords(it), words); check.sample() }
