@@ -18,8 +18,8 @@ After step 4:
 - The page parts of HIS-4 and HIS-5 are due in step 6. They failed here until their author marked them so.
 - No page was opened in a browser for this step: page load sizes (API-6), the badge of simulated traffic (API-5) and the page
   policy at work are due in step 5.
-- The 30 s limit for a reply that nobody takes was tested with 0.3 s and tried once with 30 s, by a client on the same computer.
-  No slow network was tried.
+- The 30 s limit for a reply that nobody takes was tested with 0.3 s in its place, by a client on the same computer. No slow
+  network was tried.
 - A computer clock that is put right while the server runs still stops the display and the record until a restart (decision
   68). Only the restart is fixed.
 - A file that cannot be read for a moment was tried with a pretended error, not with a real shortage.
