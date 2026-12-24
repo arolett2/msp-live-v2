@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { createHistoryStore, createMemoryStorage, createVirtualClock } from '@msp-live/server'
 import type { Storage } from '@msp-live/server'
@@ -47,4 +49,11 @@ test('the size limit holds for the whole folder, and no old file of those hours 
   assert.ok(disk.list().reduce((sum, { bytes }) => sum + bytes, 0) <= 512 * 1024)
   for (const { name } of disk.list()) assert.ok(done.written.includes(name), `${name} is not new`)
   assert.equal(done.index.simulatedFrames, done.index.frames)
+})
+
+test('a number of hours that is none, or out of range, is named and refused', () => {
+  for (const hours of ['abc', '0', '25']) {
+    const { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, '../history-fill.ts'), '--hours', hours, '--dir', join(import.meta.dirname, 'never-made')], { encoding: 'utf8' })
+    assert.deepEqual([status, stderr.includes('--hours') && stderr.includes(`"${hours}"`)], [1, true], stderr)
+  }
 })
