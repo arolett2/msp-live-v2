@@ -4,9 +4,12 @@ import { test } from 'node:test'
 import { NO_TYPES, createCatalog } from '@msp-live/engine/shared'
 import type { Flight } from '@msp-live/model'
 import { START_FILTERS, chooseDeparture, nextTakeoffStep, noDepartureWords, takeoffCardWords, takeoffOffers, takeoffReplayStart, whyNotDeparture } from '@msp-live/viewer'
-import { takeoffLowerThird } from '../src/camera/run-takeoff.ts'
+import { takeoffLowerThird, takeoffRules } from '../src/camera/run-takeoff.ts'
+import type { Film } from '../src/camera/studio.ts'
+import type { CameraParts } from '../src/camera/subject-camera.ts'
+import type { FrameInfo } from '../src/scene/frame.ts'
 import type { PartName } from '../src/ui/captions.ts'
-import { NOW, climbing, departing, flight, movement, onFinal, onRunway, pack } from '../../../tests/fixtures/camera-rules.ts'
+import { NOW, climbing, departing, drawnAt, flight, movement, onFinal, onRunway, pack } from '../../../tests/fixtures/camera-rules.ts'
 
 const SEC = 1000, MIN = 60 * SEC
 const left = (agoS: number) => ({ phase: 'airborne' as const, liftoff: { notBefore: NOW - (agoS + 5) * SEC, notAfter: NOW - agoS * SEC, groundSpeedKt: 148.6 } })
@@ -81,4 +84,38 @@ test('the last recorded take-off is offered for three hours, and opens 70 s befo
   assert.deepEqual([offer!.label, offer!.note], ['Replay last departure · 11:20', 'DAL909, as recorded (simulated history)'])
   assert.equal(takeoffReplayStart(movement('departure', NOW)), NOW - 70 * SEC)
   assert.equal(takeoffReplayStart(movement('departure', NOW, { since: NOW - 40 * SEC })), NOW - 35 * SEC)
+})
+
+// The runner with a film that only writes down what it is asked for.
+function film(first: Flight) {
+  const cuts: string[] = [], placed: string[] = [], ended: [string, string][] = []
+  const state = { pack, replay: undefined as { atEnd: boolean } | undefined }
+  const at = { flight: first, pose: drawnAt(first) }
+  const place = (name: string) => () => { placed.push(name) }
+  const fake = {
+    shot: '', startedAt: NOW, aim() {}, who: () => ({ pose: at.pose, lengthM: 40 }),
+    get subject() { return { aircraftId: at.flight.aircraftId, name: 'DAL1', runway: '30L', ...at } },
+    shots: { fixedTrack: place('fixedTrack'), groundRide: place('groundRide'), chase: place('chase') },
+    cut({ name }: { name: string }, begin: () => void) { cuts.push(name); fake.shot = name; begin() },
+    finish(reason: string, words: string) { ended.push([reason, words]) },
+  }
+  const runner = takeoffRules.run(fake as unknown as Film, { aircraftId: first.aircraftId, runway: '30L' }, { store: { state }, shown: { now: () => NOW } } as unknown as CameraParts)
+  const step = (next = at.flight, heightM = 0) => { Object.assign(at, { flight: next, pose: { ...drawnAt(next), wheelHeightM: heightM } }); runner.step({} as FrameInfo) }
+  return { cuts, placed, ended, state, step }
+}
+
+test('the four shots, and a chase for one that has left the runway already', () => {
+  const whole = film(onRunway({ phase: 'lineup' }))
+  whole.step(); whole.step(onRunway({ phase: 'roll' }, { speedKt: 40 })); whole.step(onRunway({ phase: 'roll' }, { speedKt: 96 })); whole.step(climbing(left(1), 1.3), 13)
+  assert.deepEqual([whole.cuts, whole.placed], [['lineup', 'roll', 'rotation', 'climb'], ['fixedTrack', 'groundRide', 'groundRide', 'fixedTrack']])
+  const late = film(climbing(left(5), 1.3))
+  late.step(); late.step()
+  assert.deepEqual([late.cuts, late.placed, late.ended], [['climb'], ['chase'], []])
+})
+
+test('a recording that ends in the roll shows no take-off, and one that ends in the climb does', () => {
+  const rolls = film(onRunway({ phase: 'roll' }, { speedKt: 60 })), flies = film(climbing(left(5), 1.3))
+  for (const one of [rolls, flies]) { one.step(); one.state.replay = { atEnd: true }; one.step() }
+  assert.deepEqual(rolls.ended, [['lost', 'Lost contact with DAL1 · no take-off recorded']])
+  assert.equal(flies.ended[0]![0], 'finished'); assert.match(flies.ended[0]![1], /took off from 30L/)
 })
