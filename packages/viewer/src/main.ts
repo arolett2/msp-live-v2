@@ -7,6 +7,8 @@ import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
 import { startCamera } from './camera/move.ts'
 import { viewsOf } from './camera/views.ts'
+import { RUSH, createReplay } from './replay/controller.ts'
+import { createReplayActions, offerNow, startHistoryIndex } from './replay/offers.ts'
 import { aircraftLayer } from './scene/aircraft.ts'
 import { airportLightsLayer } from './scene/airport-lights.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
@@ -40,8 +42,10 @@ import { startKeyboard } from './ui/keyboard.ts'
 import type { PageActions } from './ui/keyboard.ts'
 import { freeArea, panelRects, startLayout } from './ui/layout.ts'
 import { startList } from './ui/list.ts'
+import { showOffers } from './ui/offer.ts'
 import { startPanel } from './ui/panel.ts'
 import { startStatus } from './ui/status.ts'
+import { startTimeline } from './ui/timeline.ts'
 import { startToolbar } from './ui/toolbar.ts'
 import { startTypePicker } from './ui/type-picker.ts'
 
@@ -103,14 +107,23 @@ function start({ pack, map, serverNow }: AirportReply): void {
 
   const recovery = createRecoveryWatch()
   let known: Traffic | undefined, jump = false, easeFast = false
+  const replay = createReplay({
+    store, clock: replayClock, api,
+    restarted(before) {
+      motion.reset()
+      trails.reset()
+      for (const traffic of before) trails.add(traffic)
+      known = undefined
+    },
+  })
   const steps: FrameSteps = {
-    replay() {},
+    replay: replay.step,
     traffic({ serverNow }) {
       const { shown: next } = store
       if (stream.takeJump()) jump = true
       easeFast = recovery.next(store.state, serverNow, jump)
       if (next === known) return
-      if (next?.kind !== known?.kind) { motion.reset(); trails.reset(); jump = true }
+      if (!known) jump = true          // the first picture, or the first after a replay was opened, moved or closed
       if (next && next.flights !== known?.flights) motion.setFlights(next.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
       if (next) trails.add(next)
       known = next
@@ -145,12 +158,22 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const memory = createMemory(() => localStorage)
   startWanted(parts)
   startLayout(parts)
-  startStatus(parts)
+  const replays = createReplayActions({ store, replay, api, say: (message, offers) => showOffers(store, message, offers, () => void replays.open(RUSH)) })
+  startStatus({ store, clock, shown, openReplay: (options) => void replays.open(options) })
+  startTimeline({ store, clock, replay })
+  startHistoryIndex(parts)
+  parts.waits.push(() => (store.state.replay?.loading ? 'a piece of the recording' : undefined))
   startTypePicker(parts)
   startHelp({ store, memory })
   const viewNames = viewsOf(pack).map(({ name }) => name)
-  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo }
-  startList({ store, clock, shown, goTo: actions.goTo })
+  const actions: PageActions = { openView: moves.openView, follow: moves.follow, goTo: moves.goTo, replay: () => void replays.toggle() }
+  startList({
+    store, clock, shown, goTo: actions.goTo,
+    quietOffer() {
+      const offer = offerNow(store.state, clock.now())
+      return offer && { label: offer.button, run: () => void replays.open(offer.open) }
+    },
+  })
   startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
   startToolbar({ store, viewNames, actions })
   startKeyboard({ store, viewNames, actions })
