@@ -1,5 +1,116 @@
 # MSP Live v2
 
+A live 3D view of the aircraft at and around an airport, in your browser. It shows who arrives, departs, taxis or passes
+by, from which source each fact comes and how old it is, and it says so when something is not known. It comes set up for
+Minneapolis–Saint Paul (MSP).
+
+**Not for navigation.** Positions are late, sometimes wrong and sometimes missing.
+
+## Start it
+
+You need Node 24 or newer, git, and a current Chrome, Edge or Safari with 3D graphics.
+
+```
+git clone https://github.com/<owner>/msp-live-v2.git
+cd msp-live-v2
+npm ci
+npm start -- --simulate rush
+```
+
+Then open the address it prints, http://localhost:5500. All of this traffic is made up, and the page says so. No traffic
+provider is asked for anything; only the pictures of the ground come from the internet, from the US Geological Survey.
+
+Other made-up situations: `arrival`, `departure`, `go-around`, `touch-and-go`, `rejected-takeoff` and more. A wrong name
+prints them all. `--seed 8` gives the same situation with other aircraft.
+
+## Real traffic
+
+```
+npm start
+```
+
+This asks other people's free services for data. They have terms of their own, and it is you who agrees to them.
+
+| Source | Gives | On without a setting |
+| --- | --- | --- |
+| `adsb-fi` | Positions from adsb.fi, for personal use | Yes |
+| `adsb-lol` | Positions from adsb.lol | Yes, but asked only while the others fail |
+| `metar` | Air pressure from the US aviation weather service, to correct altitudes | Yes |
+| `adsbdb` | Airline, origin and destination by callsign | No: its terms are not confirmed |
+| `readsb-local` | Positions from your own receiver | No: it needs the address of its `aircraft.json` |
+
+Run one copy only. The providers limit how often one address may ask, and two copies soon get refusals. When that happens the
+app waits as long as it is told to, and the page says that its data is old. The address `/api/v1/sources` of the running app
+says how each source is doing.
+
+## Settings
+
+Everything has a default. To change something, make a file `config.json` in this folder; git ignores it. For example:
+
+```json
+{
+  "server": { "port": 5500 },
+  "sources": {
+    "adsbdb": { "enabled": true },
+    "readsb-local": { "enabled": true, "url": "http://raspberrypi.local/tar1090/data/aircraft.json" }
+  }
+}
+```
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `airport` | `kmsp` | The folder in `airports/` |
+| `map` | the airport's, `usgs` | The folder in `visuals/map/`. `plain` has no pictures and needs no internet |
+| `server.port` | 5500 | Port 0 takes any free one |
+| `server.bind` | `127.0.0.1` | Who can reach it: only this computer |
+| `server.allowedHosts` | none | Other names under which the page may be opened |
+| `sources.<id>` | | `enabled`, `standby` (asked only while the others fail), `partial` (sees only a part of the sky), and the source's own settings |
+| `priority.<kind>` | | The order of sources for `positions`, `schedule`, `route`, `weather`, `bulletins` or `links` |
+| `history.enabled` | `true` | Records 24 hours for replays and flight search |
+| `history.dir`, `history.maxMb` | `data/history`, 150 | Where, and how much at most |
+| `history.recordWhenIdle` | `true` | Goes on recording while no page is open, and so goes on asking the sources |
+
+A mistake in the file stops the start and is named. These environment variables win over the file: `PORT`, `BIND`,
+`ALLOWED_HOSTS` (with commas), `HISTORY` and `RECORD` (0 or 1), `HISTORY_DIR`, `HISTORY_MAX_MB`. `CONFIG_PATH` names another
+file.
+
+**There is no login.** Whoever can reach the server sees everything on it. Before you change `bind`, put it behind something
+that knows who may come in.
+
+## Replays
+
+The app records what it shows, and **Replay** and **History** play it back. To try them before there is anything to play:
+
+```
+npm run demo:flights     # a take-off and its return, made up, nothing saved
+npm run history:fill     # fills an empty history with made-up traffic; stop the app first
+```
+
+## Add a source
+
+A source is a folder with an `index.ts`: in `sources/` if you share it, in `plugins/` if it is yours alone. Git ignores
+`plugins/`. The server finds it at the next start.
+
+> **A plugin has full access to your computer**, like any program you run. Nothing holds it back. Use only plugins that you
+> wrote or have read.
+
+```ts
+import { defineSource, fetchJson, readReadsb } from '@msp-live/source-kit'
+
+export default defineSource({
+  interfaceVersion: 1, id: 'my-feed', name: 'My feed', provides: ['positions'], mode: 'poll',
+  limits: { minRequestGapMs: 1000, maxConcurrent: 1, timeoutMs: 3000 },
+  terms: { attribution: 'My feed', use: 'personal', mayRecord: true, mayRedistribute: false },
+  intervalMs: 2000, idleIntervalMs: 10_000,
+  poll: async (ctx) => readReadsb(await fetchJson(ctx, 'https://example.com/aircraft.json'), { sourceId: 'my-feed', list: 'aircraft' }),
+})
+```
+
+`id` is the name of the folder. The core keeps the limits, waits after failures, shows the credit and drops bad rows, so a
+source only asks and reads. `mode` is `poll`, `lookup` (one answer for one callsign) or `stream`. A source with `use:
+'unconfirmed'` stays off until its settings say `"enabled": true`. All types are in [`spec/contracts.ts`](spec/contracts.ts),
+and the folders in `sources/` are examples.
+
 ## Aircraft models
 
 Each aircraft model is a folder. It holds a `.glb` file, which every 3D program can write, and a `model.json` that says what
@@ -74,3 +185,27 @@ scaled one; a scaled one; the shape for the type; the shape for its size. Betwee
 higher `priority`, then the name of the folder. A model that is broken is passed over: `model:check` and the models page say why.
 
 The 33 bundled models are written by `node tools/build-models/index.ts`.
+
+## Tests
+
+```
+npx playwright install chromium     # once: the browser that the tests use
+npm run verify
+```
+
+This takes a while and uses the whole computer. Tests ask nobody on the internet for anything. How the app is built is in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), what it must do in [`SPEC.md`](SPEC.md), and what was tested and what was not in
+[`docs/STATUS.md`](docs/STATUS.md).
+
+## Licences and credits
+
+Our code is under the [MIT licence](LICENSE). These are not ours:
+
+| What | From | Licence |
+| --- | --- | --- |
+| Runways, taxiways and buildings of MSP | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
+| Pictures of the ground | USGS The National Map | Public domain |
+| The 3D globe | [CesiumJS](https://cesium.com/platform/cesiumjs/) | Apache 2.0 |
+
+The origin and licence of each data file is in the `licences.json`, `airport.json`, `model.json` or `map.json` beside it. Live
+data belongs to those who provide it; the page names them.
