@@ -10,7 +10,7 @@ import { NM, SEC, START } from '../fixtures/resolving.ts'
 
 const every = { intervalMs: 1000, idleIntervalMs: 1000 }, small = { width: 640, height: 400 }
 
-acceptance('CAM-5', 'a rejected take-off is said to be one, and is no departure', { samples: 6, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-5', 'a rejected take-off is said to be one, and is no departure', { samples: 6, browser: true, timeoutMs: 600_000 }, async (check) => {
   const { page } = await openViewer(check, { sources: [scenarioSource(createScenario('rejected-takeoff', 7, kmsp(), { startMs: START }), every)] }, small)
   await advance(page, 6000)
   assert.equal((await start(page, 'takeoff')).shot, 'lineup')
@@ -23,7 +23,7 @@ acceptance('CAM-5', 'a rejected take-off is said to be one, and is no departure'
   await cardStays(page, ended, 4000, /take-off rejected/); check.sample()
 })
 
-acceptance('CAM-5', 'one that crosses a runway and one that rolls out after landing are not filmed as a departure, whether asked for or waited for', { samples: 6, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-5', 'one that crosses a runway and one that rolls out after landing are not filmed as a departure, whether asked for or waited for', { samples: 6, browser: true, timeoutMs: 600_000 }, async (check) => {
   const LANDS = 'icao:a50001', open = await startBrowser(check)
   const refuses = async (page: Awaited<ReturnType<typeof open>>['page'], forMs: number, why: RegExp) => {
     // Asked for by name every three seconds while it happens: always an offer, and in the end with the reason.
@@ -73,7 +73,7 @@ acceptance('CAM-5', 'one that crosses a runway and one that rolls out after land
   }
 })
 
-acceptance('CAM-5', 'a hold on the runway ends after four minutes; one that turns off is an abandoned take-off', { samples: 7, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-5', 'a hold on the runway ends after four minutes; one that turns off is an abandoned take-off', { samples: 7, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   {
     // Lined up on 30L for as long as anyone looks.
@@ -81,7 +81,7 @@ acceptance('CAM-5', 'a hold on the runway ends after four minutes; one that turn
     const { page } = await open(await serve(check, { sources: holds.sources }), small)
     await advance(page, 3000)
     const { startedAt } = await start(page, 'takeoff')
-    const early = await follow(page, startedAt + 236_000 - (await overlay(page)).now, { stepMs: 5000, frameMs: 100 })
+    const early = await follow(page, startedAt + 236_000 - (await overlay(page)).now, { stepMs: 4000, frameMs: 100 }) // whole steps: 236 s
     assert.deepEqual([early.film.ended, shotNames(early.film)], [undefined, ['lineup']], 'nothing ends it before that'); check.sample()
     const seen = await follow(page, 10_000, { stepMs: 500, frameMs: 50 }), ended = ends(seen, 'holding')
     assert.ok(ended.at - startedAt >= 239_900 && ended.at - startedAt <= 241_500, `after ${(ended.at - startedAt) / SEC} s`); check.sample()

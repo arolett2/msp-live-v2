@@ -94,7 +94,8 @@ export function readResults(file: string): Pick<FileRun, 'planned' | 'parts' | '
 
 // How long one file may take. PUB-4 runs the whole of `verify` in its clone, and gives that part 120 minutes alone.
 // PERF-1 looks at 156 views for up to 20 s each, and its own limit is 58 minutes.
-const FILE_LIMIT_MIN: Record<string, number> = { 'PUB-4': 140, 'PERF-1': 75 }
+// CAM-1 to CAM-8 draw whole films frame by frame. That is minutes for each part, and three times that on a busy computer.
+const FILE_LIMIT_MIN: Record<string, number> = { 'PUB-4': 140, 'PERF-1': 75, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`CAM-${n}`, 40])) }
 export const fileTimeoutMs = (file: string): number => (FILE_LIMIT_MIN[basename(file).replace(/(\.browser)?\.test\.ts$/, '')] ?? 10) * 60_000
 
 export async function runTestFile(file: string, { root, logs, env = {}, timeoutMs = fileTimeoutMs(file) }: RunOptions): Promise<FileRun> {
