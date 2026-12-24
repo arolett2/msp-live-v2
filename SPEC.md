@@ -168,7 +168,7 @@ ENG-6P does not excuse them.
 | C-139 | Night is meant to dim labels and signs, but each keeps the colours it was made with, so those made by day stay as bright by night | All are dimmed: text to 0.82, dark pills to 0.55, coloured ones to 0.85 so that signs stay readable | Labels glared against a dark scene | VIEW-13 for the text; the pills looked at |
 | C-140 | The icon fades out while the model is already drawn, so for a stretch of the zoom both are seen | One or the other, never both. They change where they are equally large, and going away a little later, so nothing flickers | It looked like two aircraft | VIEW-5; unit test `lod.test.ts` |
 | C-141 | Every ground vehicle is the same yellow box, and its panel says only "Airport ground vehicle" | An emergency vehicle is a fire truck and any other a pickup, as the reported category has it, and the panel says which. What kind of truck it really is, nobody reports | The owner asked for it | MDL-3; unit tests `choose.test.ts` |
-| C-142 | The airliners are plain shapes of about 2,300 triangles | Detailed ones, with a light file for all but close-ups; the A320 family is the first | The owner asked for more realistic models | MDL-3; unit tests `build-models.test.ts` |
+| C-142 | The airliners are plain shapes of about 2,300 triangles | Detailed ones of 18,000 to 28,000, with a light file for all but close-ups. The light aircraft and the helicopter have one file | The owner asked for more realistic models | MDL-3; unit tests `build-models.test.ts` |
 
 ### Design changes
 
