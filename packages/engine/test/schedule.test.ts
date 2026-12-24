@@ -24,8 +24,10 @@ test('one flight read on two pages of a listing is one row, the later copy', () 
   assert.equal(ask([row('morning'), row('later', { scheduledAt: NOW - HOUR })]).state, 'ambiguous')
 })
 
-test('a shared callsign is ambiguous only when the listing has a believable row for it', () => {
+test('a shared callsign is ambiguous as soon as the listing has it, believable for this aircraft or not', () => {
   assert.equal(ask([row('a')], { callsignShared: true }).state, 'ambiguous')
+  assert.deepEqual(ask([row('gone', { state: 'departed' })], { callsignShared: true, onGround: true, role: 'ground' }), { state: 'ambiguous', rows: [], bothWays: false })
+  assert.equal(ask([row('gone', { state: 'departed' })], { onGround: true, role: 'ground' }).state, 'none')
   assert.equal(ask([], { callsignShared: true }).state, 'none')
 })
 

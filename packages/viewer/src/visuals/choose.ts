@@ -59,22 +59,6 @@ export function fromFile({ noseAxis = '+z', metresPerUnit = 1 }: Pick<AircraftMo
   return turned.map((v) => v * metresPerUnit) as Vec3
 }
 
-/** How far a model is stretched for this size: its width by the span, the rest by the length. */
-export function stretch(model: UsableModel, size: { lengthM: number; spanM: number } | undefined, catalog: Catalog): Vec3 {
-  const own = model.sizeM ?? catalogSize(model, catalog)
-  if (!own || !size) return [1, 1, 1]
-  const along = size.lengthM / own.length
-  return [size.spanM / own.span, along, along]
-}
-// A model that does not say its size has that of the first type it stands for exactly.
-function catalogSize({ draws }: UsableModel, catalog: Catalog): AircraftModel['sizeM'] {
-  for (const { type, fit } of draws) {
-    const { lengthM, spanM } = catalog.info(type)
-    if (fit === 'exact' && lengthM !== undefined && spanM !== undefined) return { length: lengthM, span: spanM }
-  }
-  return undefined
-}
-
 /** What this model takes the place of, for the first thing it draws: the next best one made for the same. */
 export function replacedBy(model: UsableModel, models: readonly UsableModel[], catalog: Catalog): UsableModel | undefined {
   const { type, airline } = model.draws[0]!

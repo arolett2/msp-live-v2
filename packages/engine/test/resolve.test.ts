@@ -97,3 +97,34 @@ test('a lift-off the engine has seen stays its own fact, with its own time', () 
   assert.deepEqual(flight.role, role)
   assert.equal(flight.schedule.state === 'known' && flight.schedule.value.matchedBy, 'track')
 })
+
+test('an arrival by the listing alone has the runway it points at; without one the runway is still to come', () => {
+  const ahead = (relation: RunwayFact['relation']): Fact<RunwayFact> => seen({ name: '36', relation }, NOW - 3000, relation === 'likely' ? 'inferred' : 'observed')
+  const listed = { schedule: listing([row()]), runwayToward: ahead('likely') }
+  assert.deepEqual(resolve(listed).runway, { state: 'known', ...ahead('likely') })
+  assert.deepEqual(resolve({ ...listed, runwayToward: ahead('aligned') }).runway, { state: 'known', ...ahead('aligned') })
+  assert.deepEqual(resolve({ schedule: listed.schedule }).runway, { state: 'unknown', reason: 'pending' })
+  assert.deepEqual(resolve({ runwayToward: ahead('aligned') }).runway, { state: 'unknown', reason: 'not-applicable' }, 'it passes')
+  assert.deepEqual(resolve({ ...listed, status: status('ground', 'taxiing'), position: at(0, { ground: 'ground' }) }).runway, { state: 'unknown', reason: 'not-applicable' })
+  // What the engine says itself stays.
+  assert.deepEqual(resolve({ ...listed, status: status('arriving', 'descending', runway('aligned')) }).runway, { state: 'known', ...seen({ name: '36', relation: 'aligned' }, NOW - 3000) })
+})
+
+test('the flare is told by the drawn height: a pressure altitude 600 ft off brings no disproved route back', () => {
+  const low = { ...pack, ellipsoidHeightM: 150 }, flare = (more: object): string | undefined => {
+    const { route: shown } = resolve({ pack: low, route, status: status('arriving', 'descending', runway('aligned')), position: at(-740, { altBaroFt: 1175, altGeomHaeFt: 532, ...more }) })
+    return shown.state === 'known' ? shown.value.shows : undefined
+  }
+  assert.equal(flare({}), 'to-here')
+  assert.equal(flare({ altGeomHaeFt: 1000 }), 'route') // 500 ft up is no flare
+})
+
+test('a stream says each row at its own time: that is its age, and past 15 minutes it is not used', () => {
+  const rows = [row(), row({ rowId: 'other', flightNumber: 999 })], claim = (minutes: number): ScheduleClaim => ({ ...listing(rows, NOW - 5000), saidAt: new Map([['r', NOW - minutes * MIN], ['other', NOW - 5000]]) } as ScheduleClaim)
+  const young = resolve({ schedule: claim(10) })
+  assert.deepEqual([young.gate, young.schedule, young.route].map((fact) => [why(fact), fact.asOf]), Array(3).fill(['known', NOW - 10 * MIN]))
+  const old = resolve({ schedule: claim(16) })
+  assert.deepEqual([old.gate, old.schedule].map((fact) => [why(fact), fact.asOf]), Array(2).fill(['stale', NOW - 16 * MIN]))
+  assert.equal(old.role.value, 'passing')
+  assert.equal(why(resolve({ schedule: claim(16), identity: { callsign: { value: 'DAL7', basis: 'reported', source: 'feed', asOf: NOW } } }).schedule), 'not-found')
+})

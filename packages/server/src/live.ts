@@ -50,11 +50,11 @@ export const createLive = (options: {
     const senders = new Map<string, number>() // how many aircraft send each callsign
     for (const { kind, identity: { callsign } } of tracks) if (callsign && kind !== 'vehicle') senders.set(callsign.value, (senders.get(callsign.value) ?? 0) + 1)
     return new Map(tracks.flatMap((track) => {
-      const { aircraftId, kind, position, identity, held } = track, status = picture.status(aircraftId), callsign = identity.callsign?.value
+      const { aircraftId, kind, position, identity, held } = track, status = picture.status(aircraftId), runwayToward = picture.runwayToward(aircraftId), callsign = identity.callsign?.value
       if (!status) return []           // the engine has let it go; its next report brings it back
       return [[aircraftId, resolveFlight({
         pack, now, mode, aircraftId, kind, position, identity, held, status, schedule, callsignShared: callsign !== undefined && (senders.get(callsign) ?? 0) > 1,
-        route: callsign === undefined ? { state: 'pending' } : routes.claim(callsign), ...(weather ? { weather } : {}),
+        route: callsign === undefined ? { state: 'pending' } : routes.claim(callsign), ...(weather ? { weather } : {}), ...(runwayToward ? { runwayToward } : {}),
       })] as const]
     }))
   }

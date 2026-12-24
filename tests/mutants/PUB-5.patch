@@ -1,0 +1,13 @@
+diff --git a/packages/viewer/src/ui/toolbar.ts b/packages/viewer/src/ui/toolbar.ts
+index 2ed5b72..d6ae84b 100644
+--- a/packages/viewer/src/ui/toolbar.ts
++++ b/packages/viewer/src/ui/toolbar.ts
+@@ -98,7 +98,7 @@ function startCredits(store: Store): void {
+   let drawn = ''
+   const draw = (): void => {
+     const credits = [
+-      ...(store.state.live?.sources ?? []).filter(({ state }) => state !== 'off').map(({ id, attribution, attributionUrl }) => ({ id, what: 'Data', text: attribution, url: attributionUrl })),
++      ...(store.state.live?.sources ?? []).map(({ id, attribution, attributionUrl }) => ({ id, what: 'Data', text: attribution, url: attributionUrl })),
+       { id: 'map', what: 'Map', text: map.credit, url: map.creditUrl },
+       ...(geometry ? [{ id: 'geometry', what: 'Airport', text: `${geometry.origin.split(/[:.]/)[0]} (${geometry.licence})`, url: geometry.url }] : []),
+     ].filter(({ text }) => text)
