@@ -58,8 +58,8 @@ async function compare(out: string): Promise<PairReport> {
     const joiner = await browser.newPage({ viewport: { width: 2 * PICTURE.width, height: PICTURE.height }, deviceScaleFactor: 1 })
     const old = await openOldViewer(browser, app.url, feed, oldClock, olds), now = await openNewViewer(browser, server.url, START, news)
 
-    // A moment is half way between two answers of the feed, so that both pages have read the same one.
     let joining: Promise<void> = Promise.resolve()
+    // A moment is half way between two answers of the feed, so that both pages have read the same one.
     let at: Ms = START + POLL_MS / 2
     const pass = async (ms: Ms, sides: readonly GroundSide[] = [old, now]): Promise<void> => { at += ms; await Promise.all(sides.map((side) => side.advance(at))) }
     const press = (key: string): Promise<unknown> => Promise.all([old, now].map(({ page }) => page.keyboard.press(key)))
