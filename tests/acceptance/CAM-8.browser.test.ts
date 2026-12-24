@@ -22,6 +22,8 @@ const LIVE = [undefined, false, false]
 const asks = async (page: Page, key: 'c' | 'd', want: string[]) => {
   await press(page, key)
   await until(page, `what ${key} offers`, () => offers(page), want, 6000)
+  // After another camera the controls are still fading in, in real time.
+  await page.evaluate(() => { for (const one of document.getAnimations()) if (one instanceof CSSTransition) one.finish() })
   assert.equal(await shown(page, '#blk-offer'), true)
 }
 const take = (page: Page, offer: string) => click(page, `#blk-offer button[data-offer="${offer}"]`)

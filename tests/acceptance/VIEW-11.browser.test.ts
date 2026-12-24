@@ -346,10 +346,15 @@ acceptance('VIEW-11', 'with the timeline, a clip and the flight search open, at 
   }
 })
 
+// The page hears of its new size with the browser's next frame, and a new layout closes the pop-ups. A person is not that fast.
+const resized = async (page: Page, width: number, height: number): Promise<void> => {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())) }))
+}
 acceptance('VIEW-11', 'a camera takes the whole window, and an offer fits beside everything', { samples: 9, browser: true, step: 7, timeoutMs: 230_000 }, async (check) => {
   const quiet = await openViewer(check, { sources: skySources((now) => sky(now).filter(({ aircraftId }) => [G1, G2, P1].includes(aircraftId as typeof G1)), () => []).sources })
   for (const [width, height] of SIZES) {
-    await quiet.page.setViewportSize({ width, height })
+    await resized(quiet.page, width, height)
     await press(quiet.page, 'c')
     await until(quiet.page, 'the offer', () => shown(quiet.page, '#blk-offer'), true, 5000)
     await tidy(quiet.page, `${width}x${height}: the offer`)
@@ -361,7 +366,7 @@ acceptance('VIEW-11', 'a camera takes the whole window, and an offer fits beside
   const { page } = await openViewer(check, { simulate: 'rush', seed: 7 })
   await advance(page, 5000)
   for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height })
+    await resized(page, width, height)
     await press(page, 'c')
     await until(page, 'the camera', () => attribute(page, '#demo', 'data-camera'), 'arrival', 8000)
     await advance(page, 1500)
