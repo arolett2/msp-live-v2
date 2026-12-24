@@ -1,10 +1,10 @@
 diff --git a/packages/viewer/src/camera/session.ts b/packages/viewer/src/camera/session.ts
-index 347c486..d195eb2 100644
+index b13ea31..61fb881 100644
 --- a/packages/viewer/src/camera/session.ts
 +++ b/packages/viewer/src/camera/session.ts
-@@ -67,7 +67,7 @@ export function createCameraSession(parts: SessionParts): CameraSession {
+@@ -71,7 +71,7 @@ export function createCameraSession(parts: SessionParts): CameraSession {
        // Begun while the last one is still being put back, it would remember a place on the way.
-       while (restoring) await restoring.catch(() => {})
+       await settled()
        if (running) running.ended = true
 -      before ??= parts.capture()
 +      before = parts.capture()
