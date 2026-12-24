@@ -1,13 +1,13 @@
 diff --git a/packages/server/src/live.ts b/packages/server/src/live.ts
-index 77309d2..b6ab0fa 100644
+index 7a87a53..49defe9 100644
 --- a/packages/server/src/live.ts
 +++ b/packages/server/src/live.ts
 @@ -53,7 +53,7 @@ export const createLive = (options: {
-       const { aircraftId, kind, position, identity, held } = track, status = picture.status(aircraftId), callsign = identity.callsign?.value
+       const { aircraftId, kind, position, identity, held } = track, status = picture.status(aircraftId), runwayToward = picture.runwayToward(aircraftId), callsign = identity.callsign?.value
        if (!status) return []           // the engine has let it go; its next report brings it back
        return [[aircraftId, resolveFlight({
 -        pack, now, mode, aircraftId, kind, position, identity, held, status, schedule, callsignShared: callsign !== undefined && (senders.get(callsign) ?? 0) > 1,
 +        pack, now, mode, aircraftId, kind, position, identity, held, status, schedule, callsignShared: callsign !== undefined && (senders.get(callsign) ?? 0) > 2,
-         route: callsign === undefined ? { state: 'pending' } : routes.claim(callsign), ...(weather ? { weather } : {}),
+         route: callsign === undefined ? { state: 'pending' } : routes.claim(callsign), ...(weather ? { weather } : {}), ...(runwayToward ? { runwayToward } : {}),
        })] as const]
      }))

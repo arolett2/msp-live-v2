@@ -14,6 +14,9 @@ export interface SearchableFlight {
   ticketHints: string[]                // 'DL3686'
   words: string[]                      // what a query is matched against
 }
+/** One side of a gap shows a climb or an approach, not a take-off or a landing. */
+export const directionWords = ({ direction, partial }: Pick<Movement, 'direction' | 'partial'>): string =>
+  direction === 'departure' ? (partial ? 'Climb only' : 'Departure') : partial ? 'Approach only' : 'Arrival'
 export const describeMovement = (movement: Movement, catalog: Catalog, timeZone: string): SearchableFlight => {
   const { t, aircraftId, callsign, registration, typeCode, runway, direction, partial } = movement
   const address = aircraftId.replace(/^(icao|local:[^:]*):/, '').toUpperCase(), type = catalog.info(typeCode)
@@ -21,7 +24,7 @@ export const describeMovement = (movement: Movement, catalog: Catalog, timeZone:
   const date = localTimeWords(t, timeZone, 'date'), time = `${localTimeWords(t, timeZone, 'clock-seconds')} ${zoneName(t, timeZone)}`
   const words = [
     address, ...callsigns, registration, typeCode, ...(type.known ? [type.name, type.family, type.familyName] : []), date, time,
-    direction, partial && (direction === 'departure' ? 'climb only' : 'approach only'), runway && `RWY${runway}`,
+    direction, directionWords(movement), runway && `RWY${runway}`,
   ]
   return {
     movement, title: callsign ?? registration ?? address, date, time,

@@ -5,11 +5,24 @@ What is built, what was proven, and on what data. The newest entry is first. "In
 
 | Date | Step | State | Proven by | Data |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 | 3. Engine | Built and reviewed: classifier, runways, take-off, movements, legs, listing and route matching, history on disk, restart. The review's findings are fixed with unit tests, or answered in decisions 70 to 85 and SPEC-CHANGES 15 to 21. **The gate is not green:** `npm run verify -- --through 3` ends with 1, see below | `npm run verify -- --through 3`: 29 passed, 1 failed (the page part of HIS-4), 53 not due, 11 of 11 parity rows. Before that page part was on `main`, HIS-4 passed. `npm run verify:private -- --through 3`: ENG-1P, ENG-5P and ENG-6P pass. ENG-5P: lowest precision 96.8%, lowest recall 93.5%. ENG-6P: 99.31% of reports get the old status, and each other one is explained. `npm run verify:mutants -- --through 3`: 22 caught, 0 missed, 6 invalid (MRG-1 to MRG-6 have no patch). macOS | Invented for `verify`; recorded for `verify:private` |
 | 2026-12-23 | 1. Sources | Done, and reviewed: scheduler, storage of daily counts, settings, plugin folders, and the public sources adsb-fi, adsb-lol, readsb-local, metar and adsbdb. The review's 13 findings were each reproduced or read in the code: 11 are fixed with a unit test that failed first, and two are recorded instead (SPEC-CHANGES 11, decision 68). They include the merge of step 2 | `npm run verify -- --through 1`: typecheck, all unit tests, PUB-3, PUB-6, SRC-1 to SRC-5 and SRC-7 pass, with rows P-A01 and P-A02. With `npm run verify -- --only MRG-1,MRG-2,MRG-3,MRG-4,MRG-5,MRG-6 --through 2`, MRG-1 to MRG-5 and all ten server parts of MRG-6 pass; the command itself fails, see below. `npm run verify:mutants -- --only SRC-1,SRC-2,SRC-3,SRC-4,SRC-5,SRC-7 --through 1`: all six caught. macOS, Node 26.12.1 | Invented replies and traffic only |
 | 2026-12-23 | 0. Foundation | Done: model checks, both packs, two maps, simulator with truths, test harness, and a server that starts, answers 404 and closes | `npm run verify -- --through 0`: typecheck, 147 unit tests in 16 files, PUB-3 and PUB-6 pass; the 79 later IDs of `verify` are listed as "not due". `npm run verify:mutants -- --only PUB-3`, then PUB-6: both caught. macOS, Node 26.12.1 | Invented traffic only. The MSP pack holds the old app's geometry, from OpenStreetMap |
 | 2026-12-23 | Design | Interfaces fixed after two reviews; every body still says `notBuilt` | Typecheck only | None |
 
 ## Not checked
+
+After step 3:
+
+- **The page parts of HIS-4 and HIS-5** (`HIS-4.browser.test.ts`, `HIS-5.browser.test.ts`) fail with "the flights are listed". They use
+  the flight search, which is built in step 6, but do not say `step: 6`, so they already count as due in steps 3 and 4. The
+  tests' author has to add it. Their server parts pass.
+- **MRG-1 to MRG-6 have no deliberate fault** in `tests/mutants/`, so nothing shows that those tests can fail.
+- P-B21 (for whom a guessed runway is shown) has no tagged assertion yet. It falls due in step 5 and will be "not proven" until
+  the author of RES-1 writes it. Unit tests cover the rule.
+- ENG-1P and ENG-6P know no excuse for C-56 and C-57. The recorded morning has no case of them; another recording may.
+- That movements are taken from the picture also when history is off has no test: the app gives no way to see it.
+- No stream source exists; the age of a stream's rows was tried with invented plugins only.
 
 After step 1:
 

@@ -1,7 +1,7 @@
 // Bundles the three pages into `outDir` with esbuild and copies public/ beside them. Under a second; the server runs it
 // at start, so a fresh clone needs no build step. Reads and writes files, so it is not part of src/index.ts.
 import { existsSync } from 'node:fs'
-import { cp, readdir, rm } from 'node:fs/promises'
+import { cp, mkdir, readdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
@@ -10,6 +10,7 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 const ENTRIES = ['main', 'main-ground', 'main-models']
 
 export async function buildViewer(outDir: string): Promise<void> {
+  await mkdir(outDir, { recursive: true }) // else both of the parts below make it, and one may fail with EEXIST
   const [{ metafile }] = await Promise.all([
     build({
       entryPoints: ENTRIES.map((name) => join(here, 'src', `${name}.ts`)).filter((file) => existsSync(file)),

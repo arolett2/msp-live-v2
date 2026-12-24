@@ -17,7 +17,7 @@ import type { ConfiguredSource } from './plugins.ts'
 import { createRouteBook } from './route-book.ts'
 import { loadState, saveState } from './saved-state.ts'
 import { createScheduler } from './scheduler.ts'
-import type { Fetch } from './scheduler.ts'
+import type { Fetch, SourceStanding } from './scheduler.ts'
 import { createSimulatedHistories } from './simulated-history.ts'
 import type { SkippableClock } from './clock.ts'
 import { createRequestCounts } from './storage.ts'
@@ -100,7 +100,11 @@ export function createApp(options: AppOptions): App {
       }
       update()
     },
-    onStandings() { tellStandings(); update() },
+    // One answer is one message. Between a source working again and its batch the old data would be shown as current.
+    onStandings(_, batchFollows) {
+      tellStandings()
+      if (!batchFollows) update()
+    },
   })
   const health = (): SourceHealth[] => scheduler.health().map((one) => ({ ...one, clockSuspect: picture.clockSuspect(one.id) }))
   const mode: Envelope['mode'] = madeUp ? 'simulated' : 'live'
@@ -132,10 +136,19 @@ export function createApp(options: AppOptions): App {
     const change = live.update(clock.now())
     if (change) hub.publish(change)
   }
+  // Being told settles the merge, and that can remove an aircraft before the next tick. So a picture is told only of a
+  // change that concerns it: nothing on disk may show when a listing or an unrecordable source failed or came back.
+  const told = new WeakMap<Picture, string>()
+  function tellPicture(to: Picture, standings: SourceStanding[]): void {
+    const text = JSON.stringify(standings)
+    if (told.get(to) === text) return
+    told.set(to, text)
+    to.setStandings(standings, clock.now())
+  }
   function tellStandings(): void {
-    const standings = scheduler.standings()
-    picture.setStandings(standings, clock.now())
-    if (recording !== picture) recording.setStandings(standings.filter(({ id }) => !secret.has(id)), clock.now())
+    const standings = scheduler.standings().filter(({ provides }) => provides.includes('positions'))
+    tellPicture(picture, standings)
+    if (recording !== picture) tellPicture(recording, standings.filter(({ id }) => !secret.has(id)))
     tellClaims()
   }
   // A first failure changes no standing, only the health: it was not working before either.
@@ -144,8 +157,9 @@ export function createApp(options: AppOptions): App {
     claims.setStandings(scheduler.standings().map((standing) => ({ ...standing, starting: starting.has(standing.id) })))
   }
   function recordMovements(): void {
-    history?.addMovements(recording.takeMovements())
-    if (recording !== picture) picture.takeMovements() // nobody wants these, and they must not pile up
+    const made = recording.takeMovements() // also when history is off: they must not pile up
+    history?.addMovements(made)
+    if (recording !== picture) picture.takeMovements() // nobody wants these
   }
   // The state first: history keeps what is on disk within its limit, and that file counts too.
   function save(): void {

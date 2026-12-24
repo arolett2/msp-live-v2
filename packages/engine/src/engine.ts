@@ -1,6 +1,6 @@
 // Joins the rules: for each accepted report, take-off, runway, classifier, movement, in that order.
 import { FT_M, NM_M, createField, drawnHeightM } from '@msp-live/model'
-import type { AcceptedPosition, AircraftId, AircraftKind, Basis, CreateEngine, Engine, EngineInput, Fact, Movement, Ms, Phase, RecordedFrame, RecordedStatus, Role, RunwayFact, RunwayInUse, TakeoffState } from '@msp-live/model'
+import type { AcceptedPosition, AircraftId, AircraftKind, Basis, CreateEngine, Engine, EngineCheckpoint, EngineInput, Fact, Movement, Ms, Phase, RecordedFrame, RecordedStatus, Role, RunwayFact, RunwayInUse, TakeoffState } from '@msp-live/model'
 import { createClassifier } from './classify.ts'
 import type { ClassifierSample, ClassifierState } from './classify.ts'
 import { MOVEMENT, createMovementDetector } from './movements.ts'
@@ -10,16 +10,13 @@ import { TAKEOFF, pavementAt, startTakeoff, stepTakeoff, takeoffIsStale } from '
 import type { TakeoffTrack } from './takeoff.ts'
 
 // Changed whenever a rule or the saved state changes, so an old saved state is not loaded into new rules.
-export const ENGINE_VERSION = '1'
+export const ENGINE_VERSION = '2'
 
 const DESCENDING_MS = -1.5             // metres a second, and below this height: on its way down to somewhere
 const DESCENDING_BELOW_FT = 6000
 const SURFACE_NM = 3, TAXI_KT = 60     // seen this near and this slow on the ground, it is on our surface
 const CLIMB_NM = 5, CLIMB_BELOW_FT = 3000 // a first report that climbs inside these can be a take-off from here
 const HOLD_MS = 10_000, SEED_OLD_MS = 20_000
-// An aircraft known only from before a restart is let go when the others have been back for this long. A server that had
-// kept running would have dropped it by then: 30 s after its last report, or 60 s later when somebody watched it.
-const UNHEARD_MS = 90_000
 
 // Plain JSON, saved as it is.
 interface Tracked {
@@ -32,7 +29,9 @@ interface Tracked {
   onSurfaceHere: boolean               // was on this airport's surface: when it flies, it lifted off here
   flew: boolean                        // was truly flying: when it is on the ground, it landed
   assigned?: { runway: string; aligned: boolean }
-  landedOn?: string
+  landedOn?: string; landedAt?: Ms
+  touched?: true                       // flying again after a touch-and-go here, until it comes back to land
+  toward?: Fact<RunwayFact>            // `assigned` as it would be if it were arriving; for one that only a listing calls that
   told: MovementSample                 // what the movement rule heard last
   status?: RecordedStatus              // absent only until its first report is through
 }
@@ -44,6 +43,9 @@ interface Saved {
   untaken: Movement[]
 }
 
+// The aircraft a saved state knows. The engine forgets none of them by itself: whoever restarts it does (Picture).
+export const aircraftIn = ({ state }: EngineCheckpoint): AircraftId[] => (state as Saved).aircraft.map(([id]) => id)
+
 const isVehicle = (category: string | undefined): boolean => category === 'C1' || category === 'C2'
 export const kindOf = (category: string | undefined): AircraftKind => // P-B20
   isVehicle(category) ? 'vehicle' : category === 'A7' ? 'heli' : category === 'A1' || category === 'B1' || category === 'B4' ? 'light' : 'jet'
@@ -51,6 +53,9 @@ export const kindOf = (category: string | undefined): AircraftKind => // P-B20
 // `asOf` moves only when the value does.
 const factFrom = <T>(before: Fact<T> | undefined, value: T, basis: Basis, t: Ms, same = before?.value === value): Fact<T> =>
   ({ value, basis, source: 'engine', asOf: before && same ? before.asOf : t })
+
+const runwayFact = (before: Fact<RunwayFact> | undefined, runway: RunwayFact, t: Ms): Fact<RunwayFact> =>
+  factFrom(before, runway, runway.relation === 'likely' ? 'inferred' : 'observed', t, before?.value.name === runway.name && before.value.relation === runway.relation)
 
 // The least of two, where a missing one says nothing.
 const least = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined ? b : b === undefined ? a : Math.min(a, b))
@@ -69,9 +74,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
   const inUse = createRunwaysInUse(saved?.runwaysInUse)
   const aircraft = new Map(saved?.aircraft), heard = new Map(saved?.heard)
   let untaken = new Map(saved?.untaken.map((m) => [m.id, m])), at = from?.at ?? 0
-  // Aircraft not heard since a restart, and whether they come from recorded frames.
-  const unheard = new Map([...aircraft.keys()].map((id) => [id, false]))
-  let unheardUntil: Ms | undefined
+  const seeded = new Set<AircraftId>() // known from recorded frames and not heard since
 
   // One report as the rules read it.
   interface Reading {
@@ -112,8 +115,9 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
   const followTakeoff = (a: Tracked, r: Reading): void => {
     if (r.vehicle || r.nm > TAKEOFF.nearNm) { delete a.takeoff; delete a.flewAt; return }
     if (!a.takeoff || takeoffIsStale(a.takeoff, r.t)) { a.takeoff = startTakeoff(); delete a.flewAt }
-    // Rolling, and the report does not say: it may have left the ground, so nothing is concluded from where it is.
-    if (!r.said && r.onGround && a.takeoff.phase === 'roll') return
+    // Rolling, and the report does not say: it may have left the ground or not, so nothing is concluded from where it
+    // is. It was heard all the same, so the roll does not grow old.
+    if (!r.said && a.takeoff.phase === 'roll') { a.takeoff.unsaidAt = r.t; return }
     if (r.onGround) {
       // Remembered for three minutes, so that the rollout and taxi in are an arrival's; then it can depart again.
       if (a.flewAt !== undefined && r.t - a.flewAt > TAKEOFF.flewForgetMs) { delete a.flewAt; a.takeoff.flew = false }
@@ -131,8 +135,20 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     const lowNear = !r.onGround && r.nm < CLIMB_NM && (r.altFt ?? 0) - pack.elevationMslFt < CLIMB_BELOW_FT && a.classifier.role !== 'arriving' && !a.classifier.goAround
     stepTakeoff(a.takeoff, { t: r.t, onGround: r.onGround, groundSpeedKt, verticalRateFpm, arrived, lowNear, ...(altFt === undefined ? {} : { altFt }), ...(on ? { on } : {}) })
     if (a.takeoff.liftoff) a.onSurfaceHere = true
-    // Its next flight: the landing before it, hours ago perhaps, is no longer what it is doing.
-    if (a.takeoff.phase === 'roll') { delete a.landedOn; delete a.assigned; a.flew = false }
+    if (a.takeoff.phase === 'roll') { forgetLanding(a); a.flew = false }
+  }
+
+  // Its next flight: the landing before it, hours ago perhaps, is no longer what it is doing.
+  const forgetLanding = (a: Tracked): void => { delete a.landedOn; delete a.landedAt; delete a.touched; delete a.assigned }
+  // It can also leave without a roll: after a touch-and-go, or because nobody reported the roll. A ground flag that
+  // flickers in the rollout is not enough. `began`: the take-off rule or the movement rule has just seen it climb.
+  const followLiftoff = (a: Tracked, r: Reading, began: boolean): void => {
+    const high = a.landedOn !== undefined && r.said && !r.onGround && a.classifier.role !== 'ground' && (r.altFt ?? 0) - pack.elevationMslFt > MOVEMENT.airborneFt
+    if (began || high) {
+      const touched = a.landedAt !== undefined && r.t - a.landedAt < TAKEOFF.flewForgetMs
+      forgetLanding(a)
+      if (touched) a.touched = true
+    } else if (!r.onGround && a.classifier.role === 'arriving') delete a.touched
   }
 
   const followRunway = (a: Tracked, r: Reading, role: Role | undefined): void => {
@@ -140,22 +156,25 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
       if (r.kt < TAXI_KT && r.nm < SURFACE_NM) a.onSurfaceHere = true
       if (a.assigned && a.flew && a.landedOn === undefined) {
         const under = runwayUnder(field, pack.runwayEnds, r.position, r.trackDeg)
-        if (under !== undefined) a.landedOn = under
+        if (under !== undefined) { a.landedOn = under; a.landedAt = r.t }
       }
+      delete a.toward
       return
     }
-    // The old rule used the drawn height here, geometric first, and none as nought.
-    const heightFt = (drawnHeightM(r.position, pack) ?? 0) / FT_M
-    const descending = (r.rateFpm * FT_M) / 60 < DESCENDING_MS && heightFt < DESCENDING_BELOW_FT
-    if ((role !== 'arriving' && !descending) || r.nm > RUNWAY.farNm) return
+    if (r.nm > RUNWAY.farNm) { delete a.toward; return }
     const ahead = runwayAhead(field, pack.runwayEnds, r.position, r.trackDeg)
     if (!ahead) return
     // Once lined up, only lining up with another runway changes it.
+    if (ahead.aligned || a.toward?.value.relation !== 'aligned') a.toward = runwayFact(a.toward, { name: ahead.end.name, relation: ahead.aligned ? 'aligned' : 'likely' }, r.t)
+    // The old rule used the drawn height here, geometric first, and none as nought.
+    const heightFt = (drawnHeightM(r.position, pack) ?? 0) / FT_M
+    const descending = (r.rateFpm * FT_M) / 60 < DESCENDING_MS && heightFt < DESCENDING_BELOW_FT
+    if (role !== 'arriving' && !descending) return
     if (ahead.aligned || !a.assigned?.aligned) a.assigned = { runway: ahead.end.name, aligned: ahead.aligned }
     if (ahead.aligned && ahead.alongM > -RUNWAY.inUseNm * NM_M && heightFt < RUNWAY.inUseBelowFt) inUse.note(ahead.end.name, r.t)
   }
 
-  const classify = (a: Tracked, r: Reading, category: string | undefined, seeded: boolean): void => {
+  const classify = (a: Tracked, r: Reading, category: string | undefined, wasSeeded: boolean): void => {
     // A report that does not say proves neither a landing nor a lift-off, and breaks no run of reports that do.
     if (!r.said && (r.onGround || a.classifier.role === 'ground')) return
     const sample: ClassifierSample = {
@@ -165,7 +184,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     // Recorded frames that ended a while ago may give a role the aircraft has since left: it climbed out of what history
     // keeps, or flew out of range. Its report then counts twice, 10 s apart, and is taken at its word like a first one.
     const { role, t } = a.classifier
-    if (seeded && (role === 'arriving' || role === 'departing') && t !== undefined && r.t - t > SEED_OLD_MS) classifier.step(a.classifier, { ...sample, t: r.t - HOLD_MS })
+    if (wasSeeded && (role === 'arriving' || role === 'departing') && t !== undefined && r.t - t > SEED_OLD_MS) classifier.step(a.classifier, { ...sample, t: r.t - HOLD_MS })
     classifier.step(a.classifier, sample)
   }
 
@@ -186,7 +205,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     const phase = phaseOf(a, r, under)
     // A cleared flag on a rejected roll, or a flicker at the gate, is no flight, so what follows is no landing.
     if ((phase === 'climbing' || phase === 'descending' || phase === 'level') && takeoff !== 'rejected') a.flew = true
-    const landedHere = a.landedOn !== undefined || (onGround && a.flew && r.nm < SURFACE_NM)
+    const landedHere = a.landedOn !== undefined || a.touched === true || (onGround && a.flew && r.nm < SURFACE_NM)
     const liftedOffHere = a.onSurfaceHere && !onGround && takeoff !== 'roll' // C-42
 
     // C-41: the classifier wants two reports in the air; the take-off rule has seen the climb.
@@ -208,7 +227,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
       phase: factFrom(before?.phase, phase, phase === 'uncertain' ? 'inferred' : 'observed', t),
       goAround: a.classifier.goAround, liftedOffHere, landedHere,
       runway: runway
-        ? { state: 'known', ...factFrom(runwayBefore, runway, runway.relation === 'likely' ? 'inferred' : 'observed', t, runwayBefore?.value.name === runway.name && runwayBefore.value.relation === runway.relation) }
+        ? { state: 'known', ...runwayFact(runwayBefore, runway, t) }
         : { state: 'unknown', reason: role === 'arriving' ? 'pending' : 'not-applicable' },
       ...(a.takeoff ? { takeoff: takeoffState(a.takeoff) } : {}),
     }
@@ -218,34 +237,32 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     accept(input) {
       const id = input.aircraftId, before = aircraft.get(id), r = read(input, before)
       at = Math.max(at, r.t)
-      if (unheard.size > 0) unheardUntil ??= r.t + UNHEARD_MS
       if (before && r.t <= before.t) return
-      const seeded = unheard.get(id) === true
-      unheard.delete(id); heard.set(id, r.t)
+      const wasSeeded = seeded.delete(id)
+      heard.set(id, r.t)
 
       const a: Tracked = before ?? { t: r.t, classifier: classifier.start(), onSurfaceHere: false, flew: false, told: r.told }
       a.t = r.t
       if (r.said) a.side = r.onGround ? 'ground' : 'air'
       if (r.headingDeg !== undefined) a.headingDeg = r.headingDeg
+      const wasClimb = a.takeoff?.phase === 'climb'
       followTakeoff(a, r)
       followRunway(a, r, a.status?.role.value)
-      classify(a, r, input.identity.category, seeded)
+      classify(a, r, input.identity.category, wasSeeded)
       const movement = detector.step(id, r.told)
       if (movement) {
         untaken.set(movement.id, movement)
         if (!movement.partial && movement.direction === 'departure') a.onSurfaceHere = true // C-43
         if (!movement.partial && movement.direction === 'arrival' && movement.runway !== undefined) inUse.note(movement.runway, movement.t)
       }
+      // A movement that is only made longer has an older time.
+      followLiftoff(a, r, (movement?.direction === 'departure' && movement.t === r.t) || (a.takeoff?.phase === 'climb' && !wasClimb))
       a.told = r.told
       a.status = statusOf(a, r, a.status)
       aircraft.set(id, a)
     },
     tick(now) {
       at = Math.max(at, now)
-      if (unheardUntil !== undefined && now > unheardUntil) {
-        for (const id of unheard.keys()) aircraft.delete(id)
-        unheard.clear(); unheardUntil = undefined
-      }
       // What it was doing 20 s ago on a runway says nothing about now. The rest stays what the last report said.
       for (const a of aircraft.values()) {
         if (a.takeoff && a.status?.takeoff && a.status.takeoff.phase !== 'none' && takeoffIsStale(a.takeoff, now)) a.status = { ...a.status, takeoff: { phase: 'none', why: 'no report for 20 s' } }
@@ -255,8 +272,9 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
     },
     // The movement rule keeps its memory: a gap longer than the 30 s after which an aircraft is taken away can still
     // leave a partial clip.
-    remove(id) { aircraft.delete(id); unheard.delete(id) },
+    remove(id) { aircraft.delete(id); seeded.delete(id) },
     status: (id) => aircraft.get(id)?.status,
+    runwayToward: (id) => aircraft.get(id)?.toward,
     runwaysInUse: (now) => inUse.at(now),
     takeMovements() {
       const taken = [...untaken.values()]
@@ -270,8 +288,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
   }
   afterSeeding.set(engine, () => {
     detector.closeClips()
-    for (const id of aircraft.keys()) unheard.set(id, true)
-    unheardUntil = undefined
+    for (const id of aircraft.keys()) seeded.add(id)
   })
   return engine
 }

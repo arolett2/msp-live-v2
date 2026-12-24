@@ -1,6 +1,6 @@
 // Real cases from the old app, written in the new types. If one cannot be expressed, the types are wrong.
 import { defineSource } from './contracts.ts'
-import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, ConfigField, DevClockReply, DevClockRequest, FlightsReply, HistoryIndex, VisualLayer, VisualsReply } from './contracts.ts'
+import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, ConfigField, DevClockReply, DevClockRequest, Engine, FlightsReply, HistoryIndex, VisualLayer, VisualsReply } from './contracts.ts'
 
 const T = Date.parse('2026-12-12T16:13:13.503Z')
 const obs = <V>(value: V, source = 'adsb-fi', asOf = T) => ({ value, basis: 'observed' as const, source, asOf })
@@ -155,3 +155,7 @@ export const modelAddresses: Pick<VisualsReply['aircraft'][number], 'baseUrl'>[]
 
 // A quiet ten minutes on the timeline: nobody landed, but 14 aircraft were about.
 export const quietBucket: HistoryIndex['buckets'][number] = { t: T, arrivals: 0, departures: 1, aircraft: 14 }
+
+// Level at 13,000 ft beside the extended runway: to the engine it passes, and its status has no runway. The listing says
+// that it lands here, so the resolver takes the runway it points at: "likely Rwy 30R".
+export const pointsAtRunway: ReturnType<Engine['runwayToward']> = { value: { name: '30R', relation: 'likely' }, basis: 'inferred', source: 'engine', asOf: T }
