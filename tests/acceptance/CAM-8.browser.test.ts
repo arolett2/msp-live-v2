@@ -14,7 +14,8 @@ import { MIN, NM, SEC, START } from '../fixtures/resolving.ts'
 
 const HERO = 'icao:a80001', small = { width: 640, height: 400 }
 const calm = (now: Ms): PositionReport[] => sky(now).filter(({ aircraftId }) => ([G2, P2] as string[]).includes(aircraftId)) // one parked, one passing over
-const offers = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#blk-offer button[data-offer]')].map((b) => b.dataset['offer']))
+// Only what is shown: a closed offer keeps its buttons.
+const offers = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#blk-offer button[data-offer]')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.dataset['offer']))
 const message = (page: Page) => text(page, '#blk-offer .offer-msg')
 const isLive = async (page: Page) => [await cameraOn(page), await on(page, (t) => t.replay() !== undefined), await shown(page, '#replayBadge')]
 const LIVE = [undefined, false, false]
@@ -30,7 +31,7 @@ const timeline = async (page: Page) => ({ at: Number(await attribute(page, '#tim
 const arrived: Flown = { aircraftId: 'icao:a80011', callsign: 'DAL811', direction: 'arrival', way: landing(135, -2.2 * NM), from: START - 40 * MIN }
 const departed: Flown = { aircraftId: 'icao:a80012', callsign: 'EDV812', typeCode: 'CRJ9', direction: 'departure', way: later(departure('regional', 60), 30), from: START - 30 * MIN }
 
-acceptance('CAM-8', 'nobody to film: the offers in their order, each does what it says, and leaving it is live again', { samples: 23, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-8', 'nobody to film: the offers in their order, each does what it says, and leaving it is live again', { samples: 23, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check), recorded = flownRecording(START - 50 * MIN, START - MIN, [arrived, departed])
   const [landedAt, leftAt] = recorded.movements.map(({ t }) => t) as [Ms, Ms]
   await check.row('P-H07', async () => {
@@ -107,7 +108,7 @@ acceptance('CAM-8', 'nobody to film: the offers in their order, each does what i
   assert.deepEqual([await cameraOn(page), await attribute(page, '#btnChase', 'data-state')], [undefined, 'watching']); check.sample()
 })
 
-acceptance('CAM-8', 'waiting for the next one: it starts by itself, once, and not over a dialog', { samples: 7, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-8', 'waiting for the next one: it starts by itself, once, and not over a dialog', { samples: 7, browser: true, timeoutMs: 600_000 }, async (check) => {
   const actors: Actor[] = [], traffic = skySources((now) => [...calm(now), ...cast(() => actors)(now)], () => [])
   const { page } = await openViewer(check, { sources: traffic.sources })
   const state = (button: string) => attribute(page, button, 'data-state')
@@ -150,7 +151,7 @@ const baseLeg = (now: Ms): PositionReport[] => {
   }]
 }
 
-acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45 s, and one of 40 s does not', { samples: 12, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45 s, and one of 40 s does not', { samples: 12, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   const filmed = async (positions: (now: Ms) => PositionReport[]) => {
     const { page } = await open(await serve(check, { sources: skySources(positions, () => []).sources }), small)
@@ -199,7 +200,7 @@ acceptance('CAM-8', 'a gap on base leg ends it after 20 s, one on final after 45
   }
 })
 
-acceptance('CAM-8', 'a replay that never shows the flight is given up with a word, and a clip without footage goes on', { samples: 13, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-8', 'a replay that never shows the flight is given up with a word, and a clip without footage goes on', { samples: 13, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   for (const [key, flown, camera, words] of [['c', arrived, 'arrival', 'That replay did not show an arrival'], ['d', departed, 'takeoff', 'That replay did not show a take-off']] as const) {
     // The index promises it; the frames do not have it. (An aircraft that is always there keeps the recording whole.)

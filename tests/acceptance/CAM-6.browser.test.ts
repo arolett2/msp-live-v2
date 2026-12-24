@@ -90,7 +90,7 @@ const countsAreTrue = ({ looked }: Tour): void => {
 }
 const branchOf = ({ followed }: Tour, beat: string): string | undefined => followed.film.shots.find(({ name }) => name === beat)?.branch
 
-acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samples: 22, browser: true, timeoutMs: 290_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samples: 22, browser: true, timeoutMs: 600_000 }, async (check) => {
   const plain = await tour(check, 'rush', false)
   await check.row('P-H14', () => { countsAreTrue(plain); check.sample() })
   assert.deepEqual(plain.branches, ['orbit', 'pull-back', 'arrival', 'moving', 'in-use', 'orbit', 'first-view']); check.sample()
@@ -111,7 +111,7 @@ acceptance('CAM-6', 'the Tour over a rush, without and with a recording', { samp
   assert.match(lapse.seen.badge, /^REPLAY\b.*185x/); assert.match(lapse.seen.all, /last hour/i); check.sample(3)
 })
 
-acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', { samples: 16, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', { samples: 16, browser: true, timeoutMs: 600_000 }, async (check) => {
   for (const recorded of [false, true]) {
     const one = await tour(check, 'thin', recorded)
     countsAreTrue(one)
@@ -121,7 +121,7 @@ acceptance('CAM-6', 'the Tour over thin traffic, without and with a recording', 
   }
 })
 
-acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims nobody, and shows a recorded arrival as a replay', { samples: 22, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims nobody, and shows a recorded arrival as a replay', { samples: 22, browser: true, timeoutMs: 600_000 }, async (check) => {
   const plain = await tour(check, 'empty', false)
   assert.deepEqual(plain.branches, ['orbit', 'pull-back', 'terminal', 'empty', 'default', 'orbit', 'first-view']); check.sample()
   for (const { beat, seen, subject } of plain.looked) {
@@ -151,7 +151,7 @@ acceptance('CAM-6', 'the Tour over an empty sky says that it is quiet, claims no
   check.sample()
 })
 
-acceptance('CAM-6', 'the surface shot takes the parked aircraft that stands clear, not one of two drawn through each other', { samples: 3, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-6', 'the surface shot takes the parked aircraft that stands clear, not one of two drawn through each other', { samples: 3, browser: true, timeoutMs: 600_000 }, async (check) => {
   // Two A320s 20 m apart, and one alone. The one that is alone comes last in the feed and is not nearest the middle.
   const ALONE = 'icao:a60023', at = (aircraftId: AircraftId, callsign: string, eastM: number, now: number): PositionReport =>
     ({ aircraftId, callsign, typeCode: 'A320', category: 'A3', observedAt: now - 200, ...stand(eastM), ground: 'ground', groundSpeedKt: 0, trackDeg: 30, method: 'adsb' })

@@ -143,7 +143,8 @@ export const follow = async (page: Page, forMs: Ms, options: { stepMs?: number; 
   let now = await film(page)
   assert.ok(now, 'a camera runs')
   for (let passed = 0; passed < forMs && !now.ended; passed += stepMs) {
-    await advance(page, stepMs, { frameMs, serverStepMs: Math.min(stepMs, 1000) })
+    // The server moves in its own short steps. A whole second ahead of the page, its reports would come from the page's future.
+    await advance(page, stepMs, { frameMs })
     const looked = await overlay(page)
     log.push(looked)
     now = (await film(page))!

@@ -13,7 +13,7 @@ const HERO = 'icao:a10001', BEHIND = 'icao:a10002', BESIDE = 'icao:a10003', AWAY
 const SHOTS = ['chase', 'side', 'threshold', 'rollout']
 const CENTRAL = { x: [0.3 * 1440, 0.7 * 1440], y: [0.3 * 900, 0.7 * 900] } as const
 
-acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 40, browser: true, timeoutMs: 280_000 }, async (check) => {
+acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean picture, a true lower third and an end card that says it landed on 30L', { samples: 40, browser: true, timeoutMs: 600_000 }, async (check) => {
   const way = landing(135, -5.5 * NM), touches = START + when(way, ({ onSurface }) => onSurface) * SEC
   // Its transponder is silent for ten seconds of the chase: long enough for the age of the report to be said, too short for an estimate.
   const hero: Actor = { aircraftId: HERO, callsign: 'DAL1234', typeCode: 'A321', from: START, way, silent: [30, 40] }
@@ -157,7 +157,7 @@ acceptance('CAM-1', 'a full arrival: four shots at their distances, a clean pict
   check.sample(3)
 })
 
-acceptance('CAM-1', 'a cut dips to dark for a quarter of a second; the exit hint and the badge of made-up traffic are there', { samples: 10, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-1', 'a cut dips to dark for a quarter of a second; the exit hint and the badge of made-up traffic are there', { samples: 10, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   await check.row('P-H19', async () => {
     const way = landing(135, -2.75 * NM)

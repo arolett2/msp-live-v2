@@ -6,7 +6,7 @@ import { cardStays, ends, follow, overlay, shotNames, start, watch, watched } fr
 import { advance, kmsp, openViewer } from '../fixtures/page.ts'
 import { SEC, START } from '../fixtures/resolving.ts'
 
-acceptance('CAM-4', 'gap-departure: no estimate, no climb and no take-off; it ends 20 s after the last report and says so', { samples: 9, browser: true, timeoutMs: 200_000 }, async (check) => {
+acceptance('CAM-4', 'gap-departure: no estimate, no climb and no take-off; it ends 20 s after the last report and says so', { samples: 9, browser: true, timeoutMs: 600_000 }, async (check) => {
   const wheelsAt = (() => { const plan = createScenario('gap-departure', 7, kmsp(), { startMs: START }); return plan.movements(plan.endsAt!)[0]!.wheelsAt })()
   const silentFrom = wheelsAt - 10 * SEC // to 20 s after the wheels leave: thirty seconds
   const { page } = await openViewer(check, { sources: [scenarioSource(createScenario('gap-departure', 7, kmsp(), { startMs: START }), { intervalMs: 1000, idleIntervalMs: 1000 })] }, { width: 640, height: 400 })

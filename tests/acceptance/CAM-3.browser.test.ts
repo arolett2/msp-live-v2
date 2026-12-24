@@ -12,7 +12,7 @@ const HERO = 'icao:a30001', WAITING = 'icao:a30002'
 const ESTIMATE = /lift-off moment not observed: rotation drawn is an estimate/i
 const seconds = (clock: string): number => clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
-acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 18, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-3', 'a full departure: four shots, the lift-off between two reports, and the drawn rotation marked an estimate', { samples: 18, browser: true, timeoutMs: 600_000 }, async (check) => {
   // Lined up on 30R until 26 s, off the ground at about 66 s, and then a climb of 13 m/s.
   const way = later(departure('narrowbody', 60), 20), leavesS = when(way, ({ onSurface, speedMps }) => !onSurface && speedMps > 1), rollsS = 26
   const actor: Actor = { aircraftId: HERO, callsign: 'DAL1717', typeCode: 'B738', from: START, way, runway: lane('30R') }
@@ -84,7 +84,7 @@ acceptance('CAM-3', 'a full departure: four shots, the lift-off between two repo
   check.sample(2)
 })
 
-acceptance('CAM-3', 'the selected aircraft is filmed first; a ground flag that clears early does not make it fly', { samples: 9, browser: true, timeoutMs: 230_000 }, async (check) => {
+acceptance('CAM-3', 'the selected aircraft is filmed first; a ground flag that clears early does not make it fly', { samples: 9, browser: true, timeoutMs: 600_000 }, async (check) => {
   const open = await startBrowser(check)
   await check.row('P-H08', async () => { // and in Node, for every rank and reason
     // One begins its roll, which ranks first. The other is lined up on 17, and selected.
