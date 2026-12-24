@@ -1,5 +1,6 @@
 // What main.ts has made and hands to the parts of the page. A `start<Name>(parts)` asks for the ones it needs with Pick.
 import type { CesiumWidget } from 'cesium'
+import type { Ms } from '@msp-live/model'
 import type { Motion } from '@msp-live/motion'
 import type { Api } from './api.ts'
 import type { Rect } from './scene/declutter.ts'
@@ -14,6 +15,7 @@ export interface Parts {
   store: Store
   clock: ServerClock                   // for every timer, and for what goes on during a replay
   replayClock: ReplayClock
+  shown: { now(): Ms }                 // the clock of what is on screen: the replay's while one is open. For ages
   widget: CesiumWidget
   cesium: CesiumPrivate
   motion: Motion

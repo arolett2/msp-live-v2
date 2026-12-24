@@ -1,0 +1,13 @@
+diff --git a/packages/server/src/app.ts b/packages/server/src/app.ts
+index ecbeff7..ecc57e6 100644
+--- a/packages/server/src/app.ts
++++ b/packages/server/src/app.ts
+@@ -62,7 +62,7 @@ export function createApp(options: AppOptions): App {
+   const { config, pack, sources, clock, log } = options
+   let listening: Promise<Listening> | undefined, closing: Promise<void> | undefined
+   // Made-up positions leave nothing on disk. With history off, only the requests are counted there.
+-  const madeUp = isMadeUp(sources), storage = madeUp ? undefined : options.storage
++  const madeUp = isMadeUp(sources), storage = options.storage
+   const history = config.history.enabled ? createHistoryStore({ pack, clock, maxMb: config.history.maxMb, log, ...(storage ? { storage } : {}) }) : undefined
+ 
+   let visuals = findVisuals(options.visuals), map = setupOf(chooseMap(visuals, config.map ?? pack.defaultMap))

@@ -69,6 +69,7 @@ export async function serveIn(pagesDir: string, options: ServerOptions): Promise
 
 export interface OpenPageOptions {
   width?: number; height?: number; path?: string; reducedMotion?: boolean; timeZone?: string
+  deviceScaleFactor?: number           // 1 unless said
   // Changes replies on their way to the page, by path: '/api/v1/airport'. For '/api/v1/stream' it changes the first message.
   replies?: Record<string, (body: unknown) => unknown>
 }
@@ -86,10 +87,10 @@ export const launchBrowser = (): Promise<Browser> => chromium.launch({
 })
 
 export async function openPage(browser: Browser, url: string, options: OpenPageOptions = {}): Promise<TestPage> {
-  const { width = 1440, height = 900, path = '/', reducedMotion = false, timeZone, replies = {} } = options, { origin } = new URL(url)
+  const { width = 1440, height = 900, path = '/', reducedMotion = false, timeZone, deviceScaleFactor = 1, replies = {} } = options, { origin } = new URL(url)
   const { map } = await (await fetch(new URL('/api/v1/airport', url))).json() as AirportReply
   const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: reducedMotion ? 'reduce' : 'no-preference', serviceWorkers: 'block',
+    viewport: { width, height }, deviceScaleFactor, reducedMotion: reducedMotion ? 'reduce' : 'no-preference', serviceWorkers: 'block',
     ...(timeZone === undefined ? {} : { timezoneId: timeZone }),
   })
   const consoleErrors: string[] = [], tiles: string[] = [], blocked: string[] = [], tileUrls = map.tiles.map(({ url }) => addressOf(url))

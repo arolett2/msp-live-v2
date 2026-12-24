@@ -16,7 +16,7 @@ const open = () => feed((now) => [
   orbitReport(CIRCLER, now, pack(), { method: 'mlat', callsign: 'DAL200' }),
   orbitReport(FRESH, now + 60 * SEC, pack(), { observedAt: now, callsign: 'DAL300' }),
   parkedReport(PARKED, now, pack(), { callsign: 'DAL400' }),
-], { id: OPEN, intervalMs: 2000, idleIntervalMs: 2000 }).source
+], { id: OPEN, intervalMs: 2000, idleIntervalMs: 2000 })
 
 // What may not. It wins the lander and the circler by direct reception, and says other things of them: the landing, and
 // a descent. It loses the third with old reports. One aircraft it alone sees. It answers at other times than the open one.
@@ -56,8 +56,8 @@ const identical = (found: Storage, wanted: Storage): void => {
 }
 
 acceptance('HIS-2', 'a source that may not be recorded wins, loses, changes a status and fails: no file differs', { samples: 12 }, async (check) => {
-  const plain = await run([open()])
-  const secret = closed(), both = await run([open(), secret.source], secret)
+  const plain = await run([open().source])
+  const secret = closed(), both = await run([open().source, secret.source], secret)
 
   // It really did all that on screen, or equal files would prove nothing.
   assert.equal(by(plain.early, CIRCLER)?.phase.value, 'level')
@@ -92,6 +92,27 @@ acceptance('HIS-2', 'a source that may not be recorded wins, loses, changes a st
   check.sample(2)
 })
 
+// With the open source down, what it carried is held. The closed one goes on working and would say that some of it is gone.
+acceptance('HIS-2', 'while the recordable source is down, the other does not decide who has gone: no file differs', { samples: 3 }, async (check) => {
+  const outage = async (others: Source[]): Promise<{ disk: Storage; during: Flight[] }> => {
+    const feedOne = open(), app = await createTestApp({ sources: [feedOne.source, ...others] })
+    await app.advance(20 * SEC)
+    feedOne.fail = new Error('down')
+    await app.advance(70 * SEC)
+    const during = app.flights()
+    feedOne.fail = undefined
+    await app.advance(60 * SEC)
+    await app.close()
+    return { disk: app.storage, during }
+  }
+  const plain = await outage([]), both = await outage([closed().source])
+  assert.equal(by(plain.during, PARKED)?.held, true, 'nobody else can say that it has gone')
+  assert.equal(by(both.during, PARKED), undefined, 'on screen the closed source decides')
+  check.sample(2)
+  identical(both.disk, plain.disk)
+  check.sample()
+})
+
 acceptance('HIS-2', 'alone, such a source leaves nothing on disk', { samples: 2 }, async (check) => {
   const { disk, app, late } = await run([closed().source])
   assert.ok(late.length >= 3)
@@ -103,10 +124,10 @@ acceptance('HIS-2', 'alone, such a source leaves nothing on disk', { samples: 2 
 })
 
 acceptance('HIS-2', 'nor does anything from a listing or a weather report reach the files', { samples: 3 }, async (check) => {
-  const plain = await run([open()])
+  const plain = await run([open().source])
   // The listing turns the circler, which passes, into an arrival, and gives every one a gate.
   const rows = [100, 200, 300, 400].map((flightNumber) => listed({ direction: flightNumber === 400 ? 'departure' : 'arrival', flightNumber, scheduledAt: START + 0.2 * HOUR, gate: 'SECRETGATE' }))
-  const informed = await run([open(), listing(() => ({ schedule: rows }), { intervalMs: 3000, idleIntervalMs: 3000 }).source, weatherSource(() => ({ observedAt: START - MIN, qnhHpa: 960 }), { id: 'sample-weather', intervalMs: 3000, idleIntervalMs: 3000 }).source])
+  const informed = await run([open().source, listing(() => ({ schedule: rows }), { intervalMs: 3000, idleIntervalMs: 3000 }).source, weatherSource(() => ({ observedAt: START - MIN, qnhHpa: 960 }), { id: 'sample-weather', intervalMs: 3000, idleIntervalMs: 3000 }).source])
   assert.deepEqual([by(plain.early, CIRCLER)?.role.value, by(informed.early, CIRCLER)?.role.value], ['passing', 'arriving'])
   assert.equal(by(informed.early, CIRCLER)?.role.source, LISTING)
   assert.notEqual(by(informed.early, CIRCLER)?.position.altCorrectedFt, undefined)

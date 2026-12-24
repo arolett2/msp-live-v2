@@ -68,6 +68,7 @@ export function startAddress({ store, clock, memory, viewNames, address, openVie
   const find = (): void => {
     if (!waiting) return
     if (store.state.ui.selected) { waiting = undefined; return } // chosen meanwhile, and not to be taken away
+    waiting.until = Math.min(waiting.until, clock.now() + WAIT_MS) // a held server sets the page's clock back once
     const { select, follow, until } = waiting, id = findLinked(store.shown?.flights.values() ?? [], select)
     if (id) {
       waiting = undefined

@@ -1,0 +1,13 @@
+diff --git a/packages/model/src/history.ts b/packages/model/src/history.ts
+index 2b17562..ae3b607 100644
+--- a/packages/model/src/history.ts
++++ b/packages/model/src/history.ts
+@@ -37,7 +37,7 @@ export const createFramePacker = (): FramePacker => {
+       t, simulated, runwaysInUse: [...runwaysInUse],
+       rows: aircraft.map(({ aircraftId, kind, identity, status, position: p }): HistoryRow => [
+         numbered(identities, { aircraftId, kind, identity }), numbered(statuses, status), numbered(sources, p.source),
+-        t - p.observedAt, Math.round(p.lat * 1e5), Math.round(p.lon * 1e5), GROUND.indexOf(p.ground) as 0 | 1 | 2,
++        t - p.observedAt, Math.round(p.lat * 1e4) * 10, Math.round(p.lon * 1e5), GROUND.indexOf(p.ground) as 0 | 1 | 2,
+         p.altBaroFt ?? null, p.altGeomHaeFt ?? null, p.groundSpeedKt ?? null, p.trackDeg ?? null, p.trueHeadingDeg ?? null, p.verticalRateFpm ?? null,
+         p.method, p.receivedAt - p.observedAt, p.observedAt - p.movedAt,
+       ]),

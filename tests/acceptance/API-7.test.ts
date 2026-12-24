@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
-import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AirportReply, FlightsReply, HistoryIndex, PollSource, Source } from '@msp-live/model'
 import { DEFAULT_CONFIG, StartupError, createVirtualClock, loadConfig, start } from '@msp-live/server'
@@ -72,7 +72,7 @@ acceptance('API-7', 'the settings file is obeyed', { samples: 8, timeoutMs: 60_0
   app.app.openStream({ send: () => {}, behindBytes: () => 0, close: () => {} })
   await app.clock.advance(3 * MIN)
   assert.ok(app.polls.length > 60)
-  assert.ok(readdirSync(kept).some((name) => name.endsWith('.gz')), 'history.dir'); check.sample()
+  assert.ok(existsSync(kept) && readdirSync(kept).some((name) => name.endsWith('.gz')), 'history.dir'); check.sample()
   assert.equal(await app.post('/api/v1/dev/clock', { advanceMs: 1 }), 404, 'development mode is not on by itself'); check.sample()
 
   const off = await run(check, project({ airport: 'testfield', history: { enabled: false }, sources: { 'sample-feed': { enabled: false } } }))
@@ -90,7 +90,7 @@ acceptance('API-7', 'each variable wins over the file', { samples: 11, timeoutMs
   assert.deepEqual(hosts, [200, 200, 403, 200], 'ALLOWED_HOSTS takes the place of the list'); check.sample()
   await app.clock.advance(5 * MIN)
   assert.equal(app.polls.length, 1, 'RECORD=0'); check.sample()
-  assert.ok(readdirSync(kept).length > 0, 'HISTORY_DIR')
+  assert.ok(existsSync(kept) && readdirSync(kept).length > 0, 'HISTORY_DIR')
   assert.throws(() => readdirSync(wrong), 'the folder of the file is not made'); check.sample()
   assert.equal(await app.post('/api/v1/dev/outage', { failing: false }), 200, 'DEV_MODE=1'); check.sample()
 

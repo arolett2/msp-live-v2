@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCatalog } from '@msp-live/engine/shared'
-import type { AirportPack, Flight, FlightsReply, HistoryRange, MapSetup, StreamMessage } from '@msp-live/model'
+import type { AirportPack, Flight, FlightDetail, FlightsReply, HistoryRange, MapSetup, StreamMessage } from '@msp-live/model'
 import { createApi, createReplayClock, createServerClock, createStore, createStreamClient } from '@msp-live/viewer'
+import { startWanted } from '../src/state/wanted.ts'
 import type { Page, ServerClock, Store } from '@msp-live/viewer'
 
 // ---------------------------------------------------------------- the browser's time, by hand
@@ -95,7 +96,7 @@ test('held, time moves only by advance, and the timers with it, also those set o
   const { b, clock } = running(), seen: number[] = []
   const tick = (): void => { seen.push(clock.now() - NOW); clock.setTimer(tick, 250) }
   b.pass(40)
-  clock.setTimer(tick, 210)
+  clock.setTimer(tick, 250)
   clock.hold(NOW)                      // the page had run ahead by 40 ms: the one time it steps back
   assert.equal(clock.now(), NOW)
   b.pass(5000); clock.observe(NOW + 9000)
@@ -105,9 +106,20 @@ test('held, time moves only by advance, and the timers with it, also those set o
   assert.equal(clock.now(), NOW + 1000)
   clock.release()
   b.pass(100)
+  clock.observe(NOW + 1100)            // the server's clock was held as well
   assert.equal(clock.now(), NOW + 1100)
   clock.observe(NOW + 9000)
   assert.equal(clock.now(), NOW + 9000)
+})
+
+test('timers set before a page finds out that it is held begin again', () => {
+  const { b, clock } = running(), seen: number[] = []
+  const tick = (): void => { seen.push(clock.now() - NOW); clock.setTimer(tick, 250) }
+  tick()
+  b.pass(3400)
+  clock.hold(NOW); seen.length = 0
+  clock.advance(600)
+  assert.deepEqual(seen, [250, 500])
 })
 
 test('the replay runs on the server clock: rate, pause, and holding one holds both', () => {
@@ -211,6 +223,13 @@ test('the stream fills the store and says what time it is', () => {
   assert.deepEqual(s.observed, [[NOW, true], [NOW + 2, false]])
   assert.equal(s.store.shown!.flights.size, 2)
   assert.equal(s.client.takeJump(), false)
+})
+
+test('a part of the page that fails on new traffic does not make the server look lost', () => {
+  const s = streaming()
+  s.store.on('traffic', () => { throw new Error('made to fail') })
+  assert.throws(() => s.opened[0]!.message(snapshot(1, ['a'])), /made to fail/)
+  assert.equal(s.state(), 'open')
 })
 
 test('a gap opens a new stream at once; what the old one still says is not heard', () => {
@@ -318,4 +337,28 @@ test('a long range of history is asked for in pieces and joined, each row with i
     assert.deepEqual([all.identities[identity]!.aircraftId, all.sources[source]], [`icao:${frame.t}`, `s${frame.t}`])
   }
   assert.equal(all.frames.length, 3)
+})
+
+test('the aircraft somebody looks at is asked for at once and every 30 s, but not in a replay or a hidden tab', async () => {
+  const { b, clock } = running(), store = newStore(), asked: string[] = [], id = 'icao:a1', other = 'icao:b2'
+  const late: (() => void)[] = []
+  startWanted({ store, clock, api: { flight: (id) => { asked.push(id); return new Promise((resolve) => late.push(() => resolve({ flight: { aircraftId: id } } as FlightDetail))) } } })
+  const answer = async (): Promise<void> => { late.splice(0).forEach((send) => send()); await new Promise((resolve) => setImmediate(resolve)) }
+  const said = () => store.state.detail?.flight.aircraftId
+  store.setUi({ selected: id })
+  store.setUi({ search: 'x' })
+  await answer()
+  b.pass(60_000)
+  assert.deepEqual([asked.splice(0), said()], [[id, id, id], id])
+  store.setUi({ selected: other })
+  assert.equal(said(), undefined, 'not the details of another aircraft')
+  await answer()                       // of both
+  assert.equal(said(), other)
+  store.set({ film: { camera: 'arrival', subject: id, shot: 'x', close: false } })
+  store.set({ connection: { state: 'paused' } })
+  b.pass(60_000)
+  assert.deepEqual(asked.splice(0), [other, id])
+  store.set({ replay: {} as NonNullable<Store['state']['replay']>, connection: { state: 'open' } })
+  b.pass(60_000)
+  assert.deepEqual([asked, said()], [[], undefined])
 })

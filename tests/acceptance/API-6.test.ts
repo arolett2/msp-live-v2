@@ -14,7 +14,7 @@ import type { VisualsDir } from '@msp-live/server'
 import { acceptance, builtPages, controlledSource, createFakeFetch, createTestApp, repositoryRoot, routeSource, scenarioSource, temporaryFolder, testPack } from '../harness/index.ts'
 import type { Check } from '../harness/index.ts'
 import { createScenario } from '../../sources/simulator/index.ts'
-import { addModel, askHttp, tinyGlb, until } from '../fixtures/api.ts'
+import { addModel, askHttp, messagesIn, openHttpStream, tinyGlb, until } from '../fixtures/api.ts'
 import type { HttpReply } from '../fixtures/api.ts'
 import { loadPage } from '../fixtures/page-load.ts'
 import { HOUR, MIN, SEC, START, move } from '../fixtures/resolving.ts'
@@ -114,9 +114,10 @@ acceptance('API-6', 'npm start serves the Cesium that is installed', { samples: 
   assert.match(reply.headers['cache-control'] ?? '', /\bmax-age=86400\b/); check.sample()
 })
 
-acceptance('API-6', 'a stream over the network is compressed for the client that can read it', { samples: 1 }, async (check) => {
+acceptance('API-6', 'a stream over the network is compressed for the client that can read it, and each message comes at once', { samples: 2 }, async (check) => {
   const app = await createTestApp({ sources: [scenarioSource(createScenario('rush', 11, PACK, { startMs: START }))] })
   check.after(() => app.close())
+  const watching = app.viewer()        // the first page to open makes the server ask at once, and that must be over
   await app.advance(5 * SEC)
   const { port } = await app.listen()
   let connected = 0
@@ -124,7 +125,17 @@ acceptance('API-6', 'a stream over the network is compressed for the client that
   // Time stands still meanwhile, so both begin with the same snapshot.
   const packed = askHttp(port, '/api/v1/stream', { headers: { 'accept-encoding': 'gzip' }, onOpen }), plain = askHttp(port, '/api/v1/stream', { onOpen })
   await until('both are connected', () => connected === 2)
-  await app.advance(20 * SEC)
+  const live = await openHttpStream(port, { gzip: true })
+  check.after(live.hangUp)
+  assert.equal(live.response.headers['content-encoding'], 'gzip')
+  await until('the snapshot, packed', () => messagesIn(live.text()).length === 1)
+  // A packer that waits for more would keep the last messages back while nothing else happens.
+  for (let i = 0; i < 3; i++) {
+    await app.advance(2 * SEC)
+    await until('the newest message, packed', () => messagesIn(live.text()).at(-1)?.seq === watching.messages.at(-1)!.seq)
+  }
+  check.sample()
+  await app.advance(14 * SEC)
   await app.close()
   const [small, large] = await Promise.all([packed, plain])
   assert.equal(small.headers['content-encoding'], 'gzip')

@@ -1,12 +1,15 @@
 // The code behind window.viewerTest on the main page. main.ts loads it on demand, on a server in development mode only.
-import { Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, Math as CesiumMath, Matrix4, SceneTransforms } from 'cesium'
+import { Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, Math as CesiumMath, Matrix4, SceneTransforms, Transforms } from 'cesium'
 import { notBuilt } from '@msp-live/model'
 import type { AircraftId, DevClockReply, DevClockRequest, Ms } from '@msp-live/model'
 import type { Parts } from '../parts.ts'
-import { imageDetail, readPose, setPose } from '../scene/cesium.ts'
+import { readPose, setPose } from '../scene/cesium.ts'
 import { LAYER_ORDER, plainLayer } from '../scene/layers.ts'
 import type { PickId, SceneLayer } from '../scene/layers.ts'
+import type { LabelsInstance } from '../scene/labels.ts'
 import type { BrowserTime } from '../state/clock.ts'
+import type { Rect } from '../scene/declutter.ts'
+import { inventory, sceneReport } from './scene.ts'
 import type { CameraReport, DrawnAircraft, FrameSample, PlainSnapshot, Point, TestFrames, TestSurface } from './surface.ts'
 import { createPageClock, until } from './time.ts'
 
@@ -17,6 +20,7 @@ export interface TestParts extends Parts {
   loaded: Promise<unknown>             // the first replies besides the stream have been handled
   builtIn: readonly SceneLayer[]
   sky: { at?: Ms | undefined }         // the time used for the sun, when a test sets it
+  night(now: Ms): number               // 0 by day, 1 by night
   moving(): boolean                    // an eased move between views is running
   pictureCentre(): Point               // on the canvas
   setHidden(hidden: boolean): void
@@ -24,10 +28,11 @@ export interface TestParts extends Parts {
 }
 
 const SETTLED_MS = 30_000
+const IN_FULL = 10_000                 // triangles; a smaller file is a simplified one
 const UNKNOWN_M = 37.6                 // an aircraft of an unknown type is taken for a common airliner
 
 export function expose(parts: TestParts): void {
-  const { store, clock, replayClock, widget, cesium, motion, layers, frames, time, sky } = parts
+  const { store, clock, shown, widget, cesium, motion, layers, frames, time, sky } = parts
   const { scene } = widget, { camera, canvas, globe } = scene
   let tilesPending = 0, settling = false
   globe.tileLoadProgressEvent.addEventListener((count: number) => { tilesPending = count })
@@ -67,20 +72,33 @@ export function expose(parts: TestParts): void {
     return on && onPage(on)
   }
 
+  const rectOnPage = (rect: Rect): Rect => ({ ...rect, ...onPage(rect) })
+
   // ---------------------------------------------------------------- aircraft and camera
+
+  /** Where the nose points on the screen: from the heading alone, not from what was drawn. */
+  function projectedNoseDeg(at: Cartesian3, headingDeg: number): number | undefined {
+    const heading = CesiumMath.toRadians(headingDeg), ahead = new Cartesian3(Math.sin(heading), Math.cos(heading), 0) // one metre
+    const from = projected(at), to = projected(Matrix4.multiplyByPoint(Transforms.eastNorthUpToFixedFrame(at), ahead, ahead))
+    return from && to && (CesiumMath.toDegrees(Math.atan2(to.x - from.x, from.y - to.y)) + 360) % 360
+  }
 
   function aircraft(id: AircraftId): DrawnAircraft | undefined {
     const pose = motion.drawn.get(id), flight = store.shown?.flights.get(id)
     if (!pose) return undefined
     const { lat, lon, wheelHeightM, trackingHeightM, headingDeg, groundSpeedKt, onSurface, ageS, fade, touchdownDrawnAt, rotationDrawnAt, estimate } = pose
     const at = Cartesian3.fromDegrees(lon, lat, trackingHeightM), distanceM = Cartesian3.distance(at, camera.positionWC), screen = projected(at)
+    const noseDeg = projectedNoseDeg(at, headingDeg)
+    // Each layer adds what it draws of this one.
+    const drawn: Partial<DrawnAircraft> = Object.assign({}, ...LAYER_ORDER.map((slot) => layers.instance(slot).report?.(id)))
     const { lengthM } = store.state.catalog.info(flight?.typeCode?.value, flight?.category?.value)
     return {
       aircraftId: id, lat, lon, wheelHeightM, trackingHeightM, headingDeg, groundSpeedKt, onSurface, ageS, fade, distanceM, estimated: estimate !== undefined,
       trueSizePx: ((lengthM ?? UNKNOWN_M) / distanceM) * lensPx(),
       ...(screen ? { screen } : {}),
       ...(touchdownDrawnAt === undefined ? {} : { touchdownDrawnAt }), ...(rotationDrawnAt === undefined ? {} : { rotationDrawnAt }),
-      streak: false, stem: false, lights: [],
+      ...(noseDeg === undefined ? {} : { projectedNoseDeg: noseDeg }),
+      streak: false, stem: false, lights: [], ...drawn, ...(drawn.label ? { label: { ...drawn.label, rect: rectOnPage(drawn.label.rect) } } : {}),
     }
   }
   // Cesium's angle is across the longer side of the canvas.
@@ -145,6 +163,12 @@ export function expose(parts: TestParts): void {
   }
 
   let picks = 0
+  const labels = (): Partial<LabelsInstance> => layers.instance('labels') as Partial<LabelsInstance>, placed = () => LAYER_ORDER.flatMap((slot) => layers.instance(slot).placed?.() ?? [])
+  let earlierChanges = 0               // of labels layers that are gone
+  function modelsInFull(): number {
+    const full = new Set(store.state.visuals?.aircraft.filter(({ triangles }) => triangles > IN_FULL).map(({ id }) => id))
+    return [...motion.drawn.keys()].filter((id) => { const model = aircraft(id)?.model; return model?.file === 'near' && full.has(model.id) }).length
+  }
   const surface: TestSurface = {
     page: 'viewer',
     ready: (async () => {
@@ -157,7 +181,7 @@ export function expose(parts: TestParts): void {
     settled: () => settle(onItsWay),
     clock: {
       ...pageClock,
-      get now() { return store.state.replay ? replayClock.now() : clock.now() },
+      get now() { return shown.now() },
       get serverNow() { return pageClock.serverNow },
       get held() { return pageClock.held },
       setSky(at) { sky.at = at },
@@ -191,15 +215,18 @@ export function expose(parts: TestParts): void {
       return replay
     },
 
-    scene: () => notBuilt('viewerTest.scene'),
+    scene: () => sceneReport(parts, tilesPending, placed()),
     counters: () => ({
       frames: frames.count, fps: drawnAt.length, readBacks: cesium.readBacks(), picks, atlasImages: cesium.atlasImages(),
-      labelChanges: 0, modelsInFull: 0, ...parts.counts, errors: [...parts.counts.errors],
+      labelChanges: earlierChanges + (labels().changes ?? 0), modelsInFull: modelsInFull(), ...parts.counts, errors: [...parts.counts.errors],
     }),
-    inventory: () => notBuilt('viewerTest.inventory'),
-    placed: (kind) => LAYER_ORDER.flatMap((slot) => layers.instance(slot).placed?.() ?? []).filter((one) => kind === undefined || one.kind === kind),
-    labels: () => notBuilt('viewerTest.labels'),
-    setLayer(slot, use) { layers.use(use === 'plain' ? plainLayer(slot) : parts.builtIn.find((layer) => layer.slot === slot) ?? plainLayer(slot)) },
+    inventory: () => inventory(widget, store.state.map.tiles.length),
+    placed: (kind) => placed().filter((one) => kind === undefined || one.kind === kind),
+    labels: () => labels().labels?.().map((one) => ({ ...one, rect: rectOnPage(one.rect) })) ?? [],
+    setLayer(slot, use) {
+      if (slot === 'labels') earlierChanges += labels().changes ?? 0
+      layers.use(use === 'plain' ? plainLayer(slot) : parts.builtIn.find((layer) => layer.slot === slot) ?? plainLayer(slot))
+    },
 
     project: ([lon, lat], heightM = 0) => projected(Cartesian3.fromDegrees(lon, lat, heightM)),
     groundAt(point) {

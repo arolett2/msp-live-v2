@@ -6,19 +6,33 @@ import { createMotion, nightFactor, sunElevationDeg } from '@msp-live/motion'
 import { createApi, createDevClock } from './api.ts'
 import type { Parts } from './parts.ts'
 import { imageDetail, openWidget } from './scene/cesium.ts'
-import type { Rect } from './scene/declutter.ts'
 import { createFrameLoop } from './scene/frame.ts'
 import type { FrameInfo, FrameSteps } from './scene/frame.ts'
+import { labelsLayer } from './scene/labels.ts'
 import { createLayers } from './scene/layers.ts'
 import type { SceneLayer } from './scene/layers.ts'
 import { openPrivate } from './scene/private.ts'
 import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
+import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
 import { isShown } from './state/filters.ts'
+import { selectAircraft } from './state/selection.ts'
+import { createMemory } from './state/storage.ts'
 import { createStore } from './state/store.ts'
 import type { SceneStore, Traffic } from './state/store.ts'
 import { createStreamClient } from './state/stream.ts'
 import type { OpenStream, Page } from './state/stream.ts'
+import { startWanted } from './state/wanted.ts'
+import { byId } from './ui/elements.ts'
+import { startHelp } from './ui/help.ts'
+import { startKeyboard } from './ui/keyboard.ts'
+import type { PageActions } from './ui/keyboard.ts'
+import { freeArea, panelRects, startLayout } from './ui/layout.ts'
+import { startList } from './ui/list.ts'
+import { startPanel } from './ui/panel.ts'
+import { startStatus } from './ui/status.ts'
+import { startToolbar } from './ui/toolbar.ts'
+import { startTypePicker } from './ui/type-picker.ts'
 
 const AGAIN_MS = 5_000                 // between attempts to get a reply the page cannot do without
 const CENTRE_S = 0.12                  // time constant of the slide of the picture's middle
@@ -35,10 +49,10 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const clock = createServerClock(time), replayClock = createReplayClock(clock)
   clock.observe(serverNow)
   const store = createStore(pack, map, createCatalog()), motion = createMotion(pack)
-  const shownNow = (): Ms => (store.state.replay ? replayClock.now() : clock.now())
+  const shown = { now: (): Ms => (store.state.replay ? replayClock.now() : clock.now()) }
 
   // ---------------------------------------------------------------- scene
-  const widget = openWidget(document.getElementById('scene')!, pack, map), cesium = openPrivate(widget), { scene } = widget
+  const widget = openWidget(byId('scene'), pack, map), cesium = openPrivate(widget), { scene } = widget
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sceneStore: SceneStore = {
     get state() { return store.state },
@@ -50,10 +64,10 @@ function start({ pack, map, serverNow }: AirportReply): void {
       return flight !== undefined && isShown(flight, filters, catalog, selected)
     },
     footprints: new Map(),
-    coveredByPanels: [],
+    get coveredByPanels() { return panelRects() },
     get reducedMotion() { return lessMotion.matches },
   }
-  const builtIn: SceneLayer[] = []
+  const builtIn: SceneLayer[] = [labelsLayer]
   const layers = createLayers(scene, sceneStore, pack, builtIn)
 
   // ---------------------------------------------------------------- a frame
@@ -62,28 +76,35 @@ function start({ pack, map, serverNow }: AirportReply): void {
     const { lighting } = store.state.ui
     return lighting === 'auto' ? nightFactor(sunElevationDeg(sky.at ?? now, pack.center.lat, pack.center.lon)) : lighting === 'night' ? 1 : 0
   }
-  const freeArea = (): Rect => ({ x: 0, y: 0, width: scene.canvas.clientWidth, height: scene.canvas.clientHeight })
-  let centreX: number | undefined
+  // The map fills the window, so places in the window are places on the canvas.
+  let centre: { x: number; y: number } | undefined, filming = false
   function aim({ realElapsedMs }: FrameInfo): void {
-    const { clientWidth: width, clientHeight: height } = scene.canvas, { x, width: free } = freeArea()
-    const target = store.state.film ? width / 2 : x + free / 2, away = target - (centreX ?? target)
-    centreX = Math.abs(away) <= 0.25 ? target : target - away * Math.exp(-realElapsedMs / 1000 / CENTRE_S)
-    cesium.setPictureCentre(centreX, height / 2)
+    const { x, y, width, height } = freeArea(), target = { x: x + width / 2, y: y + height / 2 }
+    // A camera takes the controls away, and gives them back, behind a dip to black: nothing slides then.
+    const cut = filming !== (filming = store.state.film !== undefined)
+    if (!centre || cut || Math.hypot(target.x - centre.x, target.y - centre.y) <= 0.25) centre = target
+    else {
+      const left = Math.exp(-realElapsedMs / 1000 / CENTRE_S)
+      centre = { x: target.x - (target.x - centre.x) * left, y: target.y - (target.y - centre.y) * left }
+    }
+    cesium.setPictureCentre(centre.x, centre.y)
   }
 
-  let known: Traffic | undefined, jump = false
+  const recovery = createRecoveryWatch()
+  let known: Traffic | undefined, jump = false, easeFast = false
   const steps: FrameSteps = {
     replay() {},
-    traffic() {
-      const { shown } = store
+    traffic({ serverNow }) {
+      const { shown: next } = store
       if (stream.takeJump()) jump = true
-      if (shown === known) return
-      if (shown?.kind !== known?.kind) { motion.reset(); jump = true }
-      if (shown && shown.flights !== known?.flights) motion.setFlights(shown.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
-      known = shown
+      easeFast = recovery.next(store.state, serverNow, jump)
+      if (next === known) return
+      if (next?.kind !== known?.kind) { motion.reset(); jump = true }
+      if (next && next.flights !== known?.flights) motion.setFlights(next.flights, ({ typeCode, category }) => store.state.catalog.info(typeCode?.value, category?.value))
+      known = next
     },
-    motion({ now }) {
-      motion.step({ now, jump, easeFast: false, feedFailing: false })
+    motion({ now, serverNow }) {
+      motion.step({ now, jump, easeFast, feedFailing: feedStatus(store.state, serverNow).failing })
       jump = false
     },
     camera() { cesium.syncFollow() },
@@ -96,16 +117,39 @@ function start({ pack, map, serverNow }: AirportReply): void {
     sample(frame) { for (const fn of parts.afterFrame) fn(frame) },
   }
   const counts = { streamOpens: 0, streamMessages: 0, errors: [] as string[] }
-  const failed = (where: string) => (error: unknown): void => { counts.errors.push(`${where}: ${String(error)}`) }
+  const failed = (where: string) => (error: unknown): void => {
+    const text = `${where}: ${String(error)}` // once, though it may fail in every frame
+    if (!counts.errors.includes(text)) counts.errors.push(text)
+  }
   for (const [name, step] of Object.entries(steps) as [keyof FrameSteps, FrameSteps[keyof FrameSteps]][]) {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
-  const frames = createFrameLoop({ shown: shownNow, server: clock.now }, steps)
+  const frames = createFrameLoop({ shown: shown.now, server: clock.now }, steps)
   scene.preRender.addEventListener(frames.run)
   scene.renderError.addEventListener((_: unknown, error: unknown) => failed('drawing')(error))
 
   // ---------------------------------------------------------------- the parts of the page
-  const parts: Parts = { api, store, clock, replayClock, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
+  const parts: Parts = { api, store, clock, replayClock, shown, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }
+  const memory = createMemory(() => localStorage)
+  let { lighting = store.state.ui.lighting } = memory.read()
+  store.setUi({ lighting })
+  store.on('ui', () => { if (store.state.ui.lighting !== lighting) memory.write({ lighting: lighting = store.state.ui.lighting }) })
+  startWanted(parts)
+  startLayout(parts)
+  startStatus(parts)
+  startTypePicker(parts)
+  startHelp({ store, memory })
+  // The views and the ways to an aircraft come with camera/views.ts; until then choosing one is all there is.
+  const viewNames: string[] = []
+  const actions: PageActions = {
+    openView() {},
+    follow: (on) => store.setUi({ following: on && 'normal' }),
+    goTo: (id) => selectAircraft(store, id),
+  }
+  startList({ store, clock, shown, goTo: actions.goTo })
+  startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
+  startToolbar({ store, viewNames, actions })
+  startKeyboard({ store, viewNames, actions })
 
   // ---------------------------------------------------------------- the server
   let pretended: boolean | undefined
@@ -143,18 +187,24 @@ function start({ pack, map, serverNow }: AirportReply): void {
     else if (visualsVersion !== version) void loadVisuals()
     version = visualsVersion
   }
-  async function loadVisuals(): Promise<void> {
-    try {
-      const visuals = await api.visuals(), types = visuals.aircraft.flatMap(({ catalog }): CatalogType[] => (catalog ? [catalog] : []))
-      store.set({ visuals, catalog: createCatalog(types) })
-    } catch (error) { console.error('The list of models cannot be read.', error) }
+  // Ends after the first attempt; another one follows until it is there.
+  async function load(what: string, read: () => Promise<void>): Promise<void> {
+    try { await read() } catch (error) {
+      console.error(`Cannot read ${what}. Trying again.`, error)
+      clock.setTimer(() => void load(what, read), AGAIN_MS)
+    }
   }
+  const loadVisuals = (): Promise<void> => load('the list of models', async () => {
+    const visuals = await api.visuals(), types = visuals.aircraft.flatMap(({ catalog }): CatalogType[] => (catalog ? [catalog] : []))
+    store.set({ visuals, catalog: createCatalog(types) })
+  })
   const loaded = loadVisuals()
+  void load('weather and links', async () => store.set({ info: await api.info() }))
   async function showTests(): Promise<void> {
     const { expose } = await import('./testing/expose.ts')
     expose({
-      ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, counts,
-      moving: () => false, pictureCentre: () => ({ x: centreX ?? 0, y: scene.canvas.clientHeight / 2 }),
+      ...parts, time, devClock: createDevClock(askFor), holdLoop, loaded, builtIn, sky, night, counts,
+      moving: () => false, pictureCentre: () => centre ?? { x: scene.canvas.clientWidth / 2, y: scene.canvas.clientHeight / 2 },
       setHidden(hidden) { pretended = hidden; tellHidden() },
     })
   }

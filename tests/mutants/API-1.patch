@@ -1,0 +1,10 @@
+diff --git a/packages/server/src/app.ts b/packages/server/src/app.ts
+index ecbeff7..286d812 100644
+--- a/packages/server/src/app.ts
++++ b/packages/server/src/app.ts
+@@ -265,4 +265,4 @@ export function createApp(options: AppOptions): App {
+ }
+ 
+ // Where the map came from is not for the page.
+-const setupOf = ({ origin: _, ...setup }: FoundMap): MapSetup => setup
++const setupOf = (map: FoundMap): MapSetup => map
