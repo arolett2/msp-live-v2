@@ -2,7 +2,7 @@
 // wrong with it. In development mode it follows changes in the folders.
 import {
   Cartesian2, Cartesian3, CesiumWidget, Color, DirectionalLight, HeadingPitchRange, Ion, LabelCollection, LabelStyle, Material, Matrix4, PointPrimitiveCollection,
-  PolylineCollection, PrimitiveCollection, Transforms,
+  PolylineCollection, Transforms,
 } from 'cesium'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AirportReply, CatalogType, VisualsReply } from '@msp-live/model'
@@ -14,8 +14,8 @@ import { createStreamClient } from './state/stream.ts'
 import { byId, make, setText } from './ui/elements.ts'
 import { replacedBy } from './visuals/choose.ts'
 import type { UsableModel } from './visuals/choose.ts'
-import { createModelLoader } from './visuals/load.ts'
-import type { ReadyModel } from './visuals/load.ts'
+import { loadModel } from './visuals/load.ts'
+import type { LoadedModel } from './visuals/load.ts'
 
 const AGAIN_MS = 5_000, TURN_DEG_PER_S = 14
 const STATUS = Color.fromCssColorString('#5fe08a')
@@ -47,45 +47,63 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const place = Cartesian3.fromDegrees(0, 0), local = Transforms.eastNorthUpToFixedFrame(place)
   drawGrid(primitives.add(new PolylineCollection({ modelMatrix: local })) as PolylineCollection)
 
-  const loader = createModelLoader(() => store.state.catalog), slot = loader.slot(primitives.add(new PrimitiveCollection()) as PrimitiveCollection)
   const dots = primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection, names = primitives.add(new LabelCollection()) as LabelCollection
   const turntable = byId<HTMLInputElement>('turntable'), gear = byId<HTMLInputElement>('gearSwitch'), showPoints = byId<HTMLInputElement>('showPoints')
   turntable.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  // ---------------------------------------------------------------- a frame
-  let chosen: UsableModel | undefined, seen: ReadyModel | undefined, headingDeg = 215, before = clock.now()
-  function step(): void {
-    const now = clock.now(), elapsedMs = Math.max(0, now - before)
-    before = now
-    loader.update(now)
-    const { current } = slot
-    showState()
-    if (!current) return
-    if (current !== seen) meet(current)
-    if (turntable.checked) headingDeg = (headingDeg + TURN_DEG_PER_S * elapsedMs / 1000) % 360
-    const frame = current.place(place, headingDeg, 0)
-    current.cesium.show = current.model.id === chosen?.id || slot.loading !== undefined
-    current.setStatus(STATUS)
-    current.setGear(gear.checked)
-    current.spin(now)
-    dots.show = names.show = showPoints.checked && current.cesium.show
-    dots.modelMatrix = names.modelMatrix = Matrix4.clone(frame)
-  }
-  scene.preRender.addEventListener(step)
+  // ---------------------------------------------------------------- the chosen model, and the one that is drawn meanwhile
+  interface Coming { model: UsableModel; loaded?: LoadedModel; failed: boolean }
+  let chosen: UsableModel | undefined, coming: Coming | undefined, drawn: LoadedModel | undefined
 
-  /** A model has just become ready. */
-  function meet(ready: ReadyModel): void {
-    if (ready.model.id !== seen?.model.id) lookAt(ready.model)
-    seen = ready
-    gear.disabled = !ready.hasGear
+  function want(model: UsableModel | undefined): void {
+    if (coming?.loaded) primitives.remove(coming.loaded.cesium)
+    coming = undefined
+    if (!model) return
+    const mine: Coming = coming = { model, failed: false }
+    const failed = (error: unknown): void => { mine.failed = true; console.warn(`The model "${mine.model.id}" cannot be loaded.`, error) }
+    loadModel(mine.model).then((loaded) => {
+      if (coming !== mine) { loaded.cesium.destroy(); return }
+      loaded.cesium.errorEvent.addEventListener(failed) // some faults show only when it is about to be drawn
+      primitives.add(loaded.cesium)
+      mine.loaded = loaded
+    }).catch(failed)
+  }
+  function draw(next: LoadedModel | undefined): void {
+    if (drawn) primitives.remove(drawn.cesium)
+    if (next && next.model.id !== drawn?.model.id) lookAt(next.model)
+    drawn = next
     dots.removeAll()
     names.removeAll()
-    for (const { name, at } of pointsOf({ wheels: ready.wheels, lights: ready.lights })) {
+    gear.disabled = !next?.hasGear
+    for (const { name, at } of next ? pointsOf(next.model) : []) {
       const position = new Cartesian3(...at), always = { disableDepthTestDistance: Number.POSITIVE_INFINITY }
       dots.add({ position, color: Color.YELLOW, pixelSize: 7, ...always })
       names.add({ position, text: name, font: '12px sans-serif', style: LabelStyle.FILL_AND_OUTLINE, outlineWidth: 3, pixelOffset: new Cartesian2(8, -8), ...always })
     }
   }
+
+  let headingDeg = 215, before = clock.now()
+  function step(): void {
+    const now = clock.now(), elapsedMs = Math.max(0, now - before)
+    before = now
+    if (!chosen || coming?.failed) draw(undefined)
+    else if (coming?.loaded?.cesium.ready) {
+      draw(coming.loaded)
+      coming = undefined
+    }
+    showState()
+    if (!drawn) return
+    if (turntable.checked) headingDeg = (headingDeg + TURN_DEG_PER_S * elapsedMs / 1000) % 360
+    const frame = drawn.place(place, headingDeg)
+    drawn.cesium.show = true
+    drawn.setStatus(STATUS)
+    drawn.setGear(gear.checked)
+    drawn.spin(now)
+    dots.show = names.show = showPoints.checked
+    dots.modelMatrix = names.modelMatrix = frame
+  }
+  scene.preRender.addEventListener(step)
+
   function lookAt(model: UsableModel): void {
     const { lengthM = 40, spanM = 40 } = sizeOf(model)
     camera.lookAt(Cartesian3.fromDegrees(0, 0, lengthM * 0.09), new HeadingPitchRange(0, -0.3, Math.max(lengthM, spanM) * 1.7))
@@ -101,21 +119,18 @@ function start({ pack, map, serverNow }: AirportReply): void {
   }
 
   function showState(): void {
-    if (!chosen) return
-    const state = slot.loading !== undefined ? 'loading' : slot.current?.model.id === chosen.id ? 'ready' : 'failed'
-    const button = buttons.querySelector<HTMLElement>(`[data-model="${CSS.escape(chosen.id)}"]`)
-    if (button) button.dataset.state = state
-    const note = byId('modelState')
+    const note = byId('modelState'), state = !coming ? 'ready' : coming.failed ? 'failed' : 'loading'
     note.hidden = state === 'ready'
+    if (!chosen) return
+    buttons.querySelector<HTMLElement>(`[data-model="${CSS.escape(chosen.id)}"]`)!.dataset.state = state
     setText(note, state === 'loading' ? `Loading ${chosen.name}…` : `${chosen.name} cannot be loaded. The browser's console says why.`)
   }
 
   function choose(model: UsableModel | undefined): void {
     chosen = model
-    slot.want(model ? [{ model, step: 'exact' }] : [], () => undefined)
+    if (model?.baseUrl !== (coming?.model ?? drawn?.model)?.baseUrl || coming?.failed) want(model)
     for (const button of buttons.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.model === model?.id))
-    const button = model && buttons.querySelector<HTMLElement>(`[data-model="${CSS.escape(model.id)}"]`)
-    if (button) button.dataset.state = 'loading'
+    showState()
     describe(model)
   }
 
@@ -176,7 +191,6 @@ function start({ pack, map, serverNow }: AirportReply): void {
     try {
       const visuals = await api.visuals(), types = visuals.aircraft.flatMap(({ catalog }): CatalogType[] => (catalog ? [catalog] : []))
       store.set({ visuals, catalog: createCatalog(types) })
-      loader.forgetAllBut(visuals.aircraft)
       show(visuals)
     } catch (error) {
       console.error('Cannot read the list of models. Trying again.', error)
@@ -221,7 +235,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
       page: 'models',
       ready: until(time, 30_000, () => {
         if (clock.held) frame(true)
-        return !store.state.visuals ? 'the list of models' : loader.waiting()
+        return !store.state.visuals ? 'the list of models' : coming && !coming.failed ? `the model ${coming.model.id}` : undefined
       }),
       clock: createPageClock({ clock, time, devClock: createDevClock(askFor), stream: () => store.state, holdLoop, frame }),
       setHidden(hidden) { pretended = hidden; tellHidden() },
@@ -230,7 +244,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
 }
 
 const LIGHTS = { leftWing: 'left wing light', rightWing: 'right wing light', tail: 'tail light', beacon: 'beacon', landing: 'landing light' } as const
-function pointsOf({ wheels = [], lights = {} }: { wheels?: ReadyModel['wheels']; lights?: ReadyModel['lights'] }): { point: string; name: string; at: [number, number, number] }[] {
+function pointsOf({ wheels = [], lights = {} }: Pick<UsableModel, 'wheels' | 'lights'>): { point: string; name: string; at: [number, number, number] }[] {
   return [
     ...wheels.map(({ at, main }) => ({ point: main ? 'wheel-main' : 'wheel-nose', name: main ? 'main wheel' : 'nose wheel', at })),
     ...Object.entries(lights).map(([point, at]) => ({ point, name: LIGHTS[point as keyof typeof LIGHTS], at })),
