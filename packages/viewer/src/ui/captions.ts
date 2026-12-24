@@ -15,7 +15,7 @@ export interface LowerThird { title: string; sub: Partial<Record<PartName, strin
 export interface Badge { text: string; simulated: boolean }
 
 export interface Captions {
-  /** The overlay for this camera, or everything away. */
+  /** The overlay for this camera, or everything away. With `letterbox` a new film begins, and nothing of the last stays. */
   film(film: FilmState | undefined, letterbox?: boolean): void
   lowerThird(words: LowerThird | undefined): void
   caption(text: string): void          // '' takes it away, here and below
@@ -42,8 +42,8 @@ export function createCaptions(): Captions {
         else demo.dataset[key] = value
       }
       byId('exitHint').hidden = !film
-      if (film) return
-      document.body.classList.remove('letterbox')
+      if (film && letterbox === undefined) return
+      if (!film) document.body.classList.remove('letterbox')
       captions.lowerThird(undefined)
       captions.badge(undefined)
       for (const clear of [captions.caption, captions.inset, captions.endCard]) clear('')
