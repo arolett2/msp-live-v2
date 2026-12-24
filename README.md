@@ -6,6 +6,24 @@ Minneapolis–Saint Paul (MSP).
 
 **Not for navigation.** Positions are late, sometimes wrong and sometimes missing.
 
+![Arrival Cam follows an airliner on its way in, and the viewer drags round it to the front](docs/pictures/look-around.webp)
+
+*Arrival Cam on an A321. Drag to look around it, scroll to come closer; the film goes on meanwhile.*
+
+## Gallery
+
+| | |
+| --- | --- |
+| ![An A330 touches down and the camera cuts to the runway behind it](docs/pictures/landing.webp) | ![A 737 lifts its nose and leaves the runway](docs/pictures/takeoff.webp) |
+| **Arrival Cam** (`C`): from final approach to the runway, in four shots | **Takeoff Cam** (`D`): lined up, rolling, rotating, climbing |
+| ![The airport from above, with labelled aircraft, lit runways in use and the list of flights](docs/pictures/airport.webp) | ![The airport at night with lit runways and taxiways](docs/pictures/night.webp) |
+| **The whole airport**: who arrives, departs, taxis and passes by, and which runways are in use | **Night**: runway, taxiway and aircraft lights, by the real sun or by hand |
+| ![Two airliners near the terminal while another taxis past](docs/pictures/apron.webp) | ![One flight followed, with its details beside the map](docs/pictures/details.webp) |
+| **On the ground**: 34 models of aircraft and vehicles, true to size | **One flight**: what it is doing, how that is known and how old it is |
+
+All flights in these pictures are made up by the simulator, also those with an airline's name. Ground pictures: USGS The
+National Map. Runways, taxiways and buildings: © OpenStreetMap contributors (ODbL). `npm run gallery` takes them again.
+
 ## Start it
 
 You need Node 24 or newer, git, and a current Chrome, Edge or Safari with 3D graphics.

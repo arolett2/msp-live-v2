@@ -23,6 +23,7 @@
     "verify:mutants": "node tools/mutants.ts",
     "history:fill": "node tools/history-fill.ts",
     "demo:flights": "node tools/demo-flights.ts",
+    "gallery": "node tools/gallery.ts",
     "model:add": "node tools/model-add.ts",
     "model:check": "node tools/model-check.ts"
   },
