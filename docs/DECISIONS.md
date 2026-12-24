@@ -115,6 +115,9 @@
 | 111 | Lighting follows the sun in steps of 0.004 of the way from day to night, as in the old app | All lights and labels are coloured anew at each change. Without steps that was every frame of a dusk | Nothing |
 | 112 | The connection state `connecting` is only a page or a hidden tab just opened. One that tries again after a loss stays `lost` | A tab shown again said "Lost contact with the server" until the first message came | Nothing |
 | 113 | The 60 s that a link waits for its aircraft count only while the stream is open | A hidden tab hears of no traffic, so the link gave up on an aircraft that was there | Nothing |
-| 114 | The middle of the free part of the map moves down below the chips, as in the old app | It slides a few px when a chip comes, but nothing that is centred lies under one | The owner disliking the slide |
+| 114 | The middle of the free part of the map moves down below the chips; the old app moved it sideways only | It slides a few px when a chip comes, but nothing that is centred lies under one | The owner disliking the slide |
 | 115 | Cesium's own glide after a wheel turn or drag keeps running on the real clock when a test holds the page's clock | Changing the page's `Date` for all code, for tests only, would test another page than the one people use. The tests wait for the glide | Nothing |
 | 116 | `packages/server` does not list the packages of this repository that it imports | Workspaces link them, and none but the viewer is ever installed by itself. The rules of who may import whom are in PUB-3 | Publishing packages one by one |
+| 117 | A view's tilt is the tilt at the place it looks at, as in the old app. VIEW-10 used to ask for it at the camera | Over 74 km the earth curves by 0.66°, so in Airspace the two differ. PAR-3P found it | Nothing |
+| 118 | Full runs of `verify` take turns between all worktrees; `--only` runs do not wait | Three at once made each other's tests run out of time | A much larger computer |
+| 119 | A browser test whose ID belongs to `verify:perf` opens a visible window; all others have none | Hidden windows are not drawn at the screen's pace | Nothing |
