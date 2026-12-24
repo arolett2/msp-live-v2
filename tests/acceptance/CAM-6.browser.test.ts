@@ -86,6 +86,8 @@ const countsAreTrue = ({ looked }: Tour): void => {
     if (number === undefined) continue
     near(Number(number), counts[key], 2, `${beat}: "${seen.all}"`); said++
   }
+  const opening = looked.find(({ beat }) => beat === 'establishing')!.seen
+  assert.deepEqual(opening.bold.map((text) => text.split(' ')[0]), ['↓', '↑', '•', '→'], `the counts stand out: ${opening.sub}`)
   assert.ok(said >= 4, 'the arriving, departing, ground and passing aircraft are counted in a caption')
 }
 const branchOf = ({ followed }: Tour, beat: string): string | undefined => followed.film.shots.find(({ name }) => name === beat)?.branch

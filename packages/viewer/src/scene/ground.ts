@@ -72,7 +72,7 @@ export const groundLayer: SceneLayer = {
       update({ night }) {
         const { height } = camera.positionCartographic, { map: { drawnSurface }, ui, film } = store.state, clear = !ui.hudHidden && !film?.close
         surface.show = drawnSurface === 'always' || (drawnSurface !== 'never' && height < drawnSurface.belowM)
-        taxiLines.show = ui.layers.surface && clear
+        taxiLines.show = ui.layers.surface && !ui.hudHidden
         rings.show = clear && height > RING_ABOVE_M
         centrelines.show = clear
         // Up close it would lie on top of the aircraft, and Arrival Cam's high shot is a clean one.

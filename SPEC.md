@@ -129,7 +129,7 @@ ENG-6P does not excuse them.
 | C-91 | In the details, a value beside a long label is cut off, and the wide layout has no way to the credits | Labels wrap, and the credits button is in both layouts | Both are meant to be read | None; tried by hand |
 | C-92 | A focused row of the list loses the focus when it moves or its aircraft leaves | The focus stays on the row, or goes to the one now in its place | Moving an element in a page takes its focus away | None of its own; tried in a browser |
 | C-93 | Past 12 km an icon fades by its size though no model is drawn there, so nothing is seen through a long lens | It fades only for a model that is really drawn | An aircraft was invisible | VIEW-5; unit test `lod.test.ts` |
-| C-94 | Each model makes its own picture of the sky, again for each kilometre flown, and reads it back from the graphics card | Switched off | Each time held up the frame; the look by day and night is practically the same | VIEW-14 |
+| C-94 | Each model makes its own picture of the sky, again for each kilometre flown, and reads it back from the graphics card | Switched off | Each time held up the frame; the look by day and night is practically the same: measured on one aircraft, 2 to 7 of 255 darker and a little less blue | VIEW-14 |
 | C-95 | Any press on the map puts out the button of the current view, also a click that only selects | It stays lit until the camera really moves | P-D03 | VIEW-10 |
 | C-96 | Before fine map tiles are there, a drag throws the map kilometres away: Cesium takes hold of the flat triangles of a coarse tile, deep below the ground | The point that is held is found on the ellipsoid, which is our ground | P-D05. Same Cesium version as the old app; not tried there | VIEW-10 |
 | C-97 | The darkening of the picture's edges uses a formula whose result the graphics language leaves open | The same darkening in the defined way | It could differ from one graphics card to another | VIEW-16 checks only that it is on |
@@ -183,6 +183,13 @@ ENG-6P does not excuse them.
 | C-30 | Flight board, broadcasts and audio links are built in | Private plugins, installed in the owner's copy | Their terms do not clearly allow us to publish them | SRC-4 |
 | C-31 | Port 5400; settings in environment variables | Port 5500; a settings file, with the old variables still honoured | Runs beside the old app | API-7 |
 | C-32 | A new aircraft model means editing a generator script, a type table and a metadata file | Put a folder with a 3D file and a short `model.json` in `visuals/aircraft/`. No code changes | Better models should be easy to add | MDL-1 |
+| C-130 | The name on a selected aircraft's label is white | It is yellow, as its ring and outline | The selected one is found at once in a crowd | None; looked at |
+| C-131 | A label lies on top of an aircraft seen close by | It stands above the aircraft | It hid the aircraft it names | VIEW-6 |
+| C-132 | Which labels and signs are shown changes often in a crowd | Another choice, that changes less (decision 102), so single labels and signs differ from the old picture | Labels came and went all the time | VIEW-6 |
+| C-133 | The ring under a selected aircraft is pale by night | A stronger yellow | It is easier to see on a dark map | None; looked at |
+| C-134 | The ground map's clock shows seconds and the time zone | Hours and minutes, as in the 3D view | One way of writing times | None; looked at |
+| C-135 | The ground map says "Near runway 12R/30L" and "MSP flight board" | "Runway 12R/30L" and "flight schedule" | The row is called "Map estimate", which says as much; the listing may be another airport's | GND-1 |
+| C-136 | The app is called "MSP Live"; the button in the rail opens the audio links; the credits name each source of the old copy | "MSP Live v2"; the button opens the ground map unless audio links are installed; the credits name what is in use, with the licence | The two can be told apart. The rest follows from C-30 | None; looked at |
 
 **Not carried over:** old recordings (they expire in 24 hours anyway), one-off evidence scripts, reports and design
 studies.

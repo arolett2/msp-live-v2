@@ -47,7 +47,7 @@ export const when = (way: Course, is: (truth: ReturnType<Course['at']>) => boole
 
 export interface Overlay {
   now: Ms; camera?: string; shot?: string; subject?: string
-  title: string; parts: Record<string, string>; sub: string; caption: string; inset: string; hint: string; badge: string; badgeSimulated: boolean
+  title: string; parts: Record<string, string>; sub: string; bold: string[]; caption: string; inset: string; hint: string; badge: string; badgeSimulated: boolean
   card?: { text: string; reason: string | undefined }
   all: string                          // every word of the overlay that a person can see
   chrome: { opacity: number; clicks: boolean }; letterbox: boolean; bars: number; dip: number
@@ -63,8 +63,8 @@ export const overlay = (page: Page): Promise<Overlay> => on(page, (t) => {
   const { camera, shot, subject } = demo?.dataset ?? {}
   return {
     now: t.clock.now, ...(camera ? { camera } : {}), ...(shot ? { shot } : {}), ...(subject ? { subject } : {}),
-    title: words('#ltTitle'), sub: words('#ltSub'), caption: words('#caption'), inset: words('#shotInset'), hint: words('#exitHint'), badge: words('#demoBadge'),
-    parts: Object.fromEntries([...document.querySelectorAll<HTMLElement>('#ltSub [data-part]')].filter(see).map((el) => [el.dataset['part']!, el.innerText.replace(/\s+/g, ' ').trim()])),
+    title: words('#ltTitle'), sub: words('#ltSub'), bold: [...document.querySelectorAll('#ltSub b')].map((el) => el.textContent ?? ''), caption: words('#caption'), inset: words('#shotInset'), hint: words('#exitHint'), badge: words('#demoBadge'),
+    parts: Object.fromEntries([...document.querySelectorAll<HTMLElement>('#lowerThird [data-part]')].filter(see).map((el) => [el.dataset['part']!, el.innerText.replace(/\s+/g, ' ').trim()])),
     badgeSimulated: (document.querySelector<HTMLElement>('#demoBadge')?.dataset['simulated'] ?? 'false') !== 'false',
     ...(see(card) && card.innerText.trim() ? { card: { text: card.innerText.replace(/\s+/g, ' ').trim(), reason: card.dataset['reason'] } } : {}),
     all: ['#lowerThird', '#caption', '#shotInset', '#endCard', '#demoBadge'].map(words).filter(Boolean).join(' | '),
