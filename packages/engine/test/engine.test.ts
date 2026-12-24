@@ -93,6 +93,13 @@ test('a take-off whose roll nobody reported ends the landing before it too', () 
   assert.deepEqual([up.role.value, runwayOf(up), up.landedHere], ['departing', 'not-applicable', false])
 })
 
+test('heard again high up, long after a landing, it is plainly flying: the landing is over', () => {
+  const engine = createEngine(pack)
+  hear(engine, ...APPROACH, ...ROLLOUT)
+  const away = hear(engine, ...[900, 905].map((s): At => ({ s, y: 9000 + s, kt: 250, ground: 'air', ft: 5000, fpm: 0 })))
+  assert.deepEqual([runwayOf(last(away)), last(away).landedHere], ['not-applicable', false])
+})
+
 test('a ground flag that flickers in the rollout does not undo the landing', () => {
   const said = hear(createEngine(pack), ...APPROACH, ROLLOUT[0]!, { s: 58, y: 550, kt: 105, ground: 'air', ft: 0, fpm: 0 }, { ...ROLLOUT[1]!, ground: 'air', ft: 10, fpm: 0 }, ...ROLLOUT.slice(2))
   assert.ok(said.slice(6).every((s) => runwayOf(s) === '36 landed'))

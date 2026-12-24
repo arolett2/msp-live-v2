@@ -88,3 +88,16 @@ test('positions as a whole: one working source is enough, else the first to be a
   assert.deepEqual(positionsState([failing, health({ state: 'resting', retryAt: 20, lastOkAt: 7 }), weather]), { ok: false, lastOkAt: 7, retryAt: 20 })
   assert.deepEqual(positionsState([failing, health({ lastOkAt: 9 })]), { ok: true, lastOkAt: 9 })
 })
+
+test('an aircraft that only the listing calls arriving gets the runway it points at, and loses it with the row', () => {
+  const { live, send, claims } = make(), end = pack.runwayEnds[0]!, bearing = (end.trueBearingDeg * Math.PI) / 180
+  // Level and too high for an arrival, 15 nm before the threshold and 3 km beside the centreline.
+  const north = -15 * 1852 * Math.cos(bearing) - 3000 * Math.sin(bearing), east = -15 * 1852 * Math.sin(bearing) + 3000 * Math.cos(bearing)
+  const place = { lat: end.threshold[1] + north / 111_320, lon: end.threshold[0] + east / (111_320 * Math.cos((end.threshold[1] * Math.PI) / 180)) }
+  const list = (state: 'scheduled' | 'cancelled') => claims.batch({ source: 'board', mode: 'poll', receivedAt: T0, batch: { schedule: [{ rowId: 'r', direction: 'arrival', airlineCode: 'DL', flightNumber: 100, place: {}, scheduledAt: T0, state }] } })
+  send(T0, [A], { ...place, altBaroFt: pack.elevationMslFt + 13_000, trackDeg: end.trueBearingDeg, groundSpeedKt: 194, callsign: 'DAL100' })
+  const said = () => { live.update(T0); const { role, runway } = live.content().flights.get(A)!; return [role.value, role.basis, runway.state === 'known' ? `${runway.value.relation} ${runway.basis}` : runway.reason] }
+  assert.deepEqual(said(), ['passing', 'inferred', 'not-applicable'])
+  list('scheduled'); assert.deepEqual(said(), ['arriving', 'reported', 'likely inferred'])
+  list('cancelled'); assert.deepEqual(said(), ['passing', 'inferred', 'not-applicable'])
+})
