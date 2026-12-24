@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/classify.ts b/packages/engine/src/classify.ts
+index 5842e24..674959f 100644
+--- a/packages/engine/src/classify.ts
++++ b/packages/engine/src/classify.ts
+@@ -169,7 +169,7 @@ export const createClassifier = (pack: Pick<AirportPack, 'center' | 'elevationMs
+     const role: Role = state.otherField === undefined && nm < 6 ? 'departing' : 'passing'
+     const high = s.altFt !== undefined && heightFt >= FLYING_FT
+     // Here `pending` marks that the report before this one was high enough.
+-    if ((state.airRun >= 2 && s.groundSpeedKt > FLYING_KT) || (high && state.pending)) {
++    if ((state.airRun >= 2 && s.groundSpeedKt > FLYING_KT) || high) {
+       state.role = role
+       delete state.pending
+     } else if (high) state.pending = { role, since: s.t }

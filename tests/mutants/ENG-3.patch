@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/engine.ts b/packages/engine/src/engine.ts
+index 2e19528..f9c30c2 100644
+--- a/packages/engine/src/engine.ts
++++ b/packages/engine/src/engine.ts
+@@ -66,7 +66,7 @@ export const createEngine: CreateEngine = (pack, from, options = {}) => {
+   const saved = from && (structuredClone(from.state) as Saved), { simulated = false } = options
+   const field = createField(pack.center), classifier = createClassifier(pack)
+   const detector = createMovementDetector(pack, { simulated, ...(saved ? { from: saved.movements } : {}) })
+-  const inUse = createRunwaysInUse(saved?.runwaysInUse)
++  const inUse = createRunwaysInUse()
+   const aircraft = new Map(saved?.aircraft), heard = new Map(saved?.heard)
+   let untaken = new Map(saved?.untaken.map((m) => [m.id, m])), at = from?.at ?? 0
+   // Aircraft not heard since a restart, and whether they come from recorded frames.

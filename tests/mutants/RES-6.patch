@@ -1,0 +1,13 @@
+diff --git a/packages/model/src/altitude.ts b/packages/model/src/altitude.ts
+index 6b57a41..e05f346 100644
+--- a/packages/model/src/altitude.ts
++++ b/packages/model/src/altitude.ts
+@@ -4,7 +4,7 @@ import type { AcceptedPosition, AirportPack } from '../../../spec/contracts.ts'
+ 
+ export const STANDARD_HPA = 1013.25
+ export const FT_PER_HPA = 27.3
+-export const TRANSITION_FT = 18000     // from here up the pressure altitude is the right one to show
++export const TRANSITION_FT = 17000     // from here up the pressure altitude is the right one to show
+ 
+ // Pressure altitude corrected for the day; the input itself at or above TRANSITION_FT.
+ export const correctedAltitudeFt = (altBaroFt: number, qnhHpa: number): number =>

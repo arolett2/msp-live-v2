@@ -1,0 +1,13 @@
+diff --git a/packages/engine/src/schedule.ts b/packages/engine/src/schedule.ts
+index ca4efc4..9d10b9e 100644
+--- a/packages/engine/src/schedule.ts
++++ b/packages/engine/src/schedule.ts
+@@ -35,7 +35,7 @@ const HOUR = 3_600_000, NEAR_NM = 3
+ // to 10, and past -1 unless it is in; departure in the air -0.5 to 8 (-1 when seen lifting off); departure on the ground
+ // -3 to 8 and not departed. The estimate does not move a window.
+ const believable = (row: ScheduleRow, onGround: boolean, liftedOff: boolean, now: Ms): boolean => {
+-  const past = (now - row.scheduledAt) / HOUR
++  const past = (now - (row.estimatedAt ?? row.scheduledAt)) / HOUR
+   if (row.direction === 'arrival') {
+     const isIn = row.state === 'landed' || row.state === 'at-gate'
+     return onGround ? past > (isIn ? -1.5 : -1) && past < 10 : !isIn && past > -1.5 && past < 8

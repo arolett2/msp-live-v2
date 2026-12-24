@@ -1,0 +1,14 @@
+diff --git a/packages/server/src/storage.ts b/packages/server/src/storage.ts
+index 2326031..5bf62e7 100644
+--- a/packages/server/src/storage.ts
++++ b/packages/server/src/storage.ts
+@@ -54,8 +54,7 @@ export function createMemoryStorage(): Storage {
+ 
+ // write '<name>.tmp', then rename. The only way core writes a file.
+ export function writeSafely(storage: Storage, name: string, data: Uint8Array): void {
+-  storage.write(`${name}.tmp`, data)
+-  storage.rename(`${name}.tmp`, name)
++  storage.write(name, data)
+ }
+ 
+ // Requests made today (UTC) for each source. Saved before each request of a source that has a daily limit.
