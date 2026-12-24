@@ -79,7 +79,8 @@ const a220 = (length: number, main: number, wheelbase: number, lastWindow: numbe
   gear: { main, nose: main - wheelbase, track: 6.7, mainR: 0.53, mainWidth: 0.37, noseR: 0.33, noseWidth: 0.22 },
   doors, windows: { from: 6.2, to: lastWindow, pitch: 0.55, width: 0.3, height: 0.42 },
 })
-const crj = (length: number, span: number, main: number, wheelbase: number, engineStation: number, lastWindow: number, doors: Doors) => () => airliner({
+interface Crj { length: number; span: number; main: number; wheelbase: number; engineStation: number; lastWindow: number; doors: Doors }
+const crj = ({ length, span, main, wheelbase, engineStation, lastWindow, doors }: Crj) => () => airliner({
   length, span, width: 2.69, height: 2.69, belly: 0.95, nose: 'crj', noseLength: 5.4, tailLength: 6.4, tailUp: 0.45,
   wing: { lead: main - 3.9, root: 4.6, tip: 1.05, sweep: 27, dihedral: 2.5, z: 0.3, tipStyle: 'canted', tipHeight: 1.25 },
   engines: { station: engineStation, diameter: 1.45, length: 3.6, z: 0.42, gap: 0.42 },
@@ -283,8 +284,8 @@ export const BUNDLED: Bundled[] = [
   { id: 'a339', type: 'A339', build: a330(true, true) },
   { id: 'bcs1', type: 'BCS1', build: a220(35.0, 17.6, 12.9, 29.4, [[4.9, 0.81, 1.83], [30.9, 0.76, 1.68]]) },
   { id: 'bcs3', type: 'BCS3', build: a220(38.7, 19.8, 14.835, 33.1, [[4.9, 0.81, 1.83], [17.4, 0.51, 0.97], [34.6, 0.76, 1.68]]) },
-  { id: 'crj7', type: 'CRJ7', relatives: ['CRJ1', 'CRJ2'], build: crj(32.5, 23.2, 18.5, 14.8, 23.5, 22.6, [[3.6, 0.86, 1.7], [12.4, 0.51, 0.92], [24.6, 0.6, 1.2]]) },
-  { id: 'crj9', type: 'CRJ9', relatives: ['CRJX'], build: crj(36.2, 24.9, 20.6, 17.3, 27.4, 26.2, [[3.6, 0.86, 1.7], [14.0, 0.51, 0.92], [14.8, 0.51, 0.92], [28.3, 0.6, 1.2]]) },
+  { id: 'crj7', type: 'CRJ7', relatives: ['CRJ1', 'CRJ2'], build: crj({ length: 32.5, span: 23.2, main: 18.5, wheelbase: 14.8, engineStation: 22.6, lastWindow: 23.5, doors: [[3.6, 0.86, 1.7], [12.4, 0.51, 0.92], [24.6, 0.6, 1.2]] }) },
+  { id: 'crj9', type: 'CRJ9', relatives: ['CRJX'], build: crj({ length: 36.2, span: 24.9, main: 20.6, wheelbase: 17.3, engineStation: 26.2, lastWindow: 27.4, doors: [[3.6, 0.86, 1.7], [14.0, 0.51, 0.92], [14.8, 0.51, 0.92], [28.3, 0.6, 1.2]] }) },
   { id: 'e75s', type: 'E75S', relatives: ['E170'], build: e175(26.0, 'fence') },
   { id: 'e75l', type: 'E75L', relatives: ['E190', 'E195', 'E290', 'E295'], build: e175(28.7, 'ejet') },
   { id: 'b744', type: 'B744', relatives: ['B748'], build: b744 },
