@@ -185,6 +185,33 @@ test('a radio link: both pages say what to do about silence, and a browser that 
   }
 })
 
+test('a wheel that ends the Tour and turns on before the next frame does not zoom the view of the followed aircraft', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 1000, height: 600 })
+  await page.waitForFunction(() => window.viewerTest?.ready.then(() => true), undefined, { polling: 50, timeout: 60_000 })
+  const pass = (ms: number): Promise<void> => page.evaluate((ms) => (window.viewerTest as TestSurface).clock.advance(ms, { drawEvery: 1000 }), ms)
+  const away = (): Promise<number | undefined> => page.evaluate(() => {
+    const t = window.viewerTest as TestSurface, { following } = t.camera()
+    return following && t.aircraft(following)?.distanceM
+  })
+  await pass(8000)
+  await page.evaluate(() => { document.getElementById('helpOk')?.click(); document.querySelector<HTMLElement>('#acList .row')!.click() })
+  await page.evaluate(() => { document.getElementById('btnFollow')!.click() })
+  await pass(3000)
+  const before = await away()
+  await page.keyboard.press('t')
+  await page.waitForFunction(() => document.body.classList.contains('film'), undefined, { polling: 50, timeout: 10_000 })
+  await pass(1000)
+  await page.mouse.move(500, 300)
+  await page.mouse.wheel(0, 240)
+  await page.waitForTimeout(300)       // long enough for another turn, and no frame is drawn yet, as on a busy computer
+  await page.mouse.wheel(0, 240)
+  await pass(2000)
+  const after = await away()
+  assert.ok(Math.abs(after! - before!) < 1, `${after} m from the aircraft, and ${before} m before the Tour`)
+  await page.context().close()
+})
+
 test('a picture that could not start, or has stopped, is said in plain words over everything', LONG, async () => {
   browser ??= await launchBrowser()
   const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 400, height: 300 }), notice = page.locator('#drawing')

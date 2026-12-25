@@ -160,7 +160,9 @@ export function createStudio({ store, clock, shown, widget, motion, moves, repla
         if (store.state.ui.following) followFrom = followedFrom.get(snapshot)
         else moves.moveTo(snapshot.camera, durationMs) // the lit view stays lit
       }
-      while (moves.moving) await new Promise<void>((resolve) => clock.setTimer(resolve, 50))
+      // Follow is back within two frames. A turn of the wheel before that would zoom from where the film has left the camera.
+      const latest = clock.now() + durationMs
+      while (moves.moving || (followFrom && clock.now() < latest)) await new Promise<void>((resolve) => clock.setTimer(resolve, 50))
     } finally { restoring = false }
   }
 
