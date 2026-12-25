@@ -9,6 +9,9 @@ export default defineSource({
   intervalMs: 2000, idleIntervalMs: 10_000,
   poll: async (ctx) => {
     const { center, range } = ctx.pack
-    return readReadsb(await fetchJson(ctx, `https://opendata.adsb.fi/api/v2/lat/${center.lat}/lon/${center.lon}/dist/${range.feedNm}`), { sourceId: 'adsb-fi', list: 'aircraft' })
+    const reply = await fetchJson(ctx, `https://opendata.adsb.fi/api/v3/lat/${center.lat}/lon/${center.lon}/dist/${range.feedNm}`)
+    // v2 of this address named the list 'aircraft', unlike their others. No reply of v3 was at hand when this was written,
+    // so both names are read.
+    return readReadsb(reply, { sourceId: 'adsb-fi', list: (reply as { ac?: unknown } | null)?.ac ? 'ac' : 'aircraft' })
   },
 })
