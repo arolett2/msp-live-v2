@@ -10,8 +10,7 @@ export default defineSource({
   poll: async (ctx) => {
     const { center, range } = ctx.pack
     const reply = await fetchJson(ctx, `https://opendata.adsb.fi/api/v3/lat/${center.lat}/lon/${center.lon}/dist/${range.feedNm}`)
-    // v2 of this address named the list 'aircraft', unlike their others. No reply of v3 was at hand when this was written,
-    // so both names are read.
+    // v3 names the list 'ac'. v2 of this address named it 'aircraft', unlike their others, and is still understood.
     return readReadsb(reply, { sourceId: 'adsb-fi', list: (reply as { ac?: unknown } | null)?.ac ? 'ac' : 'aircraft' })
   },
 })
