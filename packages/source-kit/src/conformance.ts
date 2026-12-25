@@ -69,6 +69,7 @@ function declarationProblems(source: Source, given: ConfigValues): string[] {
     if (field.type === 'secret') must(isText(field.env), `config.${name}.env must name an environment variable`)
     must(field.default === undefined || fits(field.default), `config.${name}.default is not a ${String(field.type)}`)
     if (name === 'partial' || name === 'standby') must(field.type === 'boolean', `config.${name} must be a boolean`)
+    if (name === 'perDay') must(field.type === 'number' && (field.default === undefined || isWhole(field.default, 1)), 'config.perDay must be a number, and its default a whole one from 1 up')
     if (field.required === true) must((given[name] ?? field.default) !== undefined, `config.${name} is required: give checkSource a value for it`)
   }
   return problems

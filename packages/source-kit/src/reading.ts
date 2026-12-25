@@ -26,8 +26,9 @@ export class HttpError extends Error {
 }
 
 // Fetches and parses JSON. A status other than 2xx throws HttpError; a body that is not JSON throws BadPayload.
-export const fetchJson = async (ctx: SourceContext, url: string): Promise<unknown> => {
-  const reply = await ctx.fetch(url, { headers: { 'User-Agent': USER_AGENT } })
+// `headers` go along, such as one with a key.
+export const fetchJson = async (ctx: SourceContext, url: string, headers: Record<string, string> = {}): Promise<unknown> => {
+  const reply = await ctx.fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers } })
   if (!reply.ok) throw new HttpError(reply.status)
   const body = await reply.text()
   try { return JSON.parse(body) } catch { throw new BadPayload('the reply is not JSON') }

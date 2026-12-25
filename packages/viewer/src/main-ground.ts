@@ -14,6 +14,7 @@ import { createStore } from './state/store.ts'
 import { createStreamClient } from './state/stream.ts'
 import type { Page } from './state/stream.ts'
 import { byId, make, setText } from './ui/elements.ts'
+import { listenAdvice } from './ui/radio.ts'
 import { externalLink } from './ui/toolbar.ts'
 
 type Sort = 'speed' | 'largest' | 'smallest'
@@ -268,6 +269,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     drawnLinks = key
     byId('links').hidden = links.length === 0
     byId('radioNote').hidden = byId('audioNote').hidden = !hasAudio
+    setText(byId('radioNote'), `Listen on the provider's page. ${listenAdvice(pack.icao, links)}`)
     byId('links').replaceChildren(...links.map(externalLink))
   }
   let drawnCredits = ''
@@ -301,10 +303,9 @@ function start({ pack, map, serverNow }: AirportReply): void {
   }
 
   // ---------------------------------------------------------------- the parts of the page
-  const { appName, shortName, icao } = pack, [first = '', ...words] = appName.split(/(?= )/)
+  const { appName, shortName } = pack, [first = '', ...words] = appName.split(/(?= )/)
   document.title = `${appName} · Ground`
   byId('brand').append(first, make('span', '', words.join('')))
-  setText(byId('radioNote'), `Listen on the provider's page. Check that it shows ${icao}, then press Play.`)
   setText(status, `Connecting to ${shortName}…`)
   drawAirport()
   drawCredits()

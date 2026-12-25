@@ -1,5 +1,5 @@
 // Runs the acceptance tests that are due and says what each one showed. docs/ARCHITECTURE.md, "tools/verify.ts".
-// node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID]
+// node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID] [--part 2/4]
 import { execFileSync } from 'node:child_process'
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -28,14 +28,21 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal
 function options(): { command: Command; through: number; only: string[] | undefined } {
   let values
   try {
-    ({ values } = parseArgs({ options: { command: { type: 'string' }, through: { type: 'string' }, only: { type: 'string' } } }))
+    ({ values } = parseArgs({ options: { command: { type: 'string' }, through: { type: 'string' }, only: { type: 'string' }, part: { type: 'string' } } }))
   } catch (error) { stop((error as Error).message) }
   const command = COMMANDS.find((name) => name === (values.command ?? 'verify')) ?? stop(`unknown command ${values.command}; there are ${COMMANDS.join(', ')}`)
   if (values.through !== undefined && !/^\d$/.test(values.through)) stop(`--through needs a step from 0 to ${LAST_STEP}, not '${values.through}'`)
-  const only = values.only?.split(',').map((id) => id.trim())
+  let only = values.only?.split(',').map((id) => id.trim())
   for (const id of only ?? []) {
     const test = TESTS.find((entry) => entry.id === id) ?? stop(`${id || 'an empty ID'} is not in tests/registry.ts`)
     if (test.command !== command) stop(`${id} belongs to ${test.command}: add --command ${test.command}`)
+  }
+  // Several computers can share the tests: of four, the second takes the 2nd, 6th, 10th and so on.
+  const [, part, parts] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(values.part ?? '1/1')?.map(Number) ?? []
+  if (part === undefined || parts === undefined || part > parts) stop(`--part needs a part such as 2/4, not '${values.part}'`)
+  if (parts > 1) {
+    only = (only ?? TESTS.filter((test) => test.command === command).map(({ id }) => id)).filter((_, i) => i % parts === part - 1)
+    if (only.length === 0) stop('there is nothing to run')
   }
   return { command, through: Number(values.through ?? LAST_STEP), only }
 }

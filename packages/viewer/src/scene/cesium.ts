@@ -12,14 +12,23 @@ import type { CameraPose } from '../camera/pose.ts'
 export const SUN = { azimuthDeg: 225, elevationDeg: 32 } as const
 const { toRadians, toDegrees } = CesiumMath
 
-export function openWidget(container: HTMLElement, pack: AirportPack, map: MapSetup): CesiumWidget {
+/** Throws when the picture cannot start. `stopped` is told, more than once at times, that it will not go on. */
+export function openWidget(container: HTMLElement, pack: AirportPack, map: MapSetup, stopped: (error: unknown) => void): CesiumWidget {
   Ion.defaultAccessToken = ''          // nothing of Cesium's own service is used
-  const widget = new CesiumWidget(container, {
+  let made = false
+  // Every fault that ends the drawing comes here, with words for programmers. The constructor calls it and then throws.
+  class Widget extends CesiumWidget {
+    override showErrorPanel(_title: string, _message?: string, error?: unknown): void { if (made) stopped(error) }
+  }
+  const widget = new Widget(container, {
     baseLayer: false, terrainProvider: new EllipsoidTerrainProvider(),
     // At the screen's own density, once: a resolutionScale of 2 on top of that draws four times too many pixels.
     useBrowserRecommendedResolution: false,
     msaaSamples: 1,                    // FXAA instead, which costs far less at full size
   })
+  made = true
+  // After a reset of the graphics processor Cesium can go on with an empty picture and no error.
+  widget.canvas.addEventListener('webglcontextlost', () => stopped(new Error('the browser took the graphics away')))
   const { scene, clock } = widget, { globe, camera, screenSpaceCameraController: hand } = scene
 
   // The sky and the light keep one spring afternoon whatever the hour: a visit at midnight does not find a black sky.

@@ -1,7 +1,7 @@
 // The page in a real browser, on a server of its own: that it opens, keeps time with the server, and asks nobody else.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import type { AirportReply } from '@msp-live/model'
+import type { AirportReply, ExternalLink } from '@msp-live/model'
 import type { TestSurface } from '@msp-live/viewer'
 import type { Browser } from 'playwright'
 import { launchBrowser, openPage, startServer } from '../../../tests/harness/browser.ts'
@@ -199,5 +199,114 @@ test('the wind in the top bar: its arrow turns with the map, and the whole repor
   const later = await seen()
   assert.deepEqual([later.text, later.pop?.name, later.pop?.lines], ['Variable 4 kt', 'Weather at MSP', ['wind', 'pressure']])
   assert.deepEqual(consoleErrors, [])
+  await page.context().close()
+})
+
+test('a radio link: both pages say what to do about silence, and a browser that allows no small window gets a tab', LONG, async () => {
+  browser ??= await launchBrowser()
+  const links: ExternalLink[] = [
+    { id: 'tower', label: 'Tower', kind: 'audio', url: 'https://audio.example/tower', opensIn: 'popup' },
+    { id: 'all', label: 'Every channel', kind: 'page', url: 'https://audio.example/all', opensIn: 'tab' },
+  ]
+  const url = await serve({ heldClock: true, sources: [controlledSource(() => ({ links }), { id: 'sample-links', provides: ['links'], intervalMs: 60_000 }).source] })
+  const wanted = /Press Play there, and check that it shows KMSP\. Still silent\? .*"Every channel" has the current ones\.$/
+  for (const [path, id] of [['/ground.html', 'radioNote'], ['/', 'linkPopupNote']] as const) {
+    const { page, consoleErrors } = await openPage(browser, url, { width: 1280, height: 720, path })
+    await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+    await page.evaluate(async () => {
+      const t = window.viewerTest as TestSurface
+      await t.ready
+      await t.clock.advance(6000, { drawEvery: 1000 })
+    })
+    if (path === '/') await page.click('#rail [data-open="links"]')
+    assert.match(await page.locator(`#${id}`).innerText(), wanted, path)
+    if (path === '/') {
+      const opened = await page.evaluate(() => [true, false].map((allowed) => {
+        let followed = false
+        window.open = () => allowed ? window : null
+        window.addEventListener('click', (event) => { followed = !event.defaultPrevented; event.preventDefault() }, { once: true })
+        document.querySelector<HTMLElement>('#linkRows [data-link="tower"]')!.click()
+        return followed
+      }))
+      assert.deepEqual(opened, [false, true], 'the link itself is followed only without a window')
+    }
+    assert.deepEqual(consoleErrors, [])
+    await page.context().close()
+  }
+})
+
+test('a wheel that ends the Tour and turns on before the next frame does not zoom the view of the followed aircraft', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 1000, height: 600 })
+  await page.waitForFunction(() => window.viewerTest?.ready.then(() => true), undefined, { polling: 50, timeout: 60_000 })
+  const pass = (ms: number): Promise<void> => page.evaluate((ms) => (window.viewerTest as TestSurface).clock.advance(ms, { drawEvery: 1000 }), ms)
+  const away = (): Promise<number | undefined> => page.evaluate(() => {
+    const t = window.viewerTest as TestSurface, { following } = t.camera()
+    return following && t.aircraft(following)?.distanceM
+  })
+  await pass(8000)
+  await page.evaluate(() => { document.getElementById('helpOk')?.click(); document.querySelector<HTMLElement>('#acList .row')!.click() })
+  await page.evaluate(() => { document.getElementById('btnFollow')!.click() })
+  await pass(3000)
+  const before = await away()
+  await page.keyboard.press('t')
+  await page.waitForFunction(() => document.body.classList.contains('film'), undefined, { polling: 50, timeout: 10_000 })
+  await pass(1000)
+  await page.mouse.move(500, 300)
+  await page.mouse.wheel(0, 240)
+  await page.waitForTimeout(300)       // long enough for another turn, and no frame is drawn yet, as on a busy computer
+  await page.mouse.wheel(0, 240)
+  await pass(2000)
+  const after = await away()
+  assert.ok(Math.abs(after! - before!) < 1, `${after} m from the aircraft, and ${before} m before the Tour`)
+  await page.context().close()
+})
+
+test('a picture that could not start, or has stopped, is said in plain words over everything', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 400, height: 300 }), notice = page.locator('#drawing')
+  const ready = (): Promise<unknown> => page.waitForFunction(() => window.viewerTest?.ready.then(() => true), undefined, { polling: 50, timeout: 60_000 })
+  const errors = (): Promise<string[]> => page.evaluate(() => (window.viewerTest as TestSurface).counters().errors)
+  await ready()
+  assert.equal(await notice.isVisible(), false)
+
+  // The graphics processor was reset. The time is held, so nothing is drawn that would fail.
+  const loseIt = (): Promise<void> => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#scene canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await page.keyboard.press('t')       // any click ends the Tour and does nothing else, but not one on the notice
+  await page.waitForFunction(() => document.body.classList.contains('film'), undefined, { polling: 50, timeout: 10_000 })
+  await loseIt()
+  await notice.waitFor({ timeout: 5000 })
+  assert.match(await notice.innerText(), /^The 3D picture has stopped/)
+  assert.equal((await errors()).length, 1)
+  await page.evaluate(() => { document.body.classList.add('hud-hidden'); Object.assign(window, { before: true }) })
+  await page.click('#drawingReload', { timeout: 5000 })
+  await page.waitForFunction(() => !('before' in window), undefined, { polling: 50, timeout: 10_000 })
+
+  // A fault in the middle of drawing.
+  await ready()
+  assert.equal(await notice.isVisible(), false)
+  await page.evaluate(async () => {
+    WebGL2RenderingContext.prototype.drawElements = () => { throw new Error('made for this test') }
+    await (window.viewerTest as TestSurface).clock.advance(100).catch(() => {})
+  })
+  await notice.waitFor({ timeout: 5000 })
+  assert.match(await notice.innerText(), /^The 3D picture has stopped/)
+  assert.deepEqual(await errors(), ['drawing: Error: made for this test'])
+
+  // The same fault in the first frame, as when the graphics card's own compiler refuses Cesium's programs. The list still works.
+  await page.addInitScript(() => { WebGL2RenderingContext.prototype.drawElements = () => { throw new Error('made for this test') } })
+  await page.reload()
+  await notice.waitFor({ timeout: 30_000 })
+  assert.match(await notice.innerText(), /^The 3D picture could not start/)
+  assert.equal(await page.isVisible('#chrome'), true)
+
+  // No WebGL at all: only the notice is left, with a way to the map that does not need it.
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
+  await page.reload()
+  await notice.waitFor({ timeout: 30_000 })
+  assert.match(await notice.innerText(), /^The 3D picture could not start/)
+  assert.deepEqual([await page.isVisible('#chrome'), await page.locator('.cesium-widget-errorPanel').count()], [false, 0])
+  await page.click('#drawing a')
+  await page.waitForURL('**/ground.html')
   await page.context().close()
 })

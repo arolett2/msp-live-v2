@@ -98,13 +98,16 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
 | `ui/elements.ts` | Finding and changing elements of the page | new |
 | `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
+| `ui/radio.ts` | What both pages say about listening: press Play, and what to do when it stays silent | `public/ground.html` |
 | `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `emergency.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
+| `ui/drawing-notice.ts` | `sayDrawing`: that there is no 3D picture, or that it stands still | new |
 | `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
 | `testing/surface.ts`, `testing/expose.ts` | The types of `window.viewerTest`; the code behind it, loaded on demand | `js/debug.js` |
 
 A `ui/` file exports one function, `start<Name>(parts)`, which finds its elements by id, listens to the store and returns
-nothing. UI files do not import each other, except `roving.ts`, `keyboard.ts` and `captions.ts`.
+nothing. `ui/drawing-notice.ts` has no `start`: it has to work when nothing else on the page has started. UI files do not
+import each other, except `roving.ts`, `keyboard.ts` and `captions.ts`.
 
 **Cesium is bundled, not loaded as a global.** `import { … } from 'cesium'` through esbuild, only the names used.
 Checked on 1.148.1 in headless Chromium: the ready-made `Cesium.js` does not start unless the page policy allows
@@ -398,6 +401,8 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#btnCompass` `#needle` `#btnZoomIn` `#btnZoomOut` | | |
 | `#credits`, `#btnCredits` | "Not for navigation" and credits | `#blk-credits [data-credit]` = a source id, `map`, `geometry`; each links if it has an address |
 | `#tip` | Hover tip | `data-id` |
+| `#drawing` | "The 3D picture could not start" or "The 3D picture has stopped", `role=alert` | Hidden while all is well. Outside `#chrome`, so also over a camera and with the HUD hidden. Where nothing on the page could start, `#chrome` is hidden |
+| `#drawingReload` | "Reload the page" | |
 | `#announce` | Spoken changes, `aria-live=polite` | "Selected …"; "Selection cleared."; also mode changes: "Replay", "Live", "Following …", "Arrival cam", "Night lighting: …" |
 
 Altitude, as `dt` and `dd`: corrected or from 18,000 ft up, "Altitude" and "9,400 ft"; not corrected, "Pressure altitude" and the
@@ -463,7 +468,7 @@ finished 4 s; lost 2.5 s; rejected 4 s; abandoned or holding 3.5 s; departed 4.5
 | `#detail a.follow` | "Follow in 3D ↗" | `/#sel=<aircraftId>&follow=1` |
 | `#messages details[data-channel=arrival\|departure\|combined]` | Broadcasts | `data-code`; `summary` "Arrivals · Information B · T"; the notice in `[data-notice]`. None: "No recent broadcast available." |
 | `#links a[data-link=ID]` | Links; caution in `small` | |
-| `#radioNote`, `#audioNote` | Shown only when there is an audio link | |
+| `#radioNote`, `#audioNote` | Shown only when there is an audio link. `#radioNote`, and `#linkPopupNote` on the 3D page, say what to do when the player is silent | |
 | `footer [data-credit]` | As on the main page, in `#credits` | with "Not for navigation" |
 
 ### `/models.html`

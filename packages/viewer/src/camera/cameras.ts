@@ -45,7 +45,7 @@ export function startCameras(parts: StudioParts): Cameras {
 
 // Before the listeners of the controls and the map.
 function endByHand(studio: Studio): void {
-  const hudToggle = byId('hudToggle'), scene = byId('scene')
+  const hudToggle = byId('hudToggle'), scene = byId('scene'), notice = byId('drawing')
   const isSwallowed = createEnding({
     get filming() { return studio.film !== undefined },
     get restoring() { return studio.restoring },
@@ -55,6 +55,7 @@ function endByHand(studio: Studio): void {
   for (const type of [...HEARD, ...HAND_EVENTS]) {
     addEventListener(type, (event) => {
       const target = event.target as Node, { type, timeStamp } = event
+      if (notice.contains(target)) return // the picture has stopped, and with it the camera
       const heard = { type, timeStamp, onMap: scene.contains(target), onHudToggle: hudToggle.contains(target) }
       const more = event instanceof KeyboardEvent ? { key: event.key, repeat: event.repeat, withModifier: event.ctrlKey || event.altKey || event.metaKey } : { detail: (event as UIEvent).detail }
       if (!isForHand({ ...heard, ...handOf(event) }) && !isSwallowed({ ...heard, ...more })) return

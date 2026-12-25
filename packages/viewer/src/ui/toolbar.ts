@@ -6,6 +6,7 @@ import type { LayerSwitches, LightingMode, Store } from '../state/store.ts'
 import { byId, make, setText } from './elements.ts'
 import { cycleLighting } from './keyboard.ts'
 import type { PageActions } from './keyboard.ts'
+import { listenAdvice } from './radio.ts'
 import { roving } from './roving.ts'
 
 const LAYERS: [string, keyof LayerSwitches][] = [['lyLabels', 'labels'], ['lyTrails', 'trails'], ['lyStems', 'stems'], ['lyTaxi', 'surface']]
@@ -72,20 +73,21 @@ export function externalLink({ id, label, detail, url, opensIn }: ExternalLink):
 }
 
 function startLinks(store: Store): void {
-  const box = byId('linkRows'), group = document.querySelector<HTMLElement>('#rail .grp[data-grp="links"]')!
+  const box = byId('linkRows'), group = document.querySelector<HTMLElement>('#rail .grp[data-grp="links"]')!, note = byId('linkPopupNote')
   let drawn = ''
   const draw = (): void => {
     const links = (store.state.info?.links ?? []).filter(({ url }) => isSafeLink(url)), key = JSON.stringify(links)
     if (key === drawn) return // so that the focus and the mark stay
     drawn = key
     group.hidden = links.length === 0
-    byId('linkPopupNote').hidden = !links.some(({ opensIn }) => opensIn === 'popup')
+    note.hidden = !links.some(({ opensIn }) => opensIn === 'popup')
+    setText(note, `Audio opens its provider's own player in a small window. ${listenAdvice(store.state.pack.icao, links)}`)
     box.replaceChildren(...links.map((to) => {
       const link = externalLink(to)
       // One small window for all of them, which goes on beside the map.
       if (to.opensIn === 'popup') link.onclick = (event) => {
+        if (!window.open(to.url, 'viewer-player', 'popup,width=460,height=640')) return // the browser allows no window: then it opens a tab, as any link
         event.preventDefault()
-        window.open(to.url, 'viewer-player', 'popup,width=460,height=640')
         for (const other of box.children) other.classList.toggle('on', other === link)
       }
       return link
