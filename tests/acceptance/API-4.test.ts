@@ -363,7 +363,7 @@ acceptance('API-4', 'a fault in the server while it handles traffic is logged wi
   check.sample()
 })
 
-acceptance('API-4', 'the page policy lets the page reach this server and its map, and nothing else', { samples: 5 }, async (check) => {
+acceptance('API-4', 'the page policy lets the page reach this server and its map, and nothing else', { samples: 6 }, async (check) => {
   const policy = (header: string | undefined): Record<string, string[]> => {
     assert.ok(header, 'there is a policy')
     return Object.fromEntries(header.split(';').map((part) => part.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...rest]) => [name!.toLowerCase(), rest.sort()]))
@@ -377,7 +377,7 @@ acceptance('API-4', 'the page policy lets the page reach this server and its map
   const dir = temporaryFolder('api-4-maps'), { pages } = pagesWithTraps()
   addMap(dir, 'two-hosts', { tiles: [{ url: 'https://tiles.example/a/{z}/{x}/{y}?style=1', maxZoom: 12 }, { url: 'https://tiles.example/b/{z}/{x}/{y}', maxZoom: 16 }, { url: 'https://more.example:8443/{z}/{x}/{y}', maxZoom: 19 }] })
   const visuals = [{ dir: join(repositoryRoot, 'visuals'), origin: 'public' as const }, { dir, origin: 'private' as const }]
-  for (const [map, tiles] of [[undefined, []], ['usgs', ['https://basemap.nationalmap.gov']], ['two-hosts', ['https://tiles.example', 'https://more.example:8443']]] as const) {
+  for (const [map, tiles] of [[undefined, []], ['usgs', ['https://basemap.nationalmap.gov']], ['minnesota-2025', ['https://basemap.nationalmap.gov', 'https://imageserver.gisdata.mn.gov']], ['two-hosts', ['https://tiles.example', 'https://more.example:8443']]] as const) {
     const app = await open(check, { pagesDir: pages, visuals, settings: map === undefined ? {} : { map } })
     for (const target of ['/', '/index.html']) assert.deepEqual(policy(lower((await app.get(target)).headers)['content-security-policy']), expected(...tiles), `${map} ${target}`)
     check.sample()

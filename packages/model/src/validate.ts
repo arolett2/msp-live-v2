@@ -293,20 +293,24 @@ export const checkVisualItem = (raw: unknown, origin: Origin): Checked<VisualIte
     (item, report) => licensed(item, origin, report))
 
 // The host goes into the page's security policy, where a semicolon would start another rule.
-const isTileAddress = (v: unknown): boolean => typeof v === 'string' && isSafeLink(v) && ['{z}', '{x}', '{y}'].every((part) => v.includes(part))
+const TILE_PARTS = [['{z}', '{x}', '{y}'], ['{westProjected}', '{southProjected}', '{eastProjected}', '{northProjected}']]
+const isTileAddress = (v: unknown): boolean => typeof v === 'string' && isSafeLink(v) && TILE_PARTS.some((parts) => parts.every((part) => v.includes(part)))
   && /^([a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(new URL(v).hostname)
+const AREA = must((v) => Array.isArray(v) && v.length === 4 && [-180, -90, v[0], v[1]].every((least, i) => isNumber(v[i], least, i % 2 ? 90 : 180)) && v[0] < v[2] && v[1] < v[3], 'west, south, east and north in degrees')
 const drawnSurface: Rule = (v, path, report) =>
   isObject(v) ? object({ belowM: POSITIVE })(v, path, report) : must((s) => s === 'always' || s === 'never', '"always", "never" or { "belowM": metres }')(v, path, report)
 
 export const checkMap = (raw: unknown, origin: Origin): Checked<MapSetup> => check<MapSetup>(raw, object({
   ...ITEM, kind: choice('map'), mapVersion: choice(1),
   tiles: list(object({
-    url: must(isTileAddress, 'an http or https address with {z}, {x} and {y} in it'),
+    url: must(isTileAddress, 'an http or https address with {z}, {x} and {y} in it, or with the four sides of an area'),
     maxZoom: must((v) => Number.isInteger(v) && isNumber(v, 0, 25), 'a whole number from 0 to 25'),
-  })),
+  }, { bounds: AREA })),
   drawnSurface, use: choice('open', 'personal-noncommercial', 'unconfirmed'),
 } satisfies Needed<MapSetup>, { ...ITEM_EXTRA, creditUrl: LINK } satisfies Extra<MapSetup>), 'warning', (map, report) => {
   licensed(map, origin, report)
+  // Cesium stretches the edge of the lowest pictures over the rest of the world, and asks for them there too.
+  if (map.tiles[0]?.bounds) report('tiles[0].bounds', 'cannot be on the first entry: its pictures lie under all others and must cover the whole world')
   if (origin === 'public' && map.use !== 'open') report('use', 'must be "open" in the public visuals folder')
 })
 

@@ -109,10 +109,11 @@ export async function openPage(browser: Browser, url: string, options: OpenPageO
       const response = await route.fetch()
       return route.fulfill({ response, json: change(await response.json()) })
     }
-    const zoom = tileUrls.map((address) => address.exec(asked)?.groups?.['z']).find((z) => z !== undefined)
-    if (zoom === undefined) { blocked.push(asked); return route.abort() }
-    tiles.push(asked)
-    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: tile(Number(zoom)) })
+    const plain = asked.replace(/%(2C|2F|3A)/g, decodeURIComponent) // Cesium writes the commas of an area as %2C
+    const found = tileUrls.map((address) => address.exec(plain)).find((match) => match !== null)
+    if (!found) { blocked.push(asked); return route.abort() }
+    tiles.push(plain)
+    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: tile(Number(found.groups?.['z'] ?? 0)) })
   })
   const { [STREAM]: change } = replies
   if (change) await changeStream(context, change)

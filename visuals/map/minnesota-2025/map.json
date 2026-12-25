@@ -1,0 +1,20 @@
+{
+  "mapVersion": 1,
+  "kind": "map",
+  "id": "minnesota-2025",
+  "name": "Minnesota aerial, April 2025",
+  "priority": -100,
+  "tiles": [
+    { "url": "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", "maxZoom": 16 },
+    {
+      "url": "https://imageserver.gisdata.mn.gov/cgi-bin/wmsll?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=met25&STYLES=&SRS=EPSG:3857&FORMAT=image/jpeg&WIDTH=256&HEIGHT=256&BBOX={westProjected},{southProjected},{eastProjected},{northProjected}",
+      "maxZoom": 19,
+      "bounds": [-93.67, 44.52, -92.77, 45.23]
+    }
+  ],
+  "drawnSurface": "never",
+  "credit": "Metropolitan Council and MnGeo, April 2025; farther out USGS The National Map",
+  "creditUrl": "https://mnatlas.org/metadata/2025_7_county.html",
+  "licence": "public domain",
+  "use": "open"
+}

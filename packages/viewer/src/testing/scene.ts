@@ -1,5 +1,5 @@
 // What a test may ask about the scene as a whole, read from Cesium's own objects.
-import { Cartesian3, Color, DirectionalLight, Event, Math as CesiumMath, Matrix4, PolylineCollection, PrimitiveCollection, Transforms, UrlTemplateImageryProvider } from 'cesium'
+import { Cartesian3, Color, DirectionalLight, Event, Math as CesiumMath, Matrix4, PolylineCollection, PrimitiveCollection, Rectangle, Transforms, UrlTemplateImageryProvider } from 'cesium'
 import type { LayerSlot } from '@msp-live/model'
 import { sunElevationDeg } from '@msp-live/motion'
 import { LAYER_ORDER } from '../scene/layers.ts'
@@ -39,7 +39,10 @@ export function sceneReport({ store, widget: { scene }, shown, sky, night }: See
     imageDetail: globe.maximumScreenSpaceError, depthPicking: scene.useDepthPicking,
     map: {
       id, tilesPending, drawnSurface: placed.some(({ kind, shown }) => kind === 'runway' && shown),
-      tiles: layers.map(({ from }) => ({ url: from.url, maxZoom: from.maximumLevel! })),
+      tiles: layers.map(({ from: { url, maximumLevel, rectangle, tilingScheme } }) => ({
+        url: decodeURIComponent(url), maxZoom: maximumLevel!, // Cesium escapes what stands after the ?
+        ...(!Rectangle.equals(rectangle, tilingScheme.rectangle) && { bounds: [rectangle.west, rectangle.south, rectangle.east, rectangle.north].map((side) => Number(CesiumMath.toDegrees(side).toFixed(9))) }),
+      })),
     },
     airportLights: Object.fromEntries(LIGHTS.map((group) => [group, lights(group)])) as SceneReport['airportLights'],
   }

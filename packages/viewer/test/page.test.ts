@@ -93,6 +93,26 @@ test('a normal server has no viewerTest, whatever the address says', LONG, async
   await page.context().close()
 })
 
+test('a map with sharp photos of one area: nothing is asked for beyond it, nor a picture of half the world', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page, tiles } = await openPage(browser, await serve({ heldClock: true, settings: { map: 'minnesota-2025' } }), { width: 400, height: 300 })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  const look = (lon: number, heightM: number): Promise<void> => page.evaluate(async ({ lon, heightM }) => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    t.setCamera({ lat: 44.88, lon, heightM, pitchDeg: -90 })
+    for (let i = 0; i < 100 && (i < 3 || t.scene().map.tilesPending); i++) { await t.clock.advance(50); await t.settled() }
+  }, { lon, heightM })
+  const areas = (): number[][] => tiles.filter((address) => address.includes('BBOX=')).map((address) => address.split('BBOX=')[1]!.split(',').map(Number))
+  await look(-93.2, 2_000_000)
+  await look(-93.2, 1000)
+  const near = areas(), degree = 6_378_137 * Math.PI / 180
+  assert.ok(near.length > 5 && near.every(([west, , east]) => west! < -92.77 * degree && east! > -93.67 * degree && east! - west! < 2 * degree), JSON.stringify(near))
+  await look(-97, 1000)
+  assert.equal(areas().length, near.length)
+  await page.context().close()
+})
+
 test('next to land in the list: only who is lined up, soonest first, with runway and minutes', LONG, async () => {
   browser ??= await launchBrowser()
   const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true }), { width: 900, height: 780 })

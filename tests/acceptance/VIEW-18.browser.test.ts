@@ -1,4 +1,4 @@
-// A map is a folder and one line of settings. The same traffic is shown on three maps, one of them new to the app.
+// A map is a folder and one line of settings. The same traffic is shown on four maps, one of them new to the app.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -22,14 +22,23 @@ function filesIn(dir: string, under = ''): Record<string, string> {
     return entry.isDirectory() ? filesIn(dir, path) : entry.isFile() ? { [path]: createHash('sha256').update(readFileSync(join(dir, path))).digest('hex') } : {}
   })) as Record<string, string>
 }
-const levels = (map: MapSetup, tiles: string[]): number[] => {
-  const template = map.tiles[0]!.url, order = [...template.matchAll(/\{([xyz])\}/g)].map(([, key]) => key)
-  const pattern = new RegExp(`^${template.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[xyz]\}/g, '(\\d+)')}$`)
-  return tiles.map((address) => { const found = pattern.exec(address); assert.ok(found, `${address} follows the map's own pattern`); return Number(found[1 + order.indexOf('z')]) })
+/** The level of each picture that was asked for, layer by layer. From a server that is asked for an area, by its width. */
+const levels = (map: MapSetup, tiles: string[]): number[][] => {
+  const layers = map.tiles.map(({ url }) => ({
+    names: [...url.matchAll(/\{(\w+)\}/g)].map(([, name]) => name), found: [] as number[],
+    pattern: new RegExp(`^${url.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '(-?[\\d.]+)')}$`),
+  }))
+  for (const address of tiles) {
+    const layer = layers.find(({ pattern }) => pattern.test(address))
+    assert.ok(layer, `${address} follows a pattern of the map`)
+    const values = layer.pattern.exec(address)!.slice(1).map(Number), of = (name: string): number => values[layer.names.indexOf(name)]!
+    layer.found.push(layer.names.includes('z') ? of('z') : Math.round(Math.log2(2 * Math.PI * 6_378_137 / (of('eastProjected') - of('westProjected')))))
+  }
+  return layers.map(({ found }) => found)
 }
 
 interface Run { ids: string[]; counts: string[]; root: Record<string, string>; drawn: unknown }
-acceptance('VIEW-18', 'usgs, plain and a new folder: only the map changes', { browser: true, samples: 3 * 8, timeoutMs: 200_000 }, async (check) => {
+acceptance('VIEW-18', 'the default, usgs, plain and a new folder: only the map changes', { browser: true, samples: 4 * 8, timeoutMs: 240_000 }, async (check) => {
   const plugins = temporaryFolder('maps'), folder = join(plugins, 'visuals/map', INVENTED.id)
   mkdirSync(folder, { recursive: true })
   writeFileSync(join(folder, 'map.json'), JSON.stringify(INVENTED))
@@ -37,7 +46,8 @@ acceptance('VIEW-18', 'usgs, plain and a new folder: only the map changes', { br
   check.after(() => browser.close())
   const runs: Run[] = []
   const setups: [map: MapSetup, options: ServerOptions][] = [
-    [bundled('usgs'), {}], // the default of the airport: no settings line at all
+    [bundled('minnesota-2025'), {}], // the default of the airport: no settings line at all
+    [bundled('usgs'), { settings: { map: 'usgs' } }],
     [bundled('plain'), { settings: { map: 'plain' } }],
     [INVENTED, { settings: { map: INVENTED.id }, pluginsDir: plugins }],
   ]
@@ -61,16 +71,17 @@ acceptance('VIEW-18', 'usgs, plain and a new folder: only the map changes', { br
     check.sample()
 
     const stage = await stageOn(server, browser, { width: 800, height: 600 }), { opened, run } = stage
-    await stage.look({ lon: PACK.center.lon, lat: PACK.center.lat }, { headingDeg: 0, pitchDeg: -90, rangeM: 500 })
+    await stage.look({ lon: PACK.center.lon, lat: PACK.center.lat }, { headingDeg: 0, pitchDeg: -90, rangeM: 200 })
     const { map: shown } = await run((t) => t.scene())
     assert.equal(shown.id, map.id)
     assert.deepEqual(shown.tiles, map.tiles, `${map.id}: its tiles and sharpness`)
     assert.equal(shown.tilesPending, 0)
     if (map.tiles.length === 0) assert.deepEqual(opened.tiles, [], 'the plain map asks for nothing')
     else {
-      const asked = levels(map, opened.tiles)
-      assert.ok(asked.length > 4, `${map.id}: ${asked.length} tiles asked for`)
-      assert.equal(Math.max(...asked), map.tiles[0]!.maxZoom, `${map.id}: up close it goes to its sharpest level and no further`)
+      for (const [i, asked] of levels(map, opened.tiles).entries()) {
+        assert.ok(asked.length > 4, `${map.id}: ${asked.length} tiles asked for`)
+        assert.equal(Math.max(...asked), map.tiles[i]!.maxZoom, `${map.id}: up close it goes to its sharpest level and no further`)
+      }
     }
     check.sample(2)
 
@@ -116,7 +127,7 @@ acceptance('VIEW-18', 'an unknown map stops the start and names the ones there a
     let said = ''
     try { const server = await startServer({ heldClock: true, settings: { map } }); check.after(server.close) } catch (error) { said = error instanceof Error ? error.message : String(error) }
     assert.notEqual(said, '', `the map "${map}" is refused at the start`)
-    for (const word of [map, 'usgs', 'plain']) assert.ok(said.includes(word), `the message names ${word}: ${said}`)
+    for (const word of [map, 'minnesota-2025', 'usgs', 'plain']) assert.ok(said.includes(word), `the message names ${word}: ${said}`)
     check.sample()
   }
 })

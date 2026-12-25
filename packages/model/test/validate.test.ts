@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BadPayload, checkBatch, checkMap, checkModel, checkRoute, checkVisualItem, isAircraftId, isLookupCallsign, isSafeLink } from '@msp-live/model'
 import type { Kind } from '@msp-live/model'
-import { clearNight, fullModel, gustyFront, ownerMap, pressureOnly, publicMap, simplestModel } from '../../../spec/contracts.examples.ts'
+import { clearNight, fullModel, gustyFront, ownerMap, pressureOnly, publicMap, simplestModel, twoLayerMap } from '../../../spec/contracts.examples.ts'
 
 const T = 1_800_000_000_000
 const good = { aircraftId: 'icao:a1b2c3', observedAt: T, lat: 0, lon: 0, ground: 'air' }
@@ -101,6 +101,11 @@ test('maps: the example files, and what each fault is called', () => {
   assert.deepEqual(tile('http://127.0.0.1:81/{z}/{x}/{y}.png'), [])
   for (const url of ['https://example.test/{z}/{x}.png', 'javascript:{z}{x}{y}', 'https://a.test;script-src/{z}/{x}/{y}', undefined]) assert.deepEqual(tile(url), ['tiles[0].url'], url)
   assert.deepEqual(tile('https://example.test/{z}/{x}/{y}', 16.5), ['tiles[0].maxZoom'])
+  assert.deepEqual(errors(checkMap(twoLayerMap, 'public')), [])
+  assert.deepEqual(tile('https://wms.example/?BBOX={westProjected},{southProjected}'), ['tiles[0].url'])
+  const within = (bounds: unknown) => errors(checkMap({ ...publicMap, tiles: [{ ...publicMap.tiles[0]!, bounds }] }, 'public'))
+  assert.deepEqual(within([-93, 44, -92, 45]), ['tiles[0].bounds'], 'the first one covers the world')
+  for (const wrong of [[-92, 44, -93, 45], [-93, 45, -92, 44], [-93, 44, -92], [-193, 44, -92, 45], ['-93', 44, -92, 45], 'all']) assert.deepEqual(within(wrong), ['tiles[0].bounds'], JSON.stringify(wrong))
   assert.deepEqual(errors(checkMap({ ...publicMap, drawnSurface: { belowM: 0 } }, 'public')), ['drawnSurface.belowM'])
   assert.deepEqual(errors(checkMap({ ...publicMap, drawnSurface: 'sometimes' }, 'public')), ['drawnSurface'])
   assert.deepEqual(errors(checkMap(null, 'public')), [''])

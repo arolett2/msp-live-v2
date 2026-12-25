@@ -121,7 +121,7 @@ mkdirSync(out, { recursive: true })
 await buildViewer(join(work, 'pages'))
 const browser = await chromium.launch({ args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--ignore-gpu-blocklist'] })
 const encoder = await browser.newPage()
-writeFileSync(join(work, 'config.json'), '{}') // not the settings of whoever runs this
+writeFileSync(join(work, 'config.json'), '{"map":"usgs"}') // the ground that README.md and licences.json credit, and not the settings of whoever runs this
 const webp = async (page: Page, { width, height }: { width: number; height: number }, quality: number): Promise<Buffer> => {
   const png = (await page.screenshot()).toString('base64')
   return Buffer.from(await encoder.evaluate(async ([png, width, height, quality]) => {

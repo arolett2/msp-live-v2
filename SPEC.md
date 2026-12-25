@@ -184,7 +184,7 @@ ENG-6P does not excuse them.
 | C-26 | Debug addresses are always on, change state with GET and reveal a folder path | Development mode only, POST only, no paths | Safe to share | API-4 |
 | C-27 | Any Host header is accepted | Only this computer and names you list | Blocks hostile web pages from reading your server | API-4 |
 | C-28 | MSP is written into code and text | Airport values come from the airport pack | Any airport | ENG-4 |
-| C-29 | Esri imagery, whose terms for this use we have not confirmed | USGS imagery by default, with runways, taxiways and terminals drawn on top up close. A map is a drop-in folder, so your copy keeps Esri as a private one | Safe to publish. **Close-up ground detail is worse in the public default** | PUB-2 |
+| C-29 | Esri imagery, whose terms for this use we have not confirmed | Public-domain photos by default: `minnesota-2025`, with nothing drawn on them. `usgs`, for the whole country, has runways, taxiways and terminals drawn on top up close. A map is a drop-in folder, so your copy keeps Esri as a private one | Safe to publish | PUB-2 |
 | C-30 | Flight board, broadcasts and audio links are built in | Private plugins, installed in the owner's copy | Their terms do not clearly allow us to publish them | SRC-4 |
 | C-31 | Port 5400; settings in environment variables | Port 5500; a settings file, with the old variables still honoured | Runs beside the old app | API-7 |
 | C-32 | A new aircraft model means editing a generator script, a type table and a metadata file | Put a folder with a 3D file and a short `model.json` in `visuals/aircraft/`. No code changes | Better models should be easy to add | MDL-1 |
@@ -538,7 +538,8 @@ use one, name its folder in the settings:
 
 | Map | Where | Notes |
 | --- | --- | --- |
-| `usgs` | public | The default |
+| `minnesota-2025` | public | The default: photos of April 2025, about 1 ft for each pixel, over those of `usgs`; `drawnSurface: 'never'`. Asked for only within the Twin Cities |
+| `usgs` | public | The whole country, with the airport's surface drawn on it |
 | `plain` | public | No tiles; works offline |
 | `esri` | **private** | The old app's tile address, `drawnSurface: 'never'`; chosen in `plugins/owner.config.json` |
 
@@ -744,8 +745,8 @@ Rules for all of them:
 | VIEW-13 | Day, dusk and night by clock; each light group; reduced-motion setting | Sun height within 0.5° of reference values; lights on and off as listed |
 | VIEW-14 | 50 zoom steps and 5 s of pointer movement on a rush | At most 2 graphics read-backs for the zoom; at most 1 per 150 ms while moving† |
 | VIEW-15 | Tab hidden 3 s, and 60 s | Glides; jumps |
-| VIEW-16 | Default imagery, camera below 3 km; then every scene layer in turn | Runway, taxiway, terminal and gate drawn within 3 m of the pack; lights, haze, rings, centrelines and runway glow present, placed and hidden as listed |
-| VIEW-18 | The same build with `usgs`, then `plain`, then a new map folder added to `plugins/`, all on local tiles; then an unknown id | Nothing changes outside the new folder and the one settings line. Tiles, sharpness, drawn surface, credit and allowed connections follow the map; no other request; aircraft and counts identical. The unknown id gives a clear message |
+| VIEW-16 | `usgs` imagery, camera below 3 km; then every scene layer in turn | Runway, taxiway, terminal and gate drawn within 3 m of the pack; lights, haze, rings, centrelines and runway glow present, placed and hidden as listed |
+| VIEW-18 | The same build with the default map, then `usgs`, then `plain`, then a new map folder added to `plugins/`, all on local tiles; then an unknown id | Nothing changes outside the new folder and the one settings line. Tiles, sharpness, drawn surface, credit and allowed connections follow the map; no other request; aircraft and counts identical. The unknown id gives a clear message |
 | VIEW-17 | `npm start -- --simulate rush` and the recorded-flights demo, each started as a user would | Prints its address, serves the page, needs no key or `plugins/` folder |
 | MDL-1 | `model:add` is run on a new `.glb` for `better-a321`, then a DAL version, then a type the app does not know; then all are removed | Each replaces the bundled model on the right aircraft and no other; removal brings the bundled one back; nothing outside its folder changed |
 | MDL-2 | A model in centimetres, one facing backwards, one without wheels, lights or `status`, one oversized, one corrupt, one with no licence | Each problem named in plain words; usable ones drawn; broken ones replaced by the next best; no licence is refused in `visuals/aircraft/` and a warning in `plugins/` |
@@ -885,8 +886,6 @@ checks these first and stops at once if one is missing.
 
 - **Merging is the only large new logic.** Its numbers are untested on two real sources. The owner's live day may
   change them, and they are settings for that reason.
-- **The default imagery is softer near the gates than what you have now.** This is the most visible difference in the
-  public version.
 - **Status accuracy is proven only on 11 and 12 December traffic at MSP.** Other days and other airports are unproven.
 - **Free feeds can change their terms or limits.** Terms sit in each plugin, and the simulator always works.
 - **Cesium is pinned.** An upgrade needs VIEW-3, VIEW-11 and VIEW-14 rerun.

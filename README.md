@@ -36,7 +36,8 @@ npm start -- --simulate rush
 ```
 
 Then open the address it prints, http://localhost:5500. All of this traffic is made up, and the page says so. No traffic
-provider is asked for anything; only the pictures of the ground come from the internet, from the US Geological Survey.
+provider is asked for anything; only the pictures of the ground come from the internet, from the state of Minnesota and the
+US Geological Survey.
 
 Other made-up situations: `arrival`, `departure`, `go-around`, `touch-and-go`, `rejected-takeoff` and more. A wrong name
 prints them all. `--seed 8` gives the same situation with other aircraft.
@@ -93,7 +94,7 @@ Everything has a default. To change something, make a file `config.json` in this
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `airport` | `kmsp` | The folder in `airports/` |
-| `map` | the airport's, `usgs` | The folder in `visuals/map/`. `plain` has no pictures and needs no internet |
+| `map` | the airport's, `minnesota-2025` | The folder in `visuals/map/`. `usgs` has older and less sharp photos, of the whole country. `plain` has no pictures and needs no internet |
 | `server.port` | 5500 | Port 0 takes any free one |
 | `server.bind` | `127.0.0.1` | Who can reach it: only this computer |
 | `server.allowedHosts` | none | Other names under which the page may be opened |
@@ -254,7 +255,7 @@ Our code is under the [MIT licence](LICENSE). These are not ours:
 | What | From | Licence |
 | --- | --- | --- |
 | Runways, taxiways and buildings of MSP | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
-| Pictures of the ground | USGS The National Map | Public domain |
+| Pictures of the ground | [Metropolitan Council and MnGeo](https://mnatlas.org/metadata/2025_7_county.html), April 2025; USGS The National Map | Public domain |
 | The 3D globe | [CesiumJS](https://cesium.com/platform/cesiumjs/) | Apache 2.0 |
 
 The origin and licence of each data file is in the `licences.json`, `airport.json`, `model.json` or `map.json` beside it. Live

@@ -145,7 +145,7 @@ export interface SceneReport {
   glowOpacity?: number                 // of the runways in use; absent when there is no glow
   imageDetail: number                  // Cesium's screen-space error; larger is coarser
   depthPicking: boolean
-  map: { id: string; tiles: { url: string; maxZoom: number }[]; tilesPending: number; drawnSurface: boolean }
+  map: { id: string; tiles: { url: string; maxZoom: number; bounds?: number[] }[]; tilesPending: number; drawnSurface: boolean }
   airportLights: Record<'edge' | 'centre' | 'threshold' | 'approach' | 'running' | 'taxiway', { count: number; lit: number }>
 }
 /** Everything in the scene by kind, and who put it there. A layer that is gone must own nothing. A collection of lines,

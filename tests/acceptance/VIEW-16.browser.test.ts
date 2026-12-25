@@ -10,7 +10,7 @@ import type { Flat, Picture, Stage } from '../fixtures/stage.ts'
 
 const PACK = testPack('kmsp'), { runways, taxiways, terminals, gates } = PACK.geometry, NM = 1852
 const FILLED = ['runway', 'runway-marking', 'taxiway', 'terminal'] as const
-const empty = { sources: [fleet(PACK, () => []).source] }
+const empty = { sources: [fleet(PACK, () => []).source], settings: { map: 'usgs' } } // the map on which the airport is drawn
 /** Straight down on the middle of the field. */
 const above = (stage: Stage, heightM: number) => stage.place({ ...PACK.center, heightM, headingDeg: 0, pitchDeg: -90, rollDeg: 0 })
 const placed = (stage: Stage, kind: string): Promise<Placed[]> => stage.run((t, kind) => t.placed(kind), kind)
@@ -26,7 +26,7 @@ const all = (list: Placed[], is: boolean, what: string) => {
 
 acceptance('VIEW-16', 'close to the ground the airport is drawn from the pack, within 3 m', { browser: true, samples: 4 + 8 + 100 + 13 + 121 }, async (check) => {
   const stage = await openStage(check, empty, { width: 1000, height: 800 })
-  assert.equal((await report(stage)).map.id, 'usgs', 'the default imagery')
+  assert.equal((await report(stage)).map.id, 'usgs')
   // Drawn with the camera under 3 km, and not over it.
   await above(stage, 3150)
   assert.equal((await report(stage)).map.drawnSurface, false)

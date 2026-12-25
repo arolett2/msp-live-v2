@@ -169,7 +169,7 @@ acceptance('API-1', 'every endpoint with everything on', { samples: 30, timeoutM
   assert.ok(book.flights.every((m, i) => i === 0 || m.t <= book.flights[i - 1]!.t), 'newest first')
 
   const visuals = await ask<VisualsReply>(check, app, 'VisualsReply', '/api/v1/visuals')
-  assert.deepEqual(visuals.maps.map((m) => [m.id, m.inUse]).sort(), [['plain', true], ['usgs', false]])
+  assert.deepEqual(visuals.maps.map((m) => [m.id, m.inUse]).sort(), [['minnesota-2025', false], ['plain', true], ['usgs', false]])
   const { sources } = await ask<SourcesReply>(check, app, 'SourcesReply', '/api/v1/sources')
   assert.deepEqual(sources.map((s) => s.id).sort(), ['bulletins', 'routes', FEED, 'sample-links', LISTING, 'thin', 'weather'])
   await app.advance(SEC)
@@ -236,7 +236,7 @@ acceptance('API-1', 'nothing in the sky, and nothing switched on', { samples: 14
 
   const nowhere = await open(check, { visuals: [{ dir: join(temporaryFolder('api-1-none'), 'missing'), origin: 'private' }, { dir: join(repositoryRoot, 'visuals'), origin: 'public' }] })
   const { problems, maps } = await ask<VisualsReply>(check, nowhere, 'VisualsReply', '/api/v1/visuals')
-  assert.deepEqual([problems, maps.length], [[], 2], 'a folder that is not there is no problem')
+  assert.deepEqual([problems, maps.length], [[], 3], 'a folder that is not there is no problem')
 
   // Sources that are off, and sources that fail from the start, are there and say so.
   const broken = weatherSource(() => ({ observedAt: START, qnhHpa: 1000 }))

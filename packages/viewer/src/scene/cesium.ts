@@ -2,7 +2,7 @@
 // units. What the lighting switch or the camera's height changes later belongs to the layer in slot 'sky'.
 import {
   Cartesian3, CesiumWidget, Color, DirectionalLight, EllipsoidTerrainProvider, ImageryLayer, Ion, JulianDate, Math as CesiumMath, Matrix4,
-  PerspectiveFrustum, Transforms, UrlTemplateImageryProvider,
+  PerspectiveFrustum, Rectangle, Transforms, UrlTemplateImageryProvider,
 } from 'cesium'
 import type { Camera } from 'cesium'
 import type { AirportPack, MapSetup } from '@msp-live/model'
@@ -56,8 +56,10 @@ export function openWidget(container: HTMLElement, pack: AirportPack, map: MapSe
   hand.minimumPickingTerrainHeight = 0
 
   // A little less colour and more contrast: the photo's own parked aircraft recede and live traffic stands out.
-  for (const { url, maxZoom } of map.tiles) {
-    globe.imageryLayers.add(new ImageryLayer(new UrlTemplateImageryProvider({ url, maximumLevel: maxZoom }), { saturation: 0.8, contrast: 1.08 }))
+  for (const { url, maxZoom, bounds } of map.tiles) {
+    // Pictures much larger than the area would be asked for too, up to half the world, which some servers refuse.
+    const within = bounds && { rectangle: Rectangle.fromDegrees(...bounds), minimumLevel: Math.max(0, Math.floor(Math.log2(360 / (bounds[2] - bounds[0])))) }
+    globe.imageryLayers.add(new ImageryLayer(new UrlTemplateImageryProvider({ url, maximumLevel: maxZoom, ...within }), { saturation: 0.8, contrast: 1.08 }))
   }
 
   scene.canvas.setAttribute('aria-label', 'Live aircraft map')

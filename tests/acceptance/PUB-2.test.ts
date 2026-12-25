@@ -174,8 +174,12 @@ acceptance('PUB-2', 'our code is MIT; OpenStreetMap geometry keeps its licence a
   // https://www.openstreetmap.org/copyright asks for these words and names this licence.
   assert.match(geometry.origin, /© OpenStreetMap contributors/); assert.deepEqual([geometry.licence, geometry.url], ['ODbL-1.0', 'https://www.openstreetmap.org/copyright']); check.sample()
   for (const [path, about] of claims) for (const { origin, licence } of about) if (/openstreetmap/i.test(origin)) assert.equal(licence, 'ODbL-1.0', path)
-  const [map] = claims.get('visuals/map/usgs/map.json') ?? []
-  assert.match(map?.origin ?? '', /USGS/); assert.equal(map?.licence, 'public domain'); check.sample()
+  const { defaultMap } = parse(files.get('airports/kmsp/airport.json')!) as { defaultMap: string }
+  for (const id of [defaultMap, 'usgs']) {
+    const [map] = claims.get(`visuals/map/${id}/map.json`) ?? []
+    assert.match(map?.origin ?? '', /USGS/, id); assert.equal(map?.licence, 'public domain', id)
+  }
+  check.sample()
   assert.ok(![...files.keys()].some((path) => /^visuals\/map\/esri\//.test(path)), 'imagery of unconfirmed terms stays private'); check.sample()
 })
 

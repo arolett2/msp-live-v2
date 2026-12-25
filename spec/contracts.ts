@@ -410,7 +410,11 @@ export interface VisualItem { kind: VisualKind; id: string; name: string; credit
 export interface MapSetup extends VisualItem {
   kind: 'map'
   mapVersion: 1
-  tiles: { url: string; maxZoom: number }[] // drawn in order, the last on top; empty: plain ground
+  // Drawn in order, the last on top; empty: plain ground. The address has {z}, {x} and {y} in it, or for a server that is
+  // asked for an area {westProjected}, {southProjected}, {eastProjected} and {northProjected} (web Mercator, metres).
+  // `bounds` is west, south, east, north in degrees: outside it nothing is asked for. Absent: the whole world, as
+  // the first entry must.
+  tiles: { url: string; maxZoom: number; bounds?: [number, number, number, number] }[]
   drawnSurface: 'always' | 'never' | { belowM: number } // runways, taxiways, terminals drawn from the pack
   creditUrl?: string                   // `credit` (from VisualItem) is shown on the page and links here
   use: 'open' | 'personal-noncommercial' | 'unconfirmed' // only 'open' may be in the public visuals/ folder

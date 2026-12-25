@@ -103,6 +103,7 @@ const invented = (): Source[] => {
 const SETTINGS = { sources: { spare: { standby: true }, gone: { enabled: false } } }
 const GEOMETRY: Wanted = { words: /OpenStreetMap contributors.*ODbL/, link: 'https://www.openstreetmap.org/copyright' }
 const USGS: Wanted = { words: /USGS/, link: /^https:\/\/([\w-]+\.)*(usgs|nationalmap)\.gov\// }
+const SHARP: Wanted = { words: /Metropolitan Council.*MnGeo.*USGS/, link: /^https:\/\/mnatlas\.org\// } // the default
 const INVENTED: Record<string, Wanted> = {
   north: { words: 'North Receivers (ODbL)', link: 'https://north.example/licence?a=1&b=2' }, spare: { words: 'Spare Feed', link: 'https://spare.example/' },
   listing: { words: 'Sample Listing Board', link: 'https://listing.example/' }, own: { words: 'Own & <b>Sons</b>', link: null }, channels: { words: 'Channel List', link: 'https://channels.example/' },
@@ -117,12 +118,12 @@ const HILLS: MapSetup = {
 }
 
 for (const place of [MAIN, SURFACE]) {
-  acceptance('PUB-5', `${place.name}: sources that work, wait and fail are credited, and none that is off, on three maps`, { browser: true, samples: 3 * 6, timeoutMs: 200_000 }, async (check) => {
+  acceptance('PUB-5', `${place.name}: sources that work, wait and fail are credited, and none that is off, on four maps`, { browser: true, samples: 4 * 6, timeoutMs: 200_000 }, async (check) => {
     const open = await startBrowser(check), plugins = temporaryFolder('credits'), folder = join(plugins, 'visuals/map', HILLS.id)
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'map.json'), JSON.stringify(HILLS))
     for (const [map, credit, others] of [
-      [undefined, USGS, /hills|plain ground/i], ['plain', { words: /no imagery/i, link: null }, /hills|usgs/i], [HILLS.id, { words: 'Hills Survey', link: 'https://hills.example/about' }, /usgs|plain ground/i],
+      [undefined, SHARP, /hills|plain ground/i], ['usgs', USGS, /hills|plain ground|metropolitan|mngeo/i], ['plain', { words: /no imagery/i, link: null }, /hills|usgs|mngeo/i], [HILLS.id, { words: 'Hills Survey', link: 'https://hills.example/about' }, /usgs|mngeo|plain ground/i],
     ] as [string | undefined, Wanted, RegExp][]) {
       const server = await serve(check, { sources: invented(), settings: { ...SETTINGS, ...(map === undefined ? {} : { map }) }, pluginsDir: plugins })
       await creditsAre(check, open, server, place, { ...INVENTED, map: credit }, new RegExp(`${NOT_INVENTED.source}|${others.source}`, 'i'))
@@ -136,7 +137,7 @@ for (const place of [MAIN, SURFACE]) {
     const fi: Wanted = { words: /adsb\.fi/, link: /^https:\/\/(www\.)?adsb\.fi\// }, lol: Wanted = { words: /adsb\.lol.*ODbL/, link: /^https:\/\/(www\.)?adsb\.lol\// }
     const metar: Wanted = { words: /Aviation Weather/, link: /^https:\/\/(www\.)?aviationweather\.gov\// }, adsbdb: Wanted = { words: /adsbdb/, link: /^https:\/\/(www\.)?adsbdb\.com\// }
     const vrs: Wanted = { words: /VRS standing data.*CC0/, link: /^https:\/\/github\.com\/vradarserver\/standing-data$/ }
-    const old = 'liveatc|airframes|mspairport|atis\\.info|esri|maxar|earthstar', always = { map: USGS, geometry: GEOMETRY }
+    const old = 'liveatc|airframes|mspairport|atis\\.info|esri|maxar|earthstar', always = { map: SHARP, geometry: GEOMETRY }
     // They are asked for what they give and get no answer, so this also is a page on which everything fails.
     const asItComes = await serve(check, { simulate: '' })
     await creditsAre(check, open, asItComes, place, { 'adsb-fi': fi, 'adsb-lol': lol, metar, 'vrs-routes': vrs, ...always }, new RegExp(`${old}|adsbdb|own receiver|simulated traffic`, 'i'))
@@ -159,7 +160,7 @@ acceptance('PUB-5', 'the line at the foot of the 3D page and its pop-up', { brow
     await until(page, 'the line', async () => (await line())?.includes('Channel List'), true, 5000)
     const said = (await line())!
     assert.match(said, /^Not for navigation\b/); check.sample()
-    for (const words of ['North Receivers (ODbL)', 'Spare Feed', 'Sample Listing Board', 'Own & <b>Sons</b>', 'Channel List', 'USGS', 'OpenStreetMap contributors']) { assert.equal(said.split(words).length, 2, `${words} is in the line, once: ${said}`); check.sample() }
+    for (const words of ['North Receivers (ODbL)', 'Spare Feed', 'Sample Listing Board', 'Own & <b>Sons</b>', 'Channel List', 'MnGeo', 'USGS', 'OpenStreetMap contributors']) { assert.equal(said.split(words).length, 2, `${words} is in the line, once: ${said}`); check.sample() }
     assert.doesNotMatch(said, NOT_INVENTED)
     const foot = await page.evaluate(() => { const box = document.querySelector('#credits')!.getBoundingClientRect(); return { below: innerHeight - box.bottom, height: box.height } })
     assert.ok(foot.below >= 0 && foot.below < 40 && foot.height > 0 && foot.height < 40, `one line at the foot: ${JSON.stringify(foot)}`); check.sample()
@@ -181,7 +182,7 @@ acceptance('PUB-5', 'the line at the foot of the 3D page and its pop-up', { brow
       assert.equal(await shown(page, '#credits b'), true); assert.match((await page.locator('#credits').innerText({ timeout: 5000 })).trim(), NOT_FOR_NAVIGATION)
       assert.equal(await shown(page, '#credits .credit-full'), false, `${width} px: no names in the line`)
       await openCredits(page)
-      isRight(await creditsIn(page, POPUP), { ...INVENTED, map: USGS }, `${width} px`, check)
+      isRight(await creditsIn(page, POPUP), { ...INVENTED, map: SHARP }, `${width} px`, check)
       quiet(narrow)
       await page.context().close()
     }
@@ -216,5 +217,5 @@ acceptance('PUB-5', 'the credit for the drawing follows the airport', { browser:
   const open = await startBrowser(check), server = await serve(check, { sources: invented(), settings: { ...SETTINGS, airport: 'testfield' } })
   const { pack } = await ask<AirportReply>(server, '/api/v1/airport'), own = pack.licences.find(({ file }) => file === 'geometry.json')!
   assert.match(own.origin, /^Invented/)
-  await creditsAre(check, open, server, MAIN, { ...INVENTED, geometry: { words: /invented.*MIT/i, link: null }, map: { words: /no imagery/i, link: null } }, /openstreetmap|usgs/i)
+  await creditsAre(check, open, server, MAIN, { ...INVENTED, geometry: { words: /invented.*MIT/i, link: null }, map: { words: /no imagery/i, link: null } }, /openstreetmap|usgs|mngeo/i)
 })

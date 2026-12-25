@@ -35,7 +35,7 @@
   "tour": { "terminal": { "name": "Terminal 1", "at": [-93.2065, 44.883] }, "defaultRunway": "30L" },
   "simulator": { "arrivalRunways": ["30L", "30R"], "departureRunways": ["30R", "17", "30L"], "defaultRunway": "30L", "taxiPaths": [] },
   "links": [],
-  "defaultMap": "usgs",
+  "defaultMap": "minnesota-2025",
   "licences": [
     {
       "file": "airport.json",

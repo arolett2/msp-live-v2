@@ -130,6 +130,15 @@ export const ownerMap: MapSetup = {
   tiles: [{ url: 'https://example.invalid/{z}/{y}/{x}', maxZoom: 19 }], // the real address is in the old app's js/scene.js
   drawnSurface: 'never', credit: 'Esri and its suppliers', use: 'unconfirmed',
 }
+// Sharp photos of one area over those of the whole country, from a server that is asked for an area and not for a tile.
+export const twoLayerMap: MapSetup = {
+  mapVersion: 1, kind: 'map', id: 'minnesota-2025', name: 'Minnesota aerial, April 2025',
+  tiles: [...publicMap.tiles, {
+    url: 'https://wms.example/?LAYERS=met25&SRS=EPSG:3857&BBOX={westProjected},{southProjected},{eastProjected},{northProjected}',
+    maxZoom: 19, bounds: [-93.67, 44.52, -92.77, 45.23],
+  }],
+  drawnSurface: 'never', credit: 'Metropolitan Council and MnGeo', licence: 'public domain', use: 'open',
+}
 
 // In development mode a saved model file reaches the page as a change of version, with no flight in the message.
 export const modelSaved: StreamMessage = {

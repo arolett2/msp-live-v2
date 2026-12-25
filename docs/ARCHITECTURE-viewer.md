@@ -279,7 +279,8 @@ rotors. `families.json` and `ring.glb` go: the first becomes each `model.json`, 
 Both tools take `--root <folder>`, so tests run them on a server's temporary project folder.
 
 **Maps.** The server picks the map and sends it in `/airport`. `scene/cesium.ts` makes one imagery layer per entry of
-`tiles`; none means a plain dark ground. Nothing asks for `map.id` except the test surface.
+`tiles`; none means a plain dark ground. An entry with `bounds` is asked for only there, and not for pictures much larger than
+that area. Nothing asks for `map.id` except the test surface.
 
 ## 10. What is ported as it is
 
