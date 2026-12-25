@@ -123,7 +123,7 @@ function startCredits(store: Store): void {
 }
 
 function startPopup(store: Store): void {
-  const popup = byId('pop'), credits = byId('btnCredits'), headings = [...document.querySelectorAll<HTMLButtonElement>('#rail .grp-h[data-open]')]
+  const popup = byId('pop'), openers = Object.entries({ credits: byId('btnCredits'), weather: byId('btnWeather') }), headings = [...document.querySelectorAll<HTMLButtonElement>('#rail .grp-h[data-open]')]
   const wide = matchMedia('(min-width: 1100px)') // as in style.css
   let shown: { name: string; block: HTMLElement; home: HTMLElement; opener: HTMLElement | undefined } | undefined
 
@@ -141,12 +141,14 @@ function startPopup(store: Store): void {
     const block = document.getElementById(`blk-${name}`), focused = document.activeElement
     if (!block?.parentElement) return
     // Offers have no button of their own: they belong to the camera button that was pressed.
-    const opener = name === 'credits' ? credits : headings.find((heading) => heading.dataset['open'] === name) ?? (focused instanceof HTMLButtonElement ? focused : undefined)
+    const opener = openers.find(([opens]) => opens === name)?.[1] ?? headings.find((heading) => heading.dataset['open'] === name) ?? (focused instanceof HTMLButtonElement ? focused : undefined)
     shown = { name, block, home: block.parentElement, opener }
     popup.replaceChildren(block)
     popup.dataset['for'] = name
-    popup.ariaLabel = opener?.ariaLabel ?? opener?.textContent?.trim() ?? name
+    // The wind is the name of its button, and may change while this is open. The title of the block does not.
+    popup.ariaLabel = block.querySelector('.pop-title')?.textContent ?? opener?.ariaLabel ?? opener?.textContent?.trim() ?? name
     popup.hidden = false
+    if (opener) popup.style.setProperty('--below', `${opener.getBoundingClientRect().left - popup.parentElement!.getBoundingClientRect().left}px`)
     popup.scrollTop = 0
     if (opener && focused === opener) [...popup.querySelectorAll<HTMLElement>(FOCUSABLE)].find((control) => control.tabIndex >= 0 && control.checkVisibility())?.focus()
   }
@@ -162,7 +164,7 @@ function startPopup(store: Store): void {
       if (isLabel) heading.removeAttribute('aria-expanded')
       else heading.ariaExpanded = String(shown?.name === name || (wide.matches && openGroups.includes(name)))
     }
-    credits.ariaExpanded = String(shown?.name === 'credits')
+    for (const [name, button] of openers) button.ariaExpanded = String(shown?.name === name)
   }
   const closeAndLeaveFocus = (): void => {
     close(false)
@@ -175,7 +177,7 @@ function startPopup(store: Store): void {
     if (wide.matches && IN_PLACE.includes(name)) store.setUi({ openGroups: openGroups.includes(name) ? openGroups.filter((group) => group !== name) : [...openGroups, name] })
     else toggle(name)
   }
-  credits.onclick = () => toggle('credits')
+  for (const [name, button] of openers) button.onclick = () => toggle(name)
   document.addEventListener('pointerdown', ({ target }) => {
     if (shown && target instanceof Node && !popup.contains(target) && !shown.opener?.contains(target)) closeAndLeaveFocus()
   })

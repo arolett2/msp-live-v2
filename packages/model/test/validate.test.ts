@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BadPayload, checkBatch, checkMap, checkModel, checkRoute, checkVisualItem, isAircraftId, isLookupCallsign, isSafeLink } from '@msp-live/model'
 import type { Kind } from '@msp-live/model'
-import { fullModel, ownerMap, publicMap, simplestModel } from '../../../spec/contracts.examples.ts'
+import { clearNight, fullModel, gustyFront, ownerMap, pressureOnly, publicMap, simplestModel } from '../../../spec/contracts.examples.ts'
 
 const T = 1_800_000_000_000
 const good = { aircraftId: 'icao:a1b2c3', observedAt: T, lat: 0, lon: 0, ground: 'air' }
@@ -80,6 +80,15 @@ test('schedule, weather, bulletins and links', () => {
   assert.deepEqual(batch.weather, { observedAt: T, rawText: 'X' }) // inches of mercury are not hPa
   assert.deepEqual([batch.bulletins, batch.links, batch.rejected?.count], [[], [], 5])
   assert.equal(checkBatch({ weather: {} }, kinds).weather, undefined)
+})
+
+test('a part of a weather report that cannot be used is left out whole, and the rest stays', () => {
+  const weather = (of: object) => checkBatch({ weather: { observedAt: T, ...of } }, ['weather'])
+  for (const whole of [gustyFront, clearNight, pressureOnly]) assert.deepEqual(checkBatch({ weather: whole }, ['weather']), { weather: whole })
+  assert.deepEqual(weather({ wind: { fromDeg: 400, speedKt: 9 }, visibility: { statuteMi: -1 }, clouds: [{ cover: 'few', baseFt: 900 }, { cover: 'thick' }] }), { weather: { observedAt: T } })
+  assert.deepEqual(weather({ wind: { fromDeg: 'VRB', speedKt: 9 }, visibility: 'far', clouds: 'none' }), { weather: { observedAt: T } })
+  assert.deepEqual(weather({ wind: { fromDeg: 'variable', speedKt: 3, gustKt: 'x' }, visibility: { statuteMi: 6, orMore: 'yes' }, clouds: [{ cover: 'obscured', baseFt: null }] }).weather,
+    { observedAt: T, wind: { fromDeg: 'variable', speedKt: 3 }, visibility: { statuteMi: 6 }, clouds: [{ cover: 'obscured' }] })
 })
 
 test('maps: the example files, and what each fault is called', () => {

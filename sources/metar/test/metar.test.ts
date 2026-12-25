@@ -13,6 +13,19 @@ test('the newest report of this airport, and never another airport\'s', async ()
   assert.match(batch.rejected!.sample, /^\[0\]: not a report of XTFD: \{"icaoId":"XAAA"/)
 })
 
+test('wind, visibility and clouds, each only when it can be read', async () => {
+  const of = async (more: object) => { const { observedAt, qnhHpa, rawText, ...rest } = (await poll([report(more)])).weather!; return rest }
+  assert.deepEqual(await of({ wdir: 310, wspd: 18, wgst: 29, visib: 2.5, clouds: [{ cover: 'BKN', base: 1200 }, { cover: 'OVC', base: 3500 }] }), {
+    wind: { fromDeg: 310, speedKt: 18, gustKt: 29 }, visibility: { statuteMi: 2.5 }, clouds: [{ cover: 'broken', baseFt: 1200 }, { cover: 'overcast', baseFt: 3500 }],
+  })
+  assert.deepEqual(await of({ wdir: 'VRB', wspd: 4, wgst: null, visib: '10+', clouds: [{ cover: 'CLR' }] }), { wind: { fromDeg: 'variable', speedKt: 4 }, visibility: { statuteMi: 10, orMore: true }, clouds: [] })
+  assert.deepEqual(await of({ clouds: [{ cover: 'FEW', base: 900 }, { cover: 'SCT', base: 4000 }] }), { clouds: [{ cover: 'few', baseFt: 900 }, { cover: 'scattered', baseFt: 4000 }] })
+  for (const cover of ['SKC', 'CAVOK']) assert.deepEqual(await of({ clouds: [{ cover }] }), { clouds: [] }, cover)
+  assert.deepEqual(await of({ wdir: 0, wspd: 0, visib: '0.25', vertVis: 200, clouds: [{ cover: 'OVX', base: null }] }), { wind: { fromDeg: 0, speedKt: 0 }, visibility: { statuteMi: 0.25 }, clouds: [{ cover: 'obscured', baseFt: 200 }] })
+  assert.deepEqual(await of({ wdir: null, wspd: 5, wgst: 20, visib: 'M', clouds: [] }), {}, 'a wind without a direction, and no word about the sky')
+  assert.deepEqual(await of({ wdir: 200, wspd: null, visib: null, clouds: [{ cover: 'FEW', base: 900 }, { cover: 'XXX', base: 300 }, null] }), {}, 'a layer that cannot be read')
+})
+
 test('a report without a pressure is still a report', async () => {
   assert.deepEqual(await poll([report({ altim: null, rawOb: '' })]), { weather: { observedAt: 1_800_000_000_000 } })
 })

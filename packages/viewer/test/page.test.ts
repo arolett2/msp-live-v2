@@ -6,6 +6,8 @@ import type { TestSurface } from '@msp-live/viewer'
 import type { Browser } from 'playwright'
 import { launchBrowser, openPage, startServer } from '../../../tests/harness/browser.ts'
 import type { TestServer } from '../../../tests/harness/browser.ts'
+import { weatherSource } from '../../../tests/harness/sources.ts'
+import { gustyFront } from '../../../spec/contracts.examples.ts'
 
 const LONG = { timeout: 120_000 }      // it draws in software, on a computer that may be busy
 let browser: Browser | undefined
@@ -62,6 +64,49 @@ test('a normal server has no viewerTest, whatever the address says', LONG, async
   await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/api/v1/visuals')), undefined, { polling: 100, timeout: 60_000 })
   await page.waitForTimeout(1500)      // the stream's first message comes at once
   assert.equal(await page.evaluate(() => typeof window.viewerTest), 'undefined')
+  assert.deepEqual(consoleErrors, [])
+  await page.context().close()
+})
+
+test('the wind in the top bar: its arrow turns with the map, and the whole report opens with the focus on it', LONG, async () => {
+  browser ??= await launchBrowser()
+  const observedAt = Date.parse('2026-01-15T17:50:00Z')
+  let report = { ...gustyFront, observedAt }
+  const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true, sources: [weatherSource(() => report).source] }), { width: 1280, height: 720 })
+  const pass = (ms: number): Promise<void> => page.evaluate(async (ms) => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    await t.clock.advance(ms, { drawEvery: 1000 })
+    await t.settled()
+  }, ms)
+  const seen = () => page.evaluate(() => {
+    const t = window.viewerTest as TestSurface, at = (id: string) => document.getElementById(id)!, button = at('btnWeather'), pop = at('pop')
+    const turned = Number(/rotate\((\S+)/.exec(at('windArrow').getAttribute('transform') ?? '')?.[1])
+    return {
+      isShown: button.checkVisibility(), text: button.innerText, name: button.ariaLabel, title: button.title, off: ((turned + t.camera().headingDeg) % 360 + 360) % 360,
+      pop: pop.hidden ? undefined : { name: pop.ariaLabel, hasFocus: pop.contains(document.activeElement), left: pop.getBoundingClientRect().left - button.getBoundingClientRect().left, lines: [...pop.querySelectorAll<HTMLElement>('[data-weather]')].map((line) => line.dataset['weather']) },
+    }
+  })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  await pass(8000)
+  await page.evaluate(() => { (window.viewerTest as TestSurface).setCamera({ headingDeg: 75 }) })
+  await pass(100)
+  const first = await seen()
+  assert.deepEqual([first.isShown, first.text, first.name], [true, '18 kt, gusts 29 kt', 'Weather: 310° 18 kt, gusts 29 kt'])
+  assert.match(first.title, /^Weather at MSP · reported · Sample weather · 10 min ago$/)
+  assert.ok(Math.abs(first.off - 130) < 0.2, `it blows to 130°: ${first.off}`)
+
+  await page.evaluate(() => { document.getElementById('helpOk')?.click() })
+  await page.focus('#btnWeather')
+  await page.keyboard.press('Enter')
+  const { pop } = await seen()
+  assert.ok(Math.abs(pop!.left) < 1, `below its button: ${pop!.left}`)
+  assert.deepEqual([pop!.name, pop!.hasFocus, pop!.lines], ['Weather at MSP', true, ['wind', 'visibility', 'clouds', 'pressure']])
+
+  report = { observedAt: observedAt + 60_000, qnhHpa: 1010, wind: { fromDeg: 'variable', speedKt: 4 } } as typeof report
+  await pass(70_000)
+  const later = await seen()
+  assert.deepEqual([later.text, later.pop?.name, later.pop?.lines], ['Variable 4 kt', 'Weather at MSP', ['wind', 'pressure']])
   assert.deepEqual(consoleErrors, [])
   await page.context().close()
 })

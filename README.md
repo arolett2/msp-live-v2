@@ -53,7 +53,7 @@ This asks other people's free services for data. They have terms of their own, a
 | --- | --- | --- |
 | `adsb-fi` | Positions from adsb.fi, for personal use | Yes |
 | `adsb-lol` | Positions from adsb.lol | Yes, but asked only while the others fail |
-| `metar` | Air pressure from the US aviation weather service, to correct altitudes | Yes |
+| `metar` | Wind, visibility, clouds and air pressure from the US aviation weather service. The pressure corrects altitudes | Yes |
 | `adsbdb` | Airline, origin and destination by callsign | No: its terms are not confirmed |
 | `readsb-local` | Positions from your own receiver | No: it needs the address of its `aircraft.json` |
 

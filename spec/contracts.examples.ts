@@ -1,6 +1,6 @@
 // Real cases from the old app, written in the new types. If one cannot be expressed, the types are wrong.
 import { defineSource } from './contracts.ts'
-import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, ConfigField, DevClockReply, DevClockRequest, Engine, FlightsReply, HistoryIndex, VisualLayer, VisualsReply } from './contracts.ts'
+import type { Flight, ScheduleRow, LookupSource, PollSource, StreamSource, StreamMessage, Movement, Batch, AircraftModel, MapSetup, CreateEngine, AirportPack, ConfigField, DevClockReply, DevClockRequest, Engine, FlightsReply, HistoryIndex, VisualLayer, VisualsReply, WeatherReport } from './contracts.ts'
 
 const T = Date.parse('2026-12-12T16:13:13.503Z')
 const obs = <V>(value: V, source = 'adsb-fi', asOf = T) => ({ value, basis: 'observed' as const, source, asOf })
@@ -96,6 +96,15 @@ export const gateWithdrawn: StreamMessage = {
   upsert: [{ ...airborneWhileBoarding, role: { value: 'departing', source: 'engine', basis: 'inferred', asOf: T },
     route: { state: 'unknown', reason: 'stale' }, gate: { state: 'unknown', reason: 'stale' }, schedule: { state: 'unknown', reason: 'stale' } }],
 }
+
+// A front goes through: a north-west wind with gusts, rain in sight, and two layers of cloud. Then a still, clear night,
+// whose report says that there are no clouds. The last report has only the pressure and says nothing of the rest.
+export const gustyFront: WeatherReport = {
+  observedAt: T, qnhHpa: 1004.7, wind: { fromDeg: 310, speedKt: 18, gustKt: 29 }, visibility: { statuteMi: 2.5 },
+  clouds: [{ cover: 'broken', baseFt: 1200 }, { cover: 'overcast', baseFt: 3500 }],
+}
+export const clearNight: WeatherReport = { observedAt: T, wind: { fromDeg: 0, speedKt: 0 }, visibility: { statuteMi: 10, orMore: true }, clouds: [] }
+export const pressureOnly: WeatherReport = { observedAt: T, qnhHpa: 1018.3 }
 
 // The least a new model needs, and one with everything.
 export const simplestModel: AircraftModel = {

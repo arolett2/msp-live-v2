@@ -62,6 +62,8 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `state/filters.ts` | One answer to "is it shown" | `js/filters.js` |
 | `state/list.ts` | List order and empty messages | `js/ui/list.js:14-48`, `js/ui/empty.js` |
 | `state/wanted.ts` | Asks for the watched aircraft at once and every 30 s | `js/routes.js` |
+| `state/info.ts` | Asks for the weather and the links at the start and every minute, sooner while there is none | |
+| `state/weather.ts` | What is said about the weather report, and the wind along the runways in use | |
 | `state/selection.ts` | `selectAircraft`: choosing one, the same from map, list, link and panel | `js/main.js` |
 | `state/details.ts` | The lines of the details panel | `js/flight.js` |
 | `state/links.ts`, `state/storage.ts` | The `#` address, kept by `startAddress`; what the browser remembers | `js/ui/deeplink.js`, `js/night.js:22-25` |
@@ -95,7 +97,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
 | `ui/elements.ts` | Finding and changing elements of the page | new |
 | `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
-| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
+| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
 | `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
 | `testing/surface.ts`, `testing/expose.ts` | The types of `window.viewerTest`; the code behind it, loaded on demand | `js/debug.js` |
@@ -294,7 +296,7 @@ The old look is kept. PAR-3P compares screenshots.
 | `#mspOnly` | `#groundOnly` |
 | `data-preset` | `data-view` |
 
-- **New, in the old style:** the drawn surface, the models page, and the `linkNotice` chip.
+- **New, in the old style:** the drawn surface, the models page, the `linkNotice` chip, and the wind in the top bar with its pop-up.
 
 ## 11. The browser test surface
 
@@ -353,11 +355,14 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#statusText` | | "Connecting…"; "Live · updated N.Ns ago · *source*"; "Simulated · updated N.Ns ago"; "Delayed · last update Ns ago"; "No update for N s"; "No data yet"; "Replay · recorded traffic, not live"; may end " · flight schedule unavailable, routes are estimates". *source* is every positions source that answered in the last 20 s, in the server's order, joined with " + " |
 | `#n-arr` `#n-dep` `#n-gnd` `#n-air` | Counts | "–" before the first data |
 | `#rwyUse` | Runways in use | "Landing 30L/30R"; hidden when none |
-| `#clock` | Local time | "HH:MM MSP"; "HH:MM:SS replay" |
+| `#btnWeather` | The wind: `#windArrow`, `#windText`, `#gustText` | "18 kt, gusts 29 kt", "Variable 4 kt", "Calm", "Weather" (a report without a wind) or "No weather"; `aria-label` "Weather: 310° 18 kt, gusts 29 kt"; `title` says source and age. Hidden when no source gives weather, and in a replay. The arrow points where the wind blows to on the map as it is turned; hidden when it has no direction. Opens `#blk-weather` |
+| `#clock` | Local time | "HH:MM MSP"; "HH:MM:SS replay". With the wind it is away up to 1099 px (without it up to 760 px), the gusts up to 1199 px, the words beside the counts up to 1399 px, and `#rwyUse` up to 820 px |
 | `#banner` | Problem banner, `role=status` | `data-kind` = `sources-failing` `server-lost` `bad-rows`; `title` has the kind of error |
 | `#bannerText` | | "Live feeds not responding – showing last known positions · retrying in Ns" (or "no data yet"); "Lost contact with the server – …" with the same ending; "Bad data from feed – N entries skipped" |
 | `#rail .grp-h[data-open=…]` | Group buttons: `views` `demos` `filters` `layers` `links`; and `#btnHelp` | `aria-expanded` |
-| `#blk-views` `#blk-demos` `#blk-filters` `#blk-layers` `#blk-links` `#blk-credits` `#blk-offer` | Their blocks; inside `#pop` when opened as a pop-up | |
+| `#blk-views` `#blk-demos` `#blk-filters` `#blk-layers` `#blk-links` `#blk-credits` `#blk-weather` `#blk-offer` | Their blocks; inside `#pop` when opened as a pop-up | |
+| `#weatherRows dd[data-weather=…]` | The weather report, one per line; a line the report says nothing about is absent | `wind` `runway` (one for each different wind along the runways in use) `visibility` `clouds` `pressure` `report` |
+| `#weatherFrom` | Who said it and when, or why there is none | "reported · *source* · 12 min ago"; "No weather report · the last copy is too old" |
 | `#pop` | The pop-up | `data-for` = the block's name |
 | `#viewButtons button[data-view]` | Views in key order | `aria-pressed`; value is the full name: "Airport", "Close-up", "Rwy 30L" |
 | `#btnTour` `#btnChase` `#btnTakeoff` `#btnReplay` | Cameras and replay | `#btnChase`, `#btnTakeoff`: `data-state` = `idle` `watching` `running`, text "Watching…" while waiting. `#btnReplay`: `aria-pressed` |

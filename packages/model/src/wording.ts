@@ -1,7 +1,7 @@
 // Every sentence that depends on what is known and how. The panel, list, captions and flight search use these, so they
 // cannot disagree. Plain text: the caller inserts it as text. Ported from the old js/flight.js; 'MSP' becomes shortName.
 import { TRANSITION_FT } from './altitude.ts'
-import type { AcceptedPosition, AirportPack, Conflict, Direction, Fact, Flight, Ms, Movement, Place, Resolved, Role, RunwayFact, SourceHealth, TakeoffState, UnknownReason, WeatherReport } from '../../../spec/contracts.ts'
+import type { AcceptedPosition, AirportPack, CloudLayer, Conflict, Direction, Fact, Flight, Ms, Movement, Place, Resolved, Role, RunwayEnd, RunwayFact, SourceHealth, TakeoffState, UnknownReason, WeatherReport, Wind } from '../../../spec/contracts.ts'
 
 export type AirportNames = Pick<AirportPack, 'shortName' | 'iata' | 'icao'>
 export interface Words { text: string; detail: string } // detail is '' when there is nothing to add
@@ -162,6 +162,25 @@ export const factWords = (fact: Fact<unknown>, sources: Pick<SourceHealth, 'id' 
 export const weatherWords = (weather: Resolved<WeatherReport>, now: Ms): string =>
   weather.state === 'unknown' ? joined('No weather report', unknownWords(weather.reason))
     : joined(weather.value.qnhHpa === undefined ? 'No pressure reported' : `Pressure ${Math.round(weather.value.qnhHpa)} hPa`, `observed ${agoWords(now - weather.value.observedAt)}`)
+// '300° 12 kt, gusts 20 kt', 'Variable 4 kt', 'Calm'. Against true north, as the report gives it.
+export const windWords = ({ fromDeg, speedKt, gustKt }: Wind): string => {
+  if (speedKt === 0 && gustKt === undefined) return 'Calm'
+  const from = fromDeg === 'variable' ? 'Variable' : `${String(Math.round(fromDeg) || 360).padStart(3, '0')}°`
+  return `${from} ${Math.round(speedKt)} kt${gustKt === undefined ? '' : `, gusts ${Math.round(gustKt)} kt`}`
+}
+// '11 kt headwind · 4 kt crosswind from the left'; '' for a wind that has no direction
+export const runwayWindWords = ({ fromDeg, speedKt }: Wind, end: Pick<RunwayEnd, 'trueBearingDeg'>): string => {
+  if (fromDeg === 'variable') return ''
+  const off = (fromDeg - end.trueBearingDeg) * Math.PI / 180, head = Math.round(speedKt * Math.cos(off)), right = Math.round(speedKt * Math.sin(off))
+  return joined(head !== 0 && `${Math.abs(head)} kt ${head > 0 ? 'headwind' : 'tailwind'}`, right !== 0 && `${Math.abs(right)} kt crosswind from the ${right > 0 ? 'right' : 'left'}`)
+}
+export const visibilityWords = ({ statuteMi, orMore }: NonNullable<WeatherReport['visibility']>): string => `${statuteMi}${orMore ? '+' : ''} mi`
+const cloudWords = ({ cover, baseFt }: CloudLayer): string => {
+  const height = baseFt === undefined ? '' : feet(baseFt)
+  return cover === 'obscured' ? `Sky hidden${height && `, seen up to ${height}`}` : `${cover[0]!.toUpperCase()}${cover.slice(1)}${height && ` ${height}`}`
+}
+export const cloudsWords = (layers: CloudLayer[]): string => joined(...layers.map(cloudWords)) || 'None reported' // 'Few 4,500 ft · Broken 25,000 ft'
+export const pressureWords = (qnhHpa: number): string => `${(qnhHpa / 33.8639).toFixed(2)} inHg · ${Math.round(qnhHpa)} hPa`
 export const agoWords = (ageMs: Ms): string => { // '42 s ago', '12 min ago', '2.5 h ago'
   const s = Math.max(0, ageMs / 1000)
   return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${(s / 3600).toFixed(1)} h ago`

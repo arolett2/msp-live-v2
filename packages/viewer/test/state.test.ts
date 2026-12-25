@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCatalog } from '@msp-live/engine/shared'
-import type { AirportPack, Flight, FlightDetail, FlightsReply, HistoryRange, MapSetup, StreamMessage } from '@msp-live/model'
+import type { AirportInfoReply, AirportPack, Flight, FlightDetail, FlightsReply, HistoryRange, MapSetup, StreamMessage } from '@msp-live/model'
 import { createApi, createReplayClock, createServerClock, createStore, createStreamClient } from '@msp-live/viewer'
+import { startInfo } from '../src/state/info.ts'
 import { startWanted } from '../src/state/wanted.ts'
 import type { Page, ServerClock, Store } from '@msp-live/viewer'
 
@@ -398,4 +399,33 @@ test('the aircraft somebody looks at is asked for at once and every 30 s, but no
   store.set({ replay: {} as NonNullable<Store['state']['replay']>, connection: { state: 'open' } })
   b.pass(60_000)
   assert.deepEqual([asked, said()], [[], undefined])
+})
+
+test('the weather and the links are asked for until they come, then every minute, but not in a hidden tab', async (t) => {
+  const { b, clock } = running(), store = newStore(), asked: number[] = [], info = { weather: { state: 'known' } } as AirportInfoReply
+  const errors = t.mock.method(console, 'error', () => {}).mock
+  let gone = true, reply = info
+  startInfo({ store, clock, api: { info: async () => { asked.push(clock.now() - NOW); if (gone) throw new Error('gone'); return reply } } })
+  const pass = async (...steps: number[]): Promise<void> => { for (const ms of steps) { await new Promise((resolve) => setImmediate(resolve)); b.pass(ms) } }
+  await pass(5000, 0)
+  gone = false
+  await pass(5000, 60_000)
+  assert.deepEqual([asked.splice(0), store.state.info, errors.callCount()], [[0, 5000, 10_000, 70_000], info, 2])
+  gone = true
+  await pass(60_000, 60_000)
+  assert.deepEqual([asked.splice(0), store.state.info, errors.callCount()], [[130_000, 190_000], info, 2], 'the last one stays')
+  store.set({ connection: { state: 'paused' } })
+  await pass(60_000, 5000, 5000)
+  store.set({ connection: { state: 'open' } })
+  await pass(5000, 0)
+  assert.deepEqual(asked.splice(0), [265_000])
+
+  // A server that has just started has links and no report yet.
+  gone = false
+  reply = { weather: { state: 'unknown', reason: 'pending' }, links: [{ id: 'new' }] } as AirportInfoReply
+  await pass(60_000, 5000, 0)
+  assert.deepEqual([asked.splice(0), store.state.info], [[325_000, 330_000], { ...reply, weather: info.weather }])
+  reply = info
+  await pass(5000, 60_000, 0)
+  assert.deepEqual([asked, store.state.info], [[335_000, 395_000], info])
 })

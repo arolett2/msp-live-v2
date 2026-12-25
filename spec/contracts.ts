@@ -46,7 +46,20 @@ export interface ScheduleRow {
 
 export interface RouteInfo { callsign: string; airline?: string; origin?: Place; destination?: Place }
 
-export interface WeatherReport { observedAt: Ms; qnhHpa?: number; rawText?: string }
+export interface WeatherReport {
+  observedAt: Ms; qnhHpa?: number; rawText?: string
+  wind?: Wind
+  visibility?: { statuteMi: number; orMore?: boolean }
+  clouds?: CloudLayer[]                // []: the report says there are none; absent: it says nothing about them
+}
+export interface Wind {
+  fromDeg: number | 'variable'         // where it blows from, against true north; means nothing at 0 kt
+  speedKt: number; gustKt?: number
+}
+export interface CloudLayer {
+  cover: 'few' | 'scattered' | 'broken' | 'overcast' | 'obscured'
+  baseFt?: number                      // above the airport's ground; for 'obscured' how far up one can see
+}
 
 export interface Bulletin {            // a recorded airport broadcast (D-ATIS)
   channel: 'arrival' | 'departure' | 'combined'

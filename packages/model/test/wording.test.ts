@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agoWords, altitudeWords, conflictWords, factWords, gateWords, liftoffWords, localTimeWords, movementWords, recordedMovementWords, routeWords, runwaysInUseWords, scheduleWords, weatherWords } from '@msp-live/model'
+import { agoWords, altitudeWords, cloudsWords, conflictWords, factWords, gateWords, liftoffWords, localTimeWords, movementWords, pressureWords, recordedMovementWords, routeWords, runwaysInUseWords, runwayWindWords, scheduleWords, visibilityWords, weatherWords, windWords } from '@msp-live/model'
 import type { AcceptedPosition, Flight, Movement, RouteFact, ScheduleRow } from '@msp-live/model'
 
 const T = Date.UTC(2026, 0, 15, 6, 5, 9), names = { shortName: 'INV', iata: 'INV', icao: 'XINV' }
@@ -77,4 +77,17 @@ test('movements, runways, weather and where a fact came from', () => {
   assert.equal(factWords(fact(1), [], T), 'reported · from its track · 0 s ago')
   assert.equal(weatherWords({ state: 'known', ...fact({ observedAt: T, qnhHpa: 1018.4 }) }, T + 600_000), 'Pressure 1018 hPa · observed 10 min ago')
   assert.equal(weatherWords({ state: 'unknown', reason: 'source-off' }, T), 'No weather report · no source is switched on')
+})
+
+test('the weather report in words, and its wind along a runway', () => {
+  const gusty = { fromDeg: 310, speedKt: 18, gustKt: 29 }, still = { fromDeg: 0, speedKt: 0 }, variable = { fromDeg: 'variable', speedKt: 4 } as const
+  assert.deepEqual([gusty, { fromDeg: 5, speedKt: 7 }, { fromDeg: 0, speedKt: 7 }, variable, still, { ...still, gustKt: 15 }].map(windWords), ['310° 18 kt, gusts 29 kt', '005° 7 kt', '360° 7 kt', 'Variable 4 kt', 'Calm', '360° 0 kt, gusts 15 kt'])
+  const along = (wind: Parameters<typeof runwayWindWords>[0], trueBearingDeg: number) => runwayWindWords(wind, { trueBearingDeg })
+  assert.equal(along(gusty, 300), '18 kt headwind · 3 kt crosswind from the right')
+  assert.equal(along(gusty, 120), '18 kt tailwind · 3 kt crosswind from the left')
+  assert.deepEqual([along({ fromDeg: 10, speedKt: 10 }, 100), along({ fromDeg: 350, speedKt: 10 }, 350), along(still, 300), along(variable, 300)], ['10 kt crosswind from the left', '10 kt headwind', '', ''])
+  assert.deepEqual([{ statuteMi: 2.5 }, { statuteMi: 10, orMore: true }].map(visibilityWords), ['2.5 mi', '10+ mi'])
+  assert.equal(cloudsWords([{ cover: 'few', baseFt: 4500 }, { cover: 'broken', baseFt: 25000 }, { cover: 'overcast' }]), 'Few 4,500 ft · Broken 25,000 ft · Overcast')
+  assert.deepEqual([cloudsWords([]), cloudsWords([{ cover: 'obscured', baseFt: 200 }]), cloudsWords([{ cover: 'obscured' }])], ['None reported', 'Sky hidden, seen up to 200 ft', 'Sky hidden'])
+  assert.equal(pressureWords(1013.25), '29.92 inHg · 1013 hPa')
 })

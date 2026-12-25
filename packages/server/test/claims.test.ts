@@ -94,6 +94,10 @@ test('weather counts from when it was observed, for 90 minutes; a stream does no
   await made.clock.advance(MIN + 1)
   assert.equal(made.claims.weather(), undefined)
   assert.deepEqual(made.claims.weatherReply(), { state: 'unknown', reason: 'stale', asOf: report.observedAt })
+
+  // One that answers and has no report is not down.
+  const none = make([poll('w', 'weather')]), why = (standing: Partial<ClaimStanding>) => { none.stand({ w: standing }); return none.claims.weatherReply() }
+  assert.deepEqual([why({}), why({ working: false }), why({ working: false, starting: true })], ['not-found', 'source-down', 'pending'].map((reason) => ({ state: 'unknown', reason })))
 })
 
 test('broadcasts: issued and updated under 90 minutes ago, and not in the future', () => {

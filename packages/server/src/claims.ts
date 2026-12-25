@@ -104,8 +104,10 @@ export const createClaims = (options: { pack: AirportPack; sources: ConfiguredSo
     weatherReply() {
       const found = weather()
       if (found) return { state: 'known', value: found.report, basis: 'reported', source: found.source, asOf: found.report.observedAt }
-      const observed = reports().map(({ report }) => report.observedAt)
-      return observed.length ? { state: 'unknown', reason: 'stale', asOf: Math.max(...observed) } : { state: 'unknown', reason: whyNothing('weather') }
+      const observed = reports().map(({ report }) => report.observedAt), why = whyNothing('weather')
+      if (observed.length) return { state: 'unknown', reason: 'stale', asOf: Math.max(...observed) }
+      // One that answers and has no report is not one that is down.
+      return { state: 'unknown', reason: why === 'source-down' && givers('weather').some((id) => standings.get(id)?.working) ? 'not-found' : why }
     },
     bulletins() {
       for (const { source, copy, isOld } of said('bulletins')) {

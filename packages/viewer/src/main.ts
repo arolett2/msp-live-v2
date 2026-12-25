@@ -28,6 +28,7 @@ import { createReplayClock, createServerClock } from './state/clock.ts'
 import type { BrowserTime } from './state/clock.ts'
 import { createRecoveryWatch, feedStatus } from './state/feed-status.ts'
 import { isShown } from './state/filters.ts'
+import { startInfo } from './state/info.ts'
 import { startAddress } from './state/links.ts'
 import { selectAircraft } from './state/selection.ts'
 import { createMemory } from './state/storage.ts'
@@ -53,6 +54,7 @@ import { startStatus } from './ui/status.ts'
 import { startTimeline } from './ui/timeline.ts'
 import { startToolbar } from './ui/toolbar.ts'
 import { startTypePicker } from './ui/type-picker.ts'
+import { startWeather } from './ui/weather.ts'
 
 const AGAIN_MS = 5_000                 // between attempts to get a reply the page cannot do without
 const CENTRE_S = 0.12                  // time constant of the slide of the picture's middle
@@ -195,6 +197,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   })
   startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
   startToolbar({ store, viewNames, actions })
+  startWeather(parts)
   startKeyboard({ store, viewNames, actions })
   const recorded: RecordedFlights = { movements: [] }
   startFlightSearch({ ...parts, replay, recorded })
@@ -267,7 +270,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
     store.set({ visuals, catalog: createCatalog(types) })
   })
   const loaded = loadVisuals()
-  void load('weather and links', async () => store.set({ info: await api.info() }))
+  startInfo(parts)
   async function showTests(): Promise<void> {
     const { expose } = await import('./testing/expose.ts')
     expose({

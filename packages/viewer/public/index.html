@@ -27,6 +27,7 @@
       <span class="cnt c-air" title="Passing/local"><i aria-hidden="true">→</i><b id="n-air">–</b><em> passing</em></span>
     </div>
     <span id="rwyUse" class="rwyuse" hidden></span>
+    <button id="btnWeather" type="button" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path id="windArrow" d="M12 2l6 9h-4v11h-4V11H6z" fill="currentColor" hidden/></svg><span><span id="windText"></span><span id="gustText"></span></span></button>
     <div class="clock" id="clock"></div>
   </header>
 
@@ -262,6 +263,11 @@
 <!-- Blocks that have no place in the rail wait here until toolbar.ts puts them in the pop-up. -->
 <div hidden id="blockHome">
   <div id="blk-offer"></div>
+  <div id="blk-weather" role="group" aria-labelledby="weatherTitle" tabindex="0">
+    <div class="pop-title" id="weatherTitle">Weather at <span data-short-name></span></div>
+    <dl id="weatherRows"></dl>
+    <div class="linknote" id="weatherFrom"></div>
+  </div>
   <div id="blk-credits">
     <div class="pop-title">Data and credits</div>
     <p><b>Not for navigation.</b></p>

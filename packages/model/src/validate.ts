@@ -1,6 +1,7 @@
 // Checks for everything that comes from outside: plugins, packs, model and map folders. Pure; reads no file.
 import type {
-  AircraftModel, AirportPack, Batch, Bulletin, ExternalLink, Kind, MapSetup, PositionReport, RouteInfo, ScheduleRow, VisualItem, VisualKind,
+  AircraftModel, AirportPack, Batch, Bulletin, CloudLayer, ExternalLink, Kind, MapSetup, PositionReport, RouteInfo, ScheduleRow, VisualItem, VisualKind,
+  WeatherReport, Wind,
 } from '../../../spec/contracts.ts'
 import { angleBetweenDeg, createField, latLon, M_PER_DEG } from './geometry.ts'
 
@@ -82,9 +83,20 @@ const lists = {
   bulletins: row({ channel: oneOf('arrival', 'departure', 'combined'), code: text, issuedAt: number(), updatedAt: number(), text } satisfies Needed<Bulletin, Read>),
   links: row({ id: text, label: text, kind: oneOf('audio', 'page'), url: link, opensIn: oneOf('popup', 'tab') } satisfies Needed<ExternalLink, Read>, { detail: text }),
 }
+const part = (read: ReturnType<typeof row>): Read => (v) => { const got = read(v); return 'value' in got ? got.value : undefined }
+const cloud = part(row({ cover: oneOf('few', 'scattered', 'broken', 'overcast', 'obscured') } satisfies Needed<CloudLayer, Read>, { baseFt: number(0) } satisfies Extra<CloudLayer, Read>))
+// All layers or none: with one left out the sky would seem clearer than it is.
+const clouds: Read = (v) => {
+  const layers = Array.isArray(v) ? v.map((layer: unknown) => cloud(layer)) : [undefined]
+  return layers.includes(undefined) ? undefined : layers
+}
 // No sea-level pressure outside these has ever been measured. In inches of mercury the number would be near 30, and
 // the corrected altitude wrong by 27,000 ft.
-const weatherRow = row({ observedAt: number() }, { qnhHpa: number(860, 1090), rawText: text })
+const weatherRow = row({ observedAt: number() } satisfies Needed<WeatherReport, Read>, {
+  qnhHpa: number(860, 1090), rawText: text, clouds,
+  wind: part(row({ fromDeg: (v) => v === 'variable' ? v : direction(v), speedKt: number(0) } satisfies Needed<Wind, Read>, { gustKt: number(0) } satisfies Extra<Wind, Read>)),
+  visibility: part(row({ statuteMi: number(0) }, { orMore: (v) => v === true ? v : undefined })),
+} satisfies Extra<WeatherReport, Read>)
 
 // Drops bad rows one by one and counts them in `rejected`, on top of what the plugin counted. Throws BadPayload when
 // the batch is not an object, or a list is not a list. Kinds outside `provides` are dropped and counted.
