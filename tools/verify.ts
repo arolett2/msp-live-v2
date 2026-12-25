@@ -1,5 +1,5 @@
 // Runs the acceptance tests that are due and says what each one showed. docs/ARCHITECTURE.md, "tools/verify.ts".
-// node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID] [--part 2/4]
+// node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID] [--except ID,ID] [--part 2/4]
 import { execFileSync } from 'node:child_process'
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -25,29 +25,31 @@ function stop(message: string): never {
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => { stopAll(); process.exit(1) })
 
 // ---- what was asked
-function options(): { command: Command; through: number; only: string[] | undefined } {
+function options(): { command: Command; through: number; only: string[] | undefined; whole: boolean } {
   let values
   try {
-    ({ values } = parseArgs({ options: { command: { type: 'string' }, through: { type: 'string' }, only: { type: 'string' }, part: { type: 'string' } } }))
+    ({ values } = parseArgs({ options: { command: { type: 'string' }, through: { type: 'string' }, only: { type: 'string' }, except: { type: 'string' }, part: { type: 'string' } } }))
   } catch (error) { stop((error as Error).message) }
   const command = COMMANDS.find((name) => name === (values.command ?? 'verify')) ?? stop(`unknown command ${values.command}; there are ${COMMANDS.join(', ')}`)
   if (values.through !== undefined && !/^\d$/.test(values.through)) stop(`--through needs a step from 0 to ${LAST_STEP}, not '${values.through}'`)
-  let only = values.only?.split(',').map((id) => id.trim())
-  for (const id of only ?? []) {
+  const [named, except] = [values.only, values.except].map((list) => list?.split(',').map((id) => id.trim()))
+  for (const id of [...named ?? [], ...except ?? []]) {
     const test = TESTS.find((entry) => entry.id === id) ?? stop(`${id || 'an empty ID'} is not in tests/registry.ts`)
     if (test.command !== command) stop(`${id} belongs to ${test.command}: add --command ${test.command}`)
   }
   // Several computers can share the tests: of four, the second takes the 2nd, 6th, 10th and so on.
   const [, part, parts] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(values.part ?? '1/1')?.map(Number) ?? []
   if (part === undefined || parts === undefined || part > parts) stop(`--part needs a part such as 2/4, not '${values.part}'`)
-  if (parts > 1) {
-    only = (only ?? TESTS.filter((test) => test.command === command).map(({ id }) => id)).filter((_, i) => i % parts === part - 1)
+  let only = named
+  if (except || parts > 1) {
+    only = (named ?? TESTS.filter((test) => test.command === command).map(({ id }) => id))
+      .filter((id) => !except?.includes(id)).filter((_, i) => i % parts === part - 1)
     if (only.length === 0) stop('there is nothing to run')
   }
-  return { command, through: Number(values.through ?? LAST_STEP), only }
+  return { command, through: Number(values.through ?? LAST_STEP), only, whole: !named && parts === 1 }
 }
-const { command, through, only } = options()
-if (!only) await takeTurn(root, console.log)
+const { command, through, only, whole } = options()
+if (whole) await takeTurn(root, console.log)
 
 // ---- 1. the lists, the types and the unit tests
 const lists = {

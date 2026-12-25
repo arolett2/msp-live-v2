@@ -10,6 +10,10 @@ permissions:
 concurrency:                           # a newer push ends the checks of the one before
   group: checks-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # MDL-3 makes the exact bytes of the model files, which only a Mac does. The others need a graphics processor to be done in
+  # time. Keep this short: GitHub often has no Mac free, and then ends the job after 15 minutes.
+  NEED_A_MAC: MDL-3,VIEW-2,VIEW-5,VIEW-13
 
 jobs:
   unit:
@@ -18,31 +22,51 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - &packages
+        run: npm ci
+      - &chromium
+        run: npx playwright install --with-deps chromium
+      - &mesa                          # draws twice as fast as SwiftShader, which comes with Chromium
+        run: sudo apt-get install -y --no-install-recommends libegl1
       - run: npm run typecheck
       - run: npm run test:unit
         env: { MSP_RESULTS: '${{ runner.temp }}/unit.jsonl' }
       - run: '! grep blocked "$RUNNER_TEMP/unit.jsonl"' # a connection that a test tried without failing over it
 
   acceptance:
-    name: Acceptance tests ${{ matrix.part }}/4
-    runs-on: macos-latest              # it has a graphics processor: some tests need one to be done in time
+    name: Acceptance tests ${{ matrix.part }}/8
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4] }
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
-      - uses: actions/checkout@v7
+      - &history
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0               # PUB-1 reads the whole history
           ref: ${{ github.event.pull_request.head.sha || github.sha }} # and not the merge that GitHub makes to try it
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npx playwright install chromium
-      - run: npm run verify -- --part ${{ matrix.part }}/4
-      - if: failure()
+      - *node
+      - *packages
+      - *chromium
+      - *mesa
+      - run: npm run verify -- --except $NEED_A_MAC --part ${{ matrix.part }}/8
+      - &logs
+        if: failure()
         run: tail -n 60 test-results/verify/*.log
+
+  mac:
+    name: Acceptance tests that need a Mac
+    if: github.event_name == 'pull_request' # main only moves on to a commit that was checked here
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - *history
+      - *node
+      - *packages
+      - *chromium
+      - run: npm run verify -- --only $NEED_A_MAC
+      - *logs
