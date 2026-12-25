@@ -29,10 +29,10 @@ test('soonest first, whatever the runway', () => {
 test('the time from distance and speed: a fast one still slows down, and the age of the report counts', () => {
   const minutes = (change: Change) => next(arrival('A', change))[0]!.landing.inMs / 60_000
   const near = (got: number, wanted: number) => assert.ok(Math.abs(got - wanted) < 0.01, `${got} is not ${wanted}`)
-  near(minutes({ nm: 7 }), 3)
-  near(minutes({ nm: 20, position: { groundSpeedKt: 260 } }), 6) // at 200 kt in the mean
+  near(minutes({ nm: 6.25, position: { groundSpeedKt: 125 } }), 3)
+  near(minutes({ nm: 20, position: { groundSpeedKt: 275 } }), 6) // at 200 kt in the mean
   near(minutes({ nm: 3, position: { groundSpeedKt: 90 } }), 2)
-  near(minutes({ nm: 7, position: { observedAt: NOW - 15_000 } }), 2.75)
+  near(minutes({ nm: 6.25, position: { groundSpeedKt: 125, observedAt: NOW - 15_000 } }), 2.75)
   assert.equal(minutes({ nm: 0.1, position: { observedAt: NOW - 15_000 } }), 0)
   assert.deepEqual([0, 59_999, 60_000, 89_000, 91_000, 600_000].map((ms) => minutesWords(ms).text), ['<1 min', '<1 min', '~1 min', '~1 min', '~2 min', '~10 min'])
   assert.deepEqual([1000, 60_000, 200_000].map((ms) => minutesWords(ms).spoken), ['less than a minute', 'about 1 minute', 'about 3 minutes'])

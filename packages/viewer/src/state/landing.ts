@@ -7,7 +7,7 @@ export interface Landing { runway: string; inMs: Ms }
 const FAR_NM = 25, ACROSS_M = 1000, TURNED_DEG = 20 // the engine's own limits for being lined up. It keeps the runway of one that has turned away
 const OLD_MS = 20_000                  // a report this old says little about now
 const SLOWEST_KT = 40                  // slower than any aeroplane lands: hovering, or a wrong speed
-const FINAL_KT = 140                   // about what an airliner comes in at. A faster one is taken to slow down evenly until the threshold
+const FINAL_KT = 125                   // a faster one is taken to slow down evenly to this. Airliners cross the threshold a little faster, but are that slow miles before it
 
 export function nextToLand<T extends { flight: Flight }>(rows: Iterable<T>, { center, runwayEnds }: Pick<AirportPack, 'center' | 'runwayEnds'>, now: Ms): (T & { landing: Landing })[] {
   const field = createField(center), ends = new Map(runwayEnds.map((end) => [end.name, end]))
