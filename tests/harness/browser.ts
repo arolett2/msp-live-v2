@@ -83,8 +83,9 @@ export interface TestPage {
 
 // The first of three walls: Chromium cannot look up any name, not even in a worker.
 // On a Mac the graphics processor draws, also headless: about eight times faster, and several tests at once no longer
-// starve each other. Elsewhere there may be none, so software draws.
-const DRAWING = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+// starve each other. Elsewhere Mesa draws, in software if there is no graphics processor. Where that is not installed
+// (libegl1), Chromium takes its own SwiftShader, which needs about twice as long.
+const DRAWING = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=gl-egl', '--enable-unsafe-swiftshader']
 // Speed counts only in a visible window. These tests are run by verify:perf alone.
 const isSpeedTest = TESTS.some(({ id, command }) => command === 'verify:perf' && basename(process.argv[1] ?? '').startsWith(`${id}.`))
 export const launchBrowser = (): Promise<Browser> => chromium.launch({

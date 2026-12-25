@@ -512,14 +512,16 @@ The page policy is applied before the route sees a request, so a wrong policy st
 colour per zoom level with a one-pixel border. This way the real `usgs` folder is tested with its real address and
 nobody is contacted. (Checked with a tile address that does not exist: 180 tiles answered, none sent.)
 
-**Software drawing.** Headless Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader
---ignore-gpu-blocklist`, `serviceWorkers: 'block'`, scale factor 1. It draws correctly and slowly. Measured on the build
-machine with a globe and nothing else: about 130 to 220 ms a frame at 1440x900, 54 ms at 640x400. Therefore:
+**Software drawing.** Headless Chromium with `--ignore-gpu-blocklist`, `serviceWorkers: 'block'`, scale factor 1. A Mac draws
+on its graphics processor. Elsewhere it is `--use-angle=gl-egl --enable-unsafe-swiftshader`: Mesa, or without Mesa SwiftShader.
+Both draw correctly and slowly. The whole page with 24 aircraft at 800x600 takes about 0.3 s a frame with Mesa on four
+processors, 0.6 s with SwiftShader. Therefore:
 
 - No public test may depend on how long a real frame takes. Hold the clock and use `advance`; a "frame" is then 16.7 ms
   of held time however long it took to draw.
 - Long runs use 640x400 and `drawEvery`. 60 s of Follow is 3,600 frames: over 3 minutes if all are drawn.
   With `drawEvery: 30` only 120 are. All sums are done for every frame either way.
+- `settled()` runs whole frames until everything has loaded, and draws only the last of them.
 - Sizes that a test names (VIEW-11, GND-1, PAR-3P) are used as named, for few frames.
 - Tests on pixels allow for software edges: compare places and colours of areas, not single pixels.
 - Time limits: 30 s to `ready`, 120 s for each test unless it says otherwise. One browser at a time per 4 cores.
