@@ -57,7 +57,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `state/clock.ts` | Server time in the browser; the replay's playhead | `js/clock.js` |
 | `state/store.ts` | All shared state | `js/traffic.js:11-38` |
 | `state/stream.ts` | Stream, reconnection, hidden tab | `js/source.js`, `js/main.js` end |
-| `state/trails.ts` | The points of every trail, limited by age: 8 min live, 15 min in a replay | `js/traffic.js:180-187`, `js/replay.js:83-125` |
+| `state/trails.ts` | The points of every trail, limited by age: 8 min live, 15 min in a replay and for the aircraft somebody looks at, whose earlier points come from the server | `js/traffic.js:180-187`, `js/replay.js:83-125` |
 | `state/feed-status.ts` | Status line and banner words | `js/ui/status.js:38-83` |
 | `state/filters.ts` | One answer to "is it shown" | `js/filters.js` |
 | `state/list.ts` | List order and empty messages | `js/ui/list.js:14-48`, `js/ui/empty.js` |
@@ -199,7 +199,7 @@ When things show:
 | Centrelines | Hidden in close shots and with the HUD |
 | Glow | Runways in use; hidden below 450 m camera height and in Arrival Cam |
 | Outline and ring | Not with the HUD hidden. A camera's subject has no outline |
-| Trails and stems | In the air only. A selected aircraft's trail shows with the switch off. None while a camera runs, except the trails of the replay in the Tour's time-lapse |
+| Trails and stems | In the air only. A selected aircraft's trail also shows on the ground, with the switch off, and for up to 15 min from before the page was opened. None while a camera runs, except the trails of the replay in the Tour's time-lapse |
 | The label of an aircraft that sends an emergency code | Wherever it is, whatever the switch and the rules for the others say; not over a panel |
 | Aircraft labels while a camera runs | The subject, and airborne arrivals and departures. In close shots the others only if drawn as a model; the subject's own is hidden once it covers over 90 px |
 

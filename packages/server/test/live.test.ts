@@ -68,6 +68,9 @@ test('the track is the last 15 minutes, one point for a report, without an altit
   }
   const track = live.track(A)
   assert.deepEqual([track.length, track[0]!.t, track[0]!.altFt, track.at(-1)!.t, 'altFt' in track.at(-1)!], [31, last - TRACK_MS, 9000, last, false])
+  send(last + SEC, [A], { ground: 'unknown', altBaroFt: undefined })
+  live.update(last + SEC)
+  assert.equal(live.track(A).at(-1)!.t, last, 'no altitude and not from the ground: it would look like a landing')
 })
 
 test('two aircraft with one callsign: neither has the row; a vehicle that sends it too does not count', () => {

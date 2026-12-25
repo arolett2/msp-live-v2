@@ -35,6 +35,35 @@ test('heights are metres above the field, as they are drawn', () => {
   assert.equal(trails.points.get(A)!.at(-1)!.heightM, 0, 'without an altitude it is where it was')
 })
 
+test('who is looked at keeps 15 minutes, and has the path the server saw before the page did', () => {
+  const MIN = 60_000, trails = createTrails(PACK), seen = () => trails.points.get(A)!.map(({ t, heightM, onSurface }) => [t / MIN, onSurface ? 'ground' : Math.round(heightM)])
+  // The page's heights are from the geometric altitude, 200 m of it below the field, and the server's track has the other one.
+  const own = (min: number): void => trails.add(traffic(min * MIN, [{ t: min * MIN, northM: min * 1000, altGeomHaeFt: (min * 100 + 200) / 0.3048, altBaroFt: (min * 100 + 330) / 0.3048 }]))
+  const at = (min: number, altFt?: number) => ({ t: min * MIN, lat: 45 + (min * 1000) / 111_320, lon: -93, ...(altFt === undefined ? {} : { altFt }) })
+  const detail = (from: number, to: number) => ({ flight: { aircraftId: A } as Flight, track: Array.from({ length: to - from + 1 }, (_, i) => at(from + i, from + i < 2 ? undefined : ((from + i) * 100 + 330) / 0.3048)) })
+  own(6); own(7)
+  trails.lookAt(detail(0, 7))
+  assert.deepEqual(seen(), [[0, 'ground'], [1, 'ground'], [2, 200], [3, 300], [4, 400], [5, 500], [6, 600], [7, 700]])
+  for (let min = 8; min <= 16; min++) own(min)
+  trails.lookAt(detail(9, 15))         // a server that was started again: what the page knows stays, before and after
+  assert.deepEqual(seen().map(([min]) => min), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+  trails.lookAt(undefined)
+  own(17)
+  assert.deepEqual(seen().map(([min]) => min), [9, 10, 11, 12, 13, 14, 15, 16, 17], 'and 8 minutes when nobody looks')
+
+  const alone = createTrails(PACK)
+  alone.lookAt({ ...detail(0, 0), track: [at(0, 1000), at(1, 2000)] })
+  assert.deepEqual(alone.points.get(A)!.map(({ heightM }) => Math.round(heightM)), [0, 305], 'without a report in common the height is above the field')
+
+  // It landed before the page was opened, on a day whose pressure puts the field at 520 ft on the server's altimeter.
+  const landed = createTrails(PACK), way = [at(0, 3800), at(1, 2160), at(2, 530)], down = { ...at(2.1), t: way[2]!.t + 2000 }
+  for (let again = 0; again < 2; again++) {
+    landed.lookAt({ ...detail(0, 0), track: [...way, down] })
+    assert.deepEqual(landed.points.get(A)!.map(({ heightM, onSurface }) => onSurface ? 'ground' : Math.round(heightM)), [997, 497, 0, 'ground'], 'the last report before the landing is as high as the field')
+    landed.add(traffic(3 * MIN, [{ t: 3 * MIN, ground: true, northM: 2101 }]))
+  }
+})
+
 test('points go by age, also of an aircraft that stands still; whoever leaves loses its trail', () => {
   const trails = createTrails(PACK)
   trails.add(traffic(0, [{ t: 0 }, { id: B, t: 0 }]))

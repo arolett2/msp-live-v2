@@ -39,6 +39,25 @@ test('an aircraft that changes its role or is selected takes its own colour alon
   assert.throws(() => Color.clone(Color.RED, ROLE_COLOURS.ground), 'nobody can paint over a colour that all share')
 })
 
+test('on the ground only the selected aircraft has its trail, also with the switch off', () => {
+  const [id] = ids as [AircraftId], point = (t: number) => ({ t, lon: -93 + t / 1e7, lat: 45, heightM: 0, onSurface: true })
+  const ui: { layers: { trails: boolean; stems: boolean }; hudHidden: boolean; selected?: AircraftId } = { layers: { trails: true, stems: false }, hudHidden: false }
+  const store = {
+    state: { ui }, isShown: () => true, trails: new Map([[id, [point(1000), point(60_000)]]]), shown: { flights: new Map([[id, { role: { value: 'ground' } }]]) },
+    drawn: new Map([[id, { lon: -93, lat: 45, onSurface: true, groundSpeedKt: 0, trackingHeightM: 3 }]]),
+  }
+  const scene = { primitives: { add: (it: unknown) => it }, camera: { positionWC: Cartesian3.fromDegrees(-93, 45, 500) } } as unknown as Scene
+  const layer = trailsLayer.create(scene, store as never, {} as never) as ReturnType<typeof trailsLayer.create> & { report(id: AircraftId): { trail?: unknown } }
+  const isDrawn = (selected: boolean, trails: boolean): boolean => {
+    ui.layers.trails = trails
+    if (selected) ui.selected = id
+    else delete ui.selected
+    layer.update({ now: 61_000, elapsedMs: 16, realNow: 61_000, realElapsedMs: 16, night: 0 })
+    return layer.report(id).trail !== undefined
+  }
+  assert.deepEqual([isDrawn(false, true), isDrawn(true, true), isDrawn(true, false), isDrawn(false, false)], [false, true, true, false])
+})
+
 test('while a camera runs no trail is drawn, except those of the replay in the time-lapse of the Tour', () => {
   const [id] = ids as [AircraftId], point = (t: number) => ({ t, lon: -93 + t / 1e7, lat: 45, heightM: 900, onSurface: false })
   const state = { ui: { layers: { trails: true, stems: false }, hudHidden: false }, film: undefined as object | undefined, replay: undefined as object | undefined }

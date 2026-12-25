@@ -120,7 +120,7 @@ function create(scene: Scene, store: SceneStore) {
         if (!lines) aircraft.set(id, lines = {})
 
         const colour = flight ? ROLE_COLOURS[flight.role.value] : ROLE_COLOURS.passing
-        if (visible && withTrails && points && points.length >= 2 && (layers.trails || id === selected) && (replaying || !pose.onSurface)) drawTrail(lines, points, colour, replaying)
+        if (visible && withTrails && points && points.length >= 2 && (layers.trails || id === selected) && (replaying || !pose.onSurface || id === selected)) drawTrail(lines, points, colour, replaying)
         else if (lines.trail) removeTrail(lines)
 
         if (visible && !film && layers.stems && !pose.onSurface && pose.trackingHeightM > STEM.fromM) drawStem(lines, pose)

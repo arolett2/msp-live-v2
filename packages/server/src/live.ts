@@ -59,14 +59,15 @@ export const createLive = (options: {
     }))
   }
 
-  // Only what this server has shown: the altitude as it was reported, none on the ground.
+  // Only what this server has shown: the altitude as it was reported, none on the ground. A report that has no altitude
+  // and is not from the ground is left out, or nobody could tell the two apart.
   const remember = (flights: ReadonlyMap<AircraftId, Flight>, now: Ms): void => {
     for (const id of seen.keys()) if (!flights.has(id)) seen.delete(id)
     for (const { aircraftId, position: { observedAt: t, lat, lon, ground, altBaroFt, altGeomHaeFt } } of flights.values()) {
       let track = seen.get(aircraftId)
       if (!track) seen.set(aircraftId, track = [])
       const altFt = ground === 'ground' ? undefined : altBaroFt ?? altGeomHaeFt
-      if (t > (track.at(-1)?.t ?? -Infinity)) track.push({ t, lat, lon, ...(altFt === undefined ? {} : { altFt }) })
+      if ((ground === 'ground' || altFt !== undefined) && t > (track.at(-1)?.t ?? -Infinity)) track.push({ t, lat, lon, ...(altFt === undefined ? {} : { altFt }) })
       while (track[0] && now - track[0].t > TRACK_MS) track.shift()
     }
   }

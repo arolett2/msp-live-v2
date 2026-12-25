@@ -58,6 +58,31 @@ test('a page on a held server starts held, moves in step with it, and glides or 
   await page.context().close()
 })
 
+test('a selected aircraft shows where it was before the page was opened', LONG, async () => {
+  browser ??= await launchBrowser()
+  const url = await serve({ heldClock: true })
+  const open = async () => {
+    const { page } = await openPage(browser!, url, { width: 400, height: 300 })
+    await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+    await page.evaluate(() => (window.viewerTest as TestSurface).ready)
+    return page
+  }
+  const first = await open()
+  await first.evaluate(() => (window.viewerTest as TestSurface).clock.advance(40_000, { drawEvery: 1e6 }))
+  await first.context().close()
+  const later = await open(), age = await later.evaluate(async () => {
+    const t = window.viewerTest as TestSurface
+    await t.clock.advance(2000)
+    const row = document.querySelector<HTMLButtonElement>('#acList .row[data-role="departing"]')!, id = row.dataset['id'] as `icao:${string}`
+    const before = t.aircraft(id)!.trail?.oldestMs ?? 0
+    row.click()
+    await t.clock.advance(3000)
+    return { before, after: t.aircraft(id)!.trail?.oldestMs ?? 0 }
+  })
+  assert.ok(age.before < 5000 && age.after > 30_000, JSON.stringify(age))
+  await later.context().close()
+})
+
 test('a normal server has no viewerTest, whatever the address says', LONG, async () => {
   browser ??= await launchBrowser()
   const { page, consoleErrors } = await openPage(browser, await serve({ devMode: false }), { width: 400, height: 300, path: '/?viewerTest=1#test' })
