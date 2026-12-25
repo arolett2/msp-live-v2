@@ -385,7 +385,7 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#help`, `#helpTitle`, `#helpOk` | First-run card and help | `data-mode` = `welcome` `help`; button "Got it" or "Close" |
 | `#panel` | Details | `data-id`; class `chip-mode` when small |
 | `#pCallsign` `#pBadge` `#pSub` `#pRoute` | | Badge "squawk 7700, emergency", "Go-around" or "Filtered out" |
-| `#pFields dd[data-field=…]` | One per line; a line that does not apply is absent | `status` `role` `schedule` `gate` `runway` `estimate` `note` `altitude` `speed` `length` `wingspan` `heading` `rate` `squawk` `distance` `age` `source`. Each `title` says source and age. The `dt` before `altitude` follows `altitudeWords`, below |
+| `#pFields dd[data-field=…]` | One per line; a line that does not apply is absent | `status` `role` `schedule` `gate` `place` (on the ground: the nearest gate, taxiway or runway, as on the ground map) `runway` `estimate` `note` `altitude` `speed` `length` `wingspan` `heading` `rate` `squawk` `distance` `age` `source`. Each `title` says source and age. The `dt` before `altitude` follows `altitudeWords`, below |
 | `#btnFollow` `#btnFly` `#btnExpand` `#panelClose` | | `#btnFollow`: `aria-pressed` |
 | `#search` | Search box | |
 | `.list-sort button[data-sort=group\|landing\|largest\|smallest]` | | `aria-pressed`. `landing` lists only the arrivals lined up with a runway within 25 nm, soonest first: `.t` is then the runway, `.h` "<1 min" or "~N min". The search and the filters count there too |

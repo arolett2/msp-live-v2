@@ -4,10 +4,11 @@ import { feetWords } from '@msp-live/engine/shared'
 import type { AcceptedPosition, AirportPack, Fact, Flight, Method, Ms, Resolved, SourceHealth, UnknownReason } from '@msp-live/model'
 import { altitudeWords, conflictWords, createField, emergencyOf, estimateWords, factWords, gateWords, phaseWords, roleWords, runwayWords, scheduleWords } from '@msp-live/model'
 import type { DrawnPose } from '@msp-live/motion'
+import { chartPlace, nearestFeature } from '../ground/rules.ts'
 import { GROUPS, addressOf, nameOf, sizeOf } from './list.ts'
 
 export type DetailId =
-  | 'status' | 'role' | 'schedule' | 'gate' | 'runway' | 'estimate' | 'note' | 'altitude' | 'speed' | 'length' | 'wingspan' | 'heading' | 'rate' | 'squawk'
+  | 'status' | 'role' | 'schedule' | 'gate' | 'place' | 'runway' | 'estimate' | 'note' | 'altitude' | 'speed' | 'length' | 'wingspan' | 'heading' | 'rate' | 'squawk'
   | 'distance' | 'age' | 'source'
 export interface Detail {
   id: DetailId
@@ -61,6 +62,11 @@ export function detailLines(flight: Flight, { pack, catalog, sources, now, estim
   }
   // A listing that names no gate says so.
   if (schedule.state === 'known' || isTold(gate)) lines.push({ id: 'gate', label: 'Gate', text: gateWords(gate), ...known(gate), ...(gate.state !== 'known' && { wide: true }) })
+  if (onGround) {
+    // As on the ground map. Beside a listed gate too: that one is where it should be, and this one where it is.
+    const { xM, yM } = chartPlace(pack)(position), place = nearestFeature(pack, xM, yM)
+    if (place !== 'Airfield') lines.push({ id: 'place', label: 'Map estimate', text: place, title: `The nearest on the map to its position · ${reported}`, wide: true })
+  }
   if (runway.state === 'known') lines.push({ id: 'runway', label: 'Runway', text: `${runwayWords(runway)} · ${runwayBasis[runway.value.relation]}`, ...known(runway), wide: true })
   if (estimate) lines.push({ id: 'estimate', label: 'Estimate', text: estimateWords({ forMs: estimate.sinceMs, touchdownNotObserved: estimate.onSurface && !onGround }), title: reported, wide: true })
 

@@ -6,7 +6,8 @@ import { detailLines, identityWords, spokenWords } from '../src/state/details.ts
 import type { DetailFacts } from '../src/state/details.ts'
 
 const NOW = 1_000_000_000, SEC = 1000
-const pack = { center: { lat: 0, lon: 0 }, shortName: 'TST', icao: 'KTST' } as AirportPack
+const geometry = { gates: [{ ref: 'A1', at: [0, 0.2] }, { ref: 'A2', at: [0.00005, 0.2] }], runways: [], taxiways: [{ ref: 'B', coords: [[0, 0.1], [0, 0.11]] }] } as unknown as AirportPack['geometry']
+const pack = { center: { lat: 0, lon: 0 }, shortName: 'TST', icao: 'KTST', geometry } as AirportPack
 const sources = [{ id: 'feed', name: 'The feed' }, { id: 'board', name: 'The listing' }] as SourceHealth[]
 const facts: DetailFacts = { pack, catalog: createCatalog(), sources, now: NOW }
 const said = <T>(value: T, source = 'feed', agoS = 3): Fact<T> => ({ value, basis: 'reported', source, asOf: NOW - agoS * SEC })
@@ -37,6 +38,14 @@ test('on the ground: no direction, no rate, and the nose instead of the track', 
   assert.deepEqual(['role', 'altitude', 'speed', 'heading', 'rate'].map((id) => all.get(id as 'role')?.text), [undefined, 'ground', '0 kt', '12°', '—'])
   const bare = lines(flight({ typeCode: said('ZZZZ'), position: { observedAt: NOW, receivedAt: NOW, movedAt: NOW, source: 'feed', method: 'other', lat: 0, lon: 0, ground: 'air' } }))
   assert.deepEqual(['altitude', 'speed', 'length', 'heading', 'rate', 'squawk', 'source'].map((id) => bare.get(id as 'role')?.text), ['—', '—', undefined, '—', '—', '—', '— · A1B2C3'])
+})
+
+test('on the ground the nearest gate, taxiway or runway on the map, also beside a listed gate; in the air none', () => {
+  const at = (lat: number, more: Partial<Flight> = {}) => lines(flight({ position: position({ ground: 'ground', lat }), ...more }))
+  assert.deepEqual([at(0.2), at(0.105), at(0.3), lines(flight())].map((all) => all.get('place')?.text), ['Gate A1 or A2', 'Taxiway B', undefined, undefined])
+  assert.equal(at(0.2).get('place')!.title, 'The nearest on the map to its position · reported · The feed · 2 s ago')
+  const both = at(0.2, { schedule: listed({ ...row, gate: 'T1A1' }), gate: { state: 'known', ...said('T1A1', 'board', 20) } })
+  assert.deepEqual([both.get('gate')!.text, both.get('place')!.text], ['T1A1', 'Gate A1 or A2'])
 })
 
 test('a listing line only for a listed aircraft, or when the listing is at fault or cannot decide', () => {
