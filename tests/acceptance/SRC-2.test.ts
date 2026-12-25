@@ -205,7 +205,7 @@ acceptance('SRC-2', 'the public feed as shipped', { samples: 270 }, async (check
     for (const [app, id] of [[one, 'kmsp'], [elsewhere, 'testfield']] as const) {
       const { center, range } = testPack(id)
       for (const { url } of app.web.requests()) {
-        const [, lat, lon, dist] = /^https:\/\/opendata\.adsb\.fi\/api\/v2\/lat\/(-?[\d.]+)\/lon\/(-?[\d.]+)\/dist\/(\d+)$/.exec(url) ?? assert.fail(url)
+        const [, lat, lon, dist] = /^https:\/\/opendata\.adsb\.fi\/api\/v3\/lat\/(-?[\d.]+)\/lon\/(-?[\d.]+)\/dist\/(\d+)$/.exec(url) ?? assert.fail(url)
         assert.ok(Math.abs(Number(lat) - center.lat) < 0.001 && Math.abs(Number(lon) - center.lon) < 0.001, url)
         assert.equal(Number(dist), range.feedNm)
       }
