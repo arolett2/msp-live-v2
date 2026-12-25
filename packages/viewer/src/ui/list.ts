@@ -2,7 +2,8 @@
 // in place, so focus and scroll position survive a refresh. Arrow keys move between rows; Enter or Space chooses.
 import { NO_TYPES, feetWords } from '@msp-live/engine/shared'
 import type { AircraftId, Clock, Ms } from '@msp-live/model'
-import { altitudeWords } from '@msp-live/model'
+import { altitudeWords, emergencyOf } from '@msp-live/model'
+import { emergencyWords } from '../state/details.ts'
 import { isWaiting } from '../state/feed-status.ts'
 import { minutesWords } from '../state/landing.ts'
 import { GROUPS, isBySize, listMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
@@ -47,20 +48,23 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
   const drawRow = ({ aircraftId, flight, hiddenBy, stale, landing }: ListRow, { sort, selected }: UiState): HTMLButtonElement => {
     const { button, name, mark, type, height } = rows.get(aircraftId) ?? makeRow(aircraftId)
     const called = nameOf(flight), { symbol, colour, name: group } = GROUPS[flight.role.value], code = flight.typeCode?.value ?? '', altitude = altitudeWords(flight.position).text
-    setText(name, `${symbol} ${called}${flight.goAround ? ' ↺' : ''}`)
-    name.className = `c-${colour}`
+    const emergency = emergencyOf(flight)
+    setText(name, `${emergency ? '⚠' : symbol} ${called}${flight.goAround ? ' ↺' : ''}`)
+    name.className = `c-${emergency ? 'sos' : colour}`
     if (!hiddenBy) name.nextSibling?.remove(), mark.remove()
     else if (!mark.isConnected) name.after(' ', mark)
     if (hiddenBy) setTitle(mark, `${hiddenBy === 'type' ? 'Not one of the aircraft types selected in Show' : 'Its group is switched off in Show'}; listed only because it is selected`)
-    setText(type, landing?.runway ?? code)
+    setText(type, landing?.runway ?? emergency?.code ?? code)
+    type.classList.toggle('c-sos', !!emergency && !landing)
 
     const sized = isBySize(sort), size = sized ? sizeOf(flight, store.state.catalog) : undefined, old = sized && stale
     const length = size && feetWords(size.lengthM)
     const minutes = landing && minutesWords(landing.inMs), lands = minutes ? `, runway ${landing.runway}, ${minutes.spoken}` : ''
     setText(height, minutes ? minutes.text : !sized ? altitude : old ? 'Stale' : length ?? '—')
     const description = !sized ? lands : old ? ', stale position' : length ? `, length ${length}` : ', length unavailable'
-    setTitle(button, sized || landing ? `${called}${description}, ${altitude}${landing ? '. The time is an estimate from its distance and speed' : ''}` : '')
-    button.setAttribute('aria-label', `${called}${code && `, ${code}`}, ${altitude}${description}${hiddenBy ? `, filtered out by the ${hiddenBy === 'type' ? 'aircraft-type' : 'group'} filter` : ''}`)
+    const calls = emergency ? `, ${emergencyWords(emergency)}` : ''
+    setTitle(button, sized || landing || emergency ? `${called}${calls}${description}, ${altitude}${landing ? '. The time is an estimate from its distance and speed' : ''}` : '')
+    button.setAttribute('aria-label', `${called}${code && `, ${code}`}${calls}, ${altitude}${description}${hiddenBy ? `, filtered out by the ${hiddenBy === 'type' ? 'aircraft-type' : 'group'} filter` : ''}`)
     button.setAttribute('aria-description', group) // the page says it by a symbol and a colour
     button.setAttribute('aria-selected', String(aircraftId === selected))
     button.classList.toggle('old', old)

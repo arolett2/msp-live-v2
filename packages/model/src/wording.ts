@@ -119,6 +119,14 @@ export const conflictWords = (conflict: Conflict, flight: Flight, names: Airport
   }
 }
 
+// The three transponder codes that call for help. Only once positions at least 10 s apart came with it: while a pilot
+// dials another code any of them can come by, and an aircraft that has gone silent says nothing more.
+const HELP = new Map([['7500', 'hijack code'], ['7600', 'radio failure'], ['7700', 'emergency']]), DIALLED_MS = 10_000
+export const emergencyOf = ({ squawk, position }: Pick<Flight, 'squawk' | 'position'>): { code: string; meaning: string } | undefined => {
+  const meaning = squawk && position.observedAt - squawk.asOf >= DIALLED_MS ? HELP.get(squawk.value) : undefined
+  return squawk && meaning !== undefined ? { code: squawk.value, meaning } : undefined
+}
+
 const feet = (altitudeFt: number): string => `${Math.round(altitudeFt).toLocaleString('en-US')} ft`
 // 'altitude' is corrected for the day's pressure or at or above 18,000 ft; 'pressure altitude' is not corrected (C-01).
 export const altitudeWords = (position: AcceptedPosition): { text: string; label: 'altitude' | 'pressure altitude' | 'geometric altitude' | 'on the ground' | 'unknown' } => {

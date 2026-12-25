@@ -38,7 +38,7 @@ test('one that is asked for comes at once, also on a panel, but two of them do n
 })
 
 const plain: LabelClaim = {
-  selected: false, hovered: false, switchedOn: true, kind: 'jet', role: 'passing', named: true, onSurface: false, groundSpeedKt: 200, distanceM: 0, cameraHeightM: 1000, drawnPx: 30,
+  selected: false, hovered: false, emergency: false, switchedOn: true, kind: 'jet', role: 'passing', named: true, onSurface: false, groundSpeedKt: 200, distanceM: 0, cameraHeightM: 1000, drawnPx: 30,
 }
 const claim = (change: Partial<LabelClaim>) => claimOf({ ...plain, ...change })
 
@@ -49,6 +49,12 @@ test('the order of claims: selected, hovered, arriving and departing, moving, pa
   assert.deepEqual(list, [1000, ASKED_FOR, 600, 500, 450, 300])
   assert.equal(claim({ distanceM: 10_000 }), 440, 'the nearer one of two equals')
   assert.ok(claim({ role: 'arriving', distanceM: 1e6 })! > claim({ onSurface: true })!)
+})
+
+test('who calls for help has a label before all that nobody asked for, also where others have none', () => {
+  const calls = claim({ emergency: true, switchedOn: false, named: false, distanceM: 1e6 })!
+  assert.ok(calls < ASKED_FOR && calls > claim({ role: 'arriving' })!)
+  assert.deepEqual([claim({ emergency: true, selected: true }), claim({ emergency: true, film: { subject: false, close: true }, drawnPx: 0 })], [1000, undefined])
 })
 
 test('who has none, unless asked for', () => {

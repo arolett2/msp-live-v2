@@ -74,3 +74,9 @@ test('what is said aloud and who it is', () => {
   assert.deepEqual([identityWords(truck('C1')), identityWords(truck('C2'))], ['Emergency vehicle · N1 · Some Airport', 'Service vehicle · N1 · Some Airport'])
   assert.equal(spokenWords({ ...truck('C1'), position: position({ ground: 'ground', lat: 0 }) }, pack), 'OPS7, Emergency vehicle, on the ground, 0.0 nautical miles from TST')
 })
+
+test('a code that calls for help is explained, and said', () => {
+  const calling = flight({ squawk: said('7700', 'feed', 30) })
+  assert.deepEqual([lines(calling).get('squawk')!.text, lines(calling).get('squawk')!.title], ['7700 · emergency', 'reported · The feed · 30 s ago'])
+  assert.equal(spokenWords(calling, pack), 'DAL1, A321, Passing/local, squawk 7700, emergency, 9,400 feet, 12.0 nautical miles from TST')
+})

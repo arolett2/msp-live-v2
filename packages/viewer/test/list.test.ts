@@ -48,6 +48,8 @@ test('groups in order and nearest first, whatever order they come in', () => {
   const sky = traffic(make('v', { role: 'vehicle', nm: 0 }), make('p', { nm: 1 }), make('g', { role: 'ground', nm: 0.1 }), make('d', { role: 'departing', nm: 9 }), make('a2', { role: 'arriving', nm: 12 }), make('a1', { role: 'arriving', nm: 7 }))
   assert.deepEqual(ids(sky, ui({ filters: only('arriving', 'departing', 'ground', 'passing', 'vehicle') })), ['a1', 'a2', 'd', 'g', 'p', 'v'])
   assert.deepEqual(ids(sky, ui({ filters: only('departing'), selected: 'icao:a2' })), ['a2 group', 'd'], 'the selected one keeps its place')
+  const calls = { ...make('m', { nm: 30 }), squawk: { ...said('7600'), asOf: NOW - 60_000 } }
+  assert.deepEqual(ids(traffic(make('a', { role: 'arriving' }), calls), ui({ filters: only('arriving') })), ['m', 'a'], 'who calls for help comes first, and no filter hides it')
 })
 
 test('landing: nobody lined up, or a filter hides the arrivals', () => {

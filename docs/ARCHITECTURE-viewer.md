@@ -98,7 +98,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
 | `ui/elements.ts` | Finding and changing elements of the page | new |
 | `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
-| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
+| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `emergency.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
 | `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
 | `testing/surface.ts`, `testing/expose.ts` | The types of `window.viewerTest`; the code behind it, loaded on demand | `js/debug.js` |
@@ -200,6 +200,7 @@ When things show:
 | Glow | Runways in use; hidden below 450 m camera height and in Arrival Cam |
 | Outline and ring | Not with the HUD hidden. A camera's subject has no outline |
 | Trails and stems | In the air only. A selected aircraft's trail shows with the switch off. None while a camera runs, except the trails of the replay in the Tour's time-lapse |
+| The label of an aircraft that sends an emergency code | Wherever it is, whatever the switch and the rules for the others say; not over a panel |
 | Aircraft labels while a camera runs | The subject, and airborne arrivals and departures. In close shots the others only if drawn as a model; the subject's own is hidden once it covers over 90 px |
 
 `CesiumPrivate` hides every private part. Each function checks at start that what it needs exists and names it if not, so
@@ -383,7 +384,7 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#linkNotice` | A link that found nothing | "*DAL123* is not in range."; 8 s, `role=status` |
 | `#help`, `#helpTitle`, `#helpOk` | First-run card and help | `data-mode` = `welcome` `help`; button "Got it" or "Close" |
 | `#panel` | Details | `data-id`; class `chip-mode` when small |
-| `#pCallsign` `#pBadge` `#pSub` `#pRoute` | | Badge "Go-around" or "Filtered out" |
+| `#pCallsign` `#pBadge` `#pSub` `#pRoute` | | Badge "squawk 7700, emergency", "Go-around" or "Filtered out" |
 | `#pFields dd[data-field=…]` | One per line; a line that does not apply is absent | `status` `role` `schedule` `gate` `runway` `estimate` `note` `altitude` `speed` `length` `wingspan` `heading` `rate` `squawk` `distance` `age` `source`. Each `title` says source and age. The `dt` before `altitude` follows `altitudeWords`, below |
 | `#btnFollow` `#btnFly` `#btnExpand` `#panelClose` | | `#btnFollow`: `aria-pressed` |
 | `#search` | Search box | |
@@ -391,7 +392,7 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#sizeOptions`, `#groundOnly` | "MSP ground only" | shown when sorted by size |
 | `#listMsg` | Empty message, with at most one `button` | `data-action` on the button = a `ListAction`. Texts below |
 | `#acList` | `role=listbox` | |
-| `#acList .row[data-id]` | One aircraft, `role=option` | `data-role`; `data-hidden-by` = `group` `type`; `data-stale`; `aria-selected`; exactly one has `tabindex=0`. Parts: `.n` name, `.t` type, `.h` height or length |
+| `#acList .row[data-id]` | One aircraft, `role=option` | `data-role`; `data-hidden-by` = `group` `type`; `data-stale`; `aria-selected`; exactly one has `tabindex=0`. Parts: `.n` name, `.t` type, `.h` height or length. One that sends 7500, 7600 or 7700, once positions at least 10 s apart came with it, is first of the groups, with "⚠" before its name and the code for its type; also in a replay, and `#announce` says it once, but not for the replay of a film |
 | `#btnFlights` | Opens flight search | |
 | `#hideHud`, `#hudToggle` | "Hide HUD" / "Show HUD" | `body.hud-hidden` |
 | `#btnCompass` `#needle` `#btnZoomIn` `#btnZoomOut` | | |

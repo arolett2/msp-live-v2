@@ -2,7 +2,7 @@
 import type { Catalog, PlaneSize } from '@msp-live/engine/shared'
 import { planeSize, sortBySize, typeFilterActive, typeFilterWords } from '@msp-live/engine/shared'
 import type { AircraftId, AirportPack, Flight, Ms, Role } from '@msp-live/model'
-import { createField } from '@msp-live/model'
+import { createField, emergencyOf } from '@msp-live/model'
 import { hiddenBy, typedOf } from './filters.ts'
 import type { HiddenBy } from './filters.ts'
 import { nextToLand } from './landing.ts'
@@ -65,7 +65,7 @@ export function listRows(traffic: Traffic, ui: UiState, pack: AirportPack, catal
       return { id: aircraftId, filteredOut: hiddenBy !== undefined, old: stale, ...(size && { size }) }
     })
   }
-  const { nmFromCenter } = createField(pack.center), order = (row: ListRow): number => GROUPS[row.flight.role.value].order
+  const { nmFromCenter } = createField(pack.center), order = ({ flight }: ListRow): number => emergencyOf(flight) ? -1 : GROUPS[flight.role.value].order // who calls for help comes first
   const distance = new Map(rows.map((row) => [row, nmFromCenter(row.flight.position)]))
   return rows.sort((a, b) => order(a) - order(b) || distance.get(a)! - distance.get(b)!)
 }

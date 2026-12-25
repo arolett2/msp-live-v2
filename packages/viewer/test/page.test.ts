@@ -6,7 +6,7 @@ import type { TestSurface } from '@msp-live/viewer'
 import type { Browser } from 'playwright'
 import { launchBrowser, openPage, startServer } from '../../../tests/harness/browser.ts'
 import type { TestServer } from '../../../tests/harness/browser.ts'
-import { weatherSource } from '../../../tests/harness/sources.ts'
+import { controlledSource, report, weatherSource } from '../../../tests/harness/sources.ts'
 import { gustyFront } from '../../../spec/contracts.examples.ts'
 
 const LONG = { timeout: 120_000 }      // it draws in software, on a computer that may be busy
@@ -98,6 +98,38 @@ test('next to land in the list: only who is lined up, soonest first, with runway
   await pass(1100)
   const filtered = await seen()
   assert.deepEqual([filtered.rows, filtered.message], [[], 'No arrival that Show lets through is lined up with a runway – Show all'])
+  assert.deepEqual(consoleErrors, [])
+  await page.context().close()
+})
+
+test('an emergency code: first in the list, whatever the filters say, in words in the details, and said once', LONG, async () => {
+  browser ??= await launchBrowser()
+  const squawks = ['1200', '7700', '7600'], position = { lon: -93.3, altBaroFt: 5000, groundSpeedKt: 0 }
+  const feed = controlledSource((now) => ({ positions: squawks.map((squawk, i) => report({ ...position, lat: 44.9 + i / 10, aircraftId: `icao:a0000${i}`, observedAt: now - 300, callsign: `DAL${i}`, squawk })) }), { id: 'sample-feed' })
+  const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true, sources: [feed.source] }), { width: 900, height: 780 })
+  const pass = (ms: number): Promise<void> => page.evaluate(async (ms) => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    await t.clock.advance(ms, { drawEvery: 10_000 })
+    await t.settled()
+  }, ms)
+  const press = (selector: string): Promise<void> => page.evaluate((selector) => { document.querySelector<HTMLElement>(selector)!.click() }, selector)
+  const seen = () => page.evaluate(() => ({
+    rows: [...document.querySelectorAll<HTMLElement>('#acList .row')].map((row) => [...row.querySelectorAll('.n, .t')].map((part) => part.textContent!).join(' ').trim()),
+    cut: [...document.querySelectorAll('#acList .t')].some((part) => part.scrollWidth > part.clientWidth), said: document.getElementById('announce')!.textContent, badge: document.getElementById('pBadge')!.innerText,
+  }))
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  await pass(6000)
+  await press('#helpOk')
+  assert.deepEqual((await seen()).rows, ['→ DAL0', '→ DAL1', '→ DAL2'], 'not yet: it may only have been dialled in passing')
+  await press('#f-air')
+  await pass(9000)
+  assert.deepEqual(await seen(), { rows: ['⚠ DAL1 7700', '⚠ DAL2 7600'], cut: false, said: 'DAL1 sends squawk 7700, emergency. DAL2 sends squawk 7600, radio failure.', badge: '' })
+  await press('#acList .row')
+  await pass(4000)
+  const { badge, said } = await seen()
+  assert.equal(badge.toLowerCase(), 'squawk 7700, emergency')
+  assert.match(said!, /^Selected DAL1, .*squawk 7700/, 'not said again')
   assert.deepEqual(consoleErrors, [])
   await page.context().close()
 })

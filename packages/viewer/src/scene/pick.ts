@@ -2,8 +2,9 @@
 // card, so they are few: one when the pointer comes to rest, some while it moves, none while the camera does.
 import { Cartesian2, Cartesian3, ScreenSpaceEventHandler, ScreenSpaceEventType } from 'cesium'
 import type { AircraftId, Flight, Ms } from '@msp-live/model'
-import { altitudeWords } from '@msp-live/model'
+import { altitudeWords, emergencyOf } from '@msp-live/model'
 import type { Parts } from '../parts.ts'
+import { emergencyWords } from '../state/details.ts'
 import { GROUPS, nameOf } from '../state/list.ts'
 import { selectAircraft } from '../state/selection.ts'
 import { byId, make } from '../ui/elements.ts'
@@ -90,12 +91,12 @@ export function startPicking({ store, clock, widget }: Pick<Parts, 'store' | 'cl
 
 /** Symbol, name and type; then the group, the height when it flies, and the speed. */
 function wordsOf(flight: Flight): (Node | string)[] {
-  const { role, typeCode, goAround, position } = flight, { symbol, name, colour } = GROUPS[role.value]
+  const { role, typeCode, goAround, position } = flight, emergency = emergencyOf(flight), { symbol, name, colour } = GROUPS[role.value]
   const title = make('b', '', `${symbol} ${nameOf(flight)}`)
   title.style.color = `var(--${colour})`
   const speed = position.groundSpeedKt === undefined ? '—' : `${Math.round(position.groundSpeedKt)} kt`
   return [
-    title, `${typeCode ? ` ${typeCode.value}` : ''}${goAround ? ' · go-around' : ''}`, make('br'),
+    title, `${typeCode ? ` ${typeCode.value}` : ''}${goAround ? ' · go-around' : ''}`, ...(emergency ? [' · ', make('b', 'c-sos', emergencyWords(emergency))] : []), make('br'),
     [name, ...(position.ground === 'ground' ? [] : [altitudeWords(position).text]), speed].join(' · '),
   ]
 }

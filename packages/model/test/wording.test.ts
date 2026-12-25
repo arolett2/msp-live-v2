@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agoWords, altitudeWords, cloudsWords, conflictWords, factWords, gateWords, liftoffWords, localTimeWords, movementWords, pressureWords, recordedMovementWords, routeWords, runwaysInUseWords, runwayWindWords, scheduleWords, visibilityWords, weatherWords, windWords } from '@msp-live/model'
+import { agoWords, altitudeWords, cloudsWords, conflictWords, emergencyOf, factWords, gateWords, liftoffWords, localTimeWords, movementWords, pressureWords, recordedMovementWords, routeWords, runwaysInUseWords, runwayWindWords, scheduleWords, visibilityWords, weatherWords, windWords } from '@msp-live/model'
 import type { AcceptedPosition, Flight, Movement, RouteFact, ScheduleRow } from '@msp-live/model'
 
 const T = Date.UTC(2026, 0, 15, 6, 5, 9), names = { shortName: 'INV', iata: 'INV', icao: 'XINV' }
@@ -77,6 +77,13 @@ test('movements, runways, weather and where a fact came from', () => {
   assert.equal(factWords(fact(1), [], T), 'reported · from its track · 0 s ago')
   assert.equal(weatherWords({ state: 'known', ...fact({ observedAt: T, qnhHpa: 1018.4 }) }, T + 600_000), 'Pressure 1018 hPa · observed 10 min ago')
   assert.equal(weatherWords({ state: 'unknown', reason: 'source-off' }, T), 'No weather report · no source is switched on')
+})
+
+test('the codes that call for help, once positions 10 s apart came with one', () => {
+  const of = (code: string, ageMs = 10_000) => emergencyOf({ position, squawk: { ...fact(code, 'feed'), asOf: T - ageMs } })
+  assert.deepEqual(['7500', '7600', '7700'].map((code) => of(code)?.meaning), ['hijack code', 'radio failure', 'emergency'])
+  assert.equal(of('7700')!.code, '7700')
+  assert.deepEqual([of('7700', 9999), of('1200'), of('7000'), of('77'), emergencyOf({ position })], [undefined, undefined, undefined, undefined, undefined])
 })
 
 test('the weather report in words, and its wind along a runway', () => {

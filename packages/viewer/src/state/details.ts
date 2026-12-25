@@ -2,7 +2,7 @@
 import type { Catalog } from '@msp-live/engine/shared'
 import { feetWords } from '@msp-live/engine/shared'
 import type { AcceptedPosition, AirportPack, Fact, Flight, Method, Ms, Resolved, SourceHealth, UnknownReason } from '@msp-live/model'
-import { altitudeWords, conflictWords, createField, estimateWords, factWords, gateWords, phaseWords, roleWords, runwayWords, scheduleWords } from '@msp-live/model'
+import { altitudeWords, conflictWords, createField, emergencyOf, estimateWords, factWords, gateWords, phaseWords, roleWords, runwayWords, scheduleWords } from '@msp-live/model'
 import type { DrawnPose } from '@msp-live/motion'
 import { GROUPS, addressOf, nameOf, sizeOf } from './list.ts'
 
@@ -80,11 +80,11 @@ export function detailLines(flight: Flight, { pack, catalog, sources, now, estim
     const title = `Usual for this type · type ${says(flight.typeCode)}`
     lines.push({ id: 'length', label: 'Length', text: feetWords(size.lengthM), title }, { id: 'wingspan', label: 'Wingspan', text: feetWords(size.spanM), title })
   }
-  const heading = headingOf(position), method = METHODS[position.method] ?? position.methodDetail ?? '—'
+  const emergency = emergencyOf(flight), heading = headingOf(position), method = METHODS[position.method] ?? position.methodDetail ?? '—'
   lines.push(
     fromReport('heading', 'Heading', heading === undefined ? '—' : `${Math.round(heading) % 360}°`),
     fromReport('rate', 'Vert. rate', onGround ? '—' : whole(position.verticalRateFpm, ' fpm')),
-    { id: 'squawk', label: 'Squawk', text: squawk?.value ?? '—', ...(squawk && { title: says(squawk) }) },
+    { id: 'squawk', label: 'Squawk', text: emergency ? `${emergency.code} · ${emergency.meaning}` : squawk?.value ?? '—', ...(squawk && { title: says(squawk) }), ...(emergency && { wide: true }) },
     fromReport('distance', `From ${pack.shortName}`, `${createField(pack.center).nmFromCenter(position).toFixed(1)} nm`),
     fromReport('age', 'Pos. age', `${(Math.max(0, now - position.observedAt) / 1000).toFixed(1)} s${flight.held ? ' (feed down)' : ''}`),
     { ...fromReport('source', 'Source', `${method} · ${addressOf(flight.aircraftId)}`), wide: true },
@@ -102,10 +102,12 @@ export function identityWords(flight: Flight): string {
   return [vehicleWords(flight), registration?.value, typeCode?.value, description?.value, operator?.value].filter(Boolean).join(' · ') || 'No registration data'
 }
 
+/** 'squawk 7700, emergency' */
+export const emergencyWords = ({ code, meaning }: NonNullable<ReturnType<typeof emergencyOf>>): string => `squawk ${code}, ${meaning}`
 /** For the ear: 'DAL101, A321, Arriving, 9,400 feet, 12.0 nautical miles from MSP' */
 export function spokenWords(flight: Flight, pack: AirportPack): string {
-  const { position, typeCode, role, goAround } = flight, { text, label } = altitudeWords(position)
+  const { position, typeCode, role, goAround } = flight, emergency = emergencyOf(flight), { text, label } = altitudeWords(position)
   const height = label === 'on the ground' ? label : label === 'unknown' ? undefined : text.replace(/ ft$/, ' feet')
   const distance = `${createField(pack.center).nmFromCenter(position).toFixed(1)} nautical miles from ${pack.shortName}`
-  return [nameOf(flight), typeCode?.value, (vehicleWords(flight) ?? GROUPS[role.value].name) + (goAround ? ', go-around' : ''), height, distance].filter(Boolean).join(', ')
+  return [nameOf(flight), typeCode?.value, (vehicleWords(flight) ?? GROUPS[role.value].name) + (goAround ? ', go-around' : ''), emergency && emergencyWords(emergency), height, distance].filter(Boolean).join(', ')
 }

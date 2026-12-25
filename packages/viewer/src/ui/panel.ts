@@ -1,8 +1,8 @@
 // The details of the selected aircraft, and what is said aloud about it. Follow and Fly to stay in its header.
 import type { AircraftId, Clock, Flight, Ms } from '@msp-live/model'
-import { factWords, routeWords } from '@msp-live/model'
+import { emergencyOf, factWords, routeWords } from '@msp-live/model'
 import type { DrawnPose } from '@msp-live/motion'
-import { detailLines, identityWords, spokenWords } from '../state/details.ts'
+import { detailLines, emergencyWords, identityWords, spokenWords } from '../state/details.ts'
 import type { Detail } from '../state/details.ts'
 import { hiddenBy } from '../state/filters.ts'
 import { GROUPS, addressOf, nameOf } from '../state/list.ts'
@@ -62,9 +62,10 @@ export function startPanel({ store, clock, shown, estimate, follow, goTo }: Pane
     setText(name, nameOf(flight))
     setTitle(name, `${nameOf(flight)} · ${group}`)
     name.style.color = `var(--${colour})`
-    const why = hiddenBy(flight, ui.filters, catalog)
-    badge.hidden = !flight.goAround && !why
-    setText(badge, flight.goAround ? 'Go-around' : why ? 'Filtered out' : '')
+    const why = hiddenBy(flight, ui.filters, catalog), emergency = emergencyOf(flight)
+    badge.hidden = !emergency && !flight.goAround && !why
+    setText(badge, emergency ? emergencyWords(emergency) : flight.goAround ? 'Go-around' : why ? 'Filtered out' : '')
+    badge.classList.toggle('alarm', !!emergency)
     setTitle(badge, why ? `Shown only because it is selected: ${why === 'type' ? 'not one of the aircraft types chosen' : 'its group is switched off'} in Show` : '')
     badge.classList.toggle('filtered', !flight.goAround && !!why)
     setText(about, identityWords(flight))

@@ -4,8 +4,8 @@ import {
   Cartesian2, Cartesian3, Cartographic, Color, HorizontalOrigin, LabelCollection, LabelStyle, Math as CesiumMath, SceneTransforms, VerticalOrigin,
 } from 'cesium'
 import type { Label, Scene } from 'cesium'
-import type { AircraftId, AirportPack, LonLat } from '@msp-live/model'
-import { NM_M, createField, latLon } from '@msp-live/model'
+import type { AircraftId, AirportPack, Flight, LonLat } from '@msp-live/model'
+import { NM_M, createField, emergencyOf, latLon } from '@msp-live/model'
 import { nameOf } from '../state/list.ts'
 import type { SceneStore } from '../state/store.ts'
 import { lettersReady } from './private.ts'
@@ -42,7 +42,7 @@ const STYLES: Record<LabelKind, Style> = {
   gate: style(20, 700, '#d8ecff', 'rgba(12,16,22,0.72)', [8, 3], 900),
 }
 const KINDS = Object.keys(STYLES) as LabelKind[], COLOURED: LabelKind[] = ['badge', 'runway', 'taxiway']
-const SELECTED = Color.fromCssColorString('#ffd84a')
+const SELECTED = Color.fromCssColorString('#ffd84a'), ALARM = Color.fromCssColorString('rgba(200,20,20,0.95)')
 const fontOf = ({ weight, px }: Style): string => `${weight} ${px}px -apple-system, system-ui, "Segoe UI", sans-serif`
 
 interface Size { width: number; height: number }
@@ -122,12 +122,12 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
         const subject = film?.subject === id
         if (!place || !(subject || store.isShown(id))) continue
         const priority = claimOf({
-          selected: ui.selected === id, hovered: ui.hovered === id, switchedOn: ui.layers.labels, kind: flight.kind, role: flight.role.value,
+          selected: ui.selected === id, hovered: ui.hovered === id, emergency: emergencyOf(flight) !== undefined, switchedOn: ui.layers.labels, kind: flight.kind, role: flight.role.value,
           named: flight.callsign !== undefined || flight.registration !== undefined, onSurface, groundSpeedKt, distanceM, cameraHeightM,
           drawnPx: 2 * (store.footprints.get(id)?.halfWidthPx ?? 0), ...(film ? { film: { subject, close: film.close } } : {}),
         })
         if (priority === undefined) continue
-        const rect = above(place, liftOf(id), sizeOf('aircraft', nameOf(flight)))
+        const rect = above(place, liftOf(id), sizeOf('aircraft', textOf(flight)))
         if (priority < ASKED_FOR && (cutOff(rect, EDGE_PX) || floats(place) || covered(rect, id, id))) continue
         wishes.push({ key: id, rect, priority })
       }
@@ -161,12 +161,11 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
   const dimmed = new Map(KINDS.map((kind) => [kind, { text: dim(STYLES[kind].text, 0.18, 0), pill: COLOURED.includes(kind) ? dim(STYLES[kind].pill, 0.15, 0) : dim(STYLES[kind].pill, 0.45, 0.15) }]))
   let night = -1, colours = new Map<LabelKind, { text: Color; pill: Color }>()
 
-  function draw({ key, kind, label }: Drawn, realNow: number, fade = 1, text = colours.get(kind)!.text): void {
+  function draw({ key, kind, label }: Drawn, realNow: number, fade = 1, { text, pill } = colours.get(kind)!): void {
     const opacity = declutter.opacity(key, realNow) * fade
     label.show = opacity > 0.01
     if (!label.show) return
     label.fillColor = text.withAlpha(text.alpha * opacity, new Color())
-    const { pill } = colours.get(kind)!
     label.backgroundColor = pill.withAlpha(pill.alpha * opacity, new Color())
   }
   function drawAircraft(realNow: number): void {
@@ -182,11 +181,12 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
       let one = aircraft.get(id)
       if (!one) {
         if (!flight) continue
-        aircraft.set(id, one = add(id, 'aircraft', nameOf(flight), at, { aircraftId: id }))
-      } else if (flight) rename(one, nameOf(flight))
+        aircraft.set(id, one = add(id, 'aircraft', textOf(flight), at, { aircraftId: id }))
+      } else if (flight) rename(one, textOf(flight))
       one.label.position = at
       one.label.pixelOffset = new Cartesian2(0, -liftOf(id))
-      draw(one, realNow, pose.fade, ui.selected === id ? SELECTED : undefined)
+      const { text, pill } = colours.get('aircraft')!, calls = flight && emergencyOf(flight)
+      draw(one, realNow, pose.fade, calls ? { text, pill: ALARM } : { text: ui.selected === id ? SELECTED : text, pill })
     }
   }
 
@@ -235,6 +235,10 @@ function create(scene: Scene, store: SceneStore, pack: AirportPack) {
   }
 }
 const scratch = new Cartesian3()
+function textOf(flight: Flight): string {
+  const emergency = emergencyOf(flight)
+  return emergency ? `${nameOf(flight)} · ${emergency.code}` : nameOf(flight)
+}
 
 export const labelsLayer: SceneLayer = { slot: 'labels', id: 'labels', create }
 

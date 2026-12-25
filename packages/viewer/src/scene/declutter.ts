@@ -74,7 +74,7 @@ export const PRIORITY = { badge: 850, runway: 800, taxiway: 200, ring: 150, gate
 const SUBJECT_COVERS_PX = 90, PARKED_M = 5500, MOVING_KT = 3
 
 export interface LabelClaim {
-  selected: boolean; hovered: boolean
+  selected: boolean; hovered: boolean; emergency: boolean
   switchedOn: boolean                  // the callsigns layer
   kind: AircraftKind; role: Role
   named: boolean                       // has a callsign or a registration
@@ -84,13 +84,14 @@ export interface LabelClaim {
   film?: { subject: boolean; close: boolean }
 }
 /** The priority of an aircraft's label, or undefined for none. Nearer ones go first among equals. */
-export function claimOf({ selected, hovered, switchedOn, kind, role, named, onSurface, groundSpeedKt, distanceM, cameraHeightM, drawnPx, film }: LabelClaim): number | undefined {
+export function claimOf({ selected, hovered, emergency, switchedOn, kind, role, named, onSurface, groundSpeedKt, distanceM, cameraHeightM, drawnPx, film }: LabelClaim): number | undefined {
   // Close up the caption names a camera's subject; a label would lie across its fin.
   if (film?.subject) return drawnPx > SUBJECT_COVERS_PX ? undefined : 1000
   if (film && (onSurface || (role !== 'arriving' && role !== 'departing'))) return undefined
   if (film?.close && drawnPx === 0) return undefined // others have no icon then, only a model
   if (selected) return 1000
   if (hovered) return ASKED_FOR
+  if (emergency) return ASKED_FOR - 1  // before all others, wherever it is, but not over a panel
   if (!switchedOn || kind === 'vehicle' || !named) return undefined
   if (onSurface && (cameraHeightM > AIRSPACE_M || (groundSpeedKt < MOVING_KT && distanceM > PARKED_M))) return undefined
   const priority = onSurface ? (groundSpeedKt >= MOVING_KT ? 500 : 300) : role === 'arriving' || role === 'departing' ? 600 : role === 'ground' ? 300 : 450
