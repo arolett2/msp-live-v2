@@ -98,6 +98,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
 | `ui/elements.ts` | Finding and changing elements of the page | new |
 | `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
+| `ui/radio.ts` | What both pages say about listening: press Play, and what to do when it stays silent | `public/ground.html` |
 | `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `landing.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
 | `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
@@ -463,7 +464,7 @@ finished 4 s; lost 2.5 s; rejected 4 s; abandoned or holding 3.5 s; departed 4.5
 | `#detail a.follow` | "Follow in 3D ↗" | `/#sel=<aircraftId>&follow=1` |
 | `#messages details[data-channel=arrival\|departure\|combined]` | Broadcasts | `data-code`; `summary` "Arrivals · Information B · T"; the notice in `[data-notice]`. None: "No recent broadcast available." |
 | `#links a[data-link=ID]` | Links; caution in `small` | |
-| `#radioNote`, `#audioNote` | Shown only when there is an audio link | |
+| `#radioNote`, `#audioNote` | Shown only when there is an audio link. `#radioNote`, and `#linkPopupNote` on the 3D page, say what to do when the player is silent | |
 | `footer [data-credit]` | As on the main page, in `#credits` | with "Not for navigation" |
 
 ### `/models.html`

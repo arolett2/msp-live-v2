@@ -1,12 +1,12 @@
 // The page in a real browser, on a server of its own: that it opens, keeps time with the server, and asks nobody else.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import type { AirportReply } from '@msp-live/model'
+import type { AirportReply, ExternalLink } from '@msp-live/model'
 import type { TestSurface } from '@msp-live/viewer'
 import type { Browser } from 'playwright'
 import { launchBrowser, openPage, startServer } from '../../../tests/harness/browser.ts'
 import type { TestServer } from '../../../tests/harness/browser.ts'
-import { weatherSource } from '../../../tests/harness/sources.ts'
+import { controlledSource, weatherSource } from '../../../tests/harness/sources.ts'
 import { gustyFront } from '../../../spec/contracts.examples.ts'
 
 const LONG = { timeout: 120_000 }      // it draws in software, on a computer that may be busy
@@ -150,4 +150,37 @@ test('the wind in the top bar: its arrow turns with the map, and the whole repor
   assert.deepEqual([later.text, later.pop?.name, later.pop?.lines], ['Variable 4 kt', 'Weather at MSP', ['wind', 'pressure']])
   assert.deepEqual(consoleErrors, [])
   await page.context().close()
+})
+
+test('a radio link: both pages say what to do about silence, and a browser that allows no small window gets a tab', LONG, async () => {
+  browser ??= await launchBrowser()
+  const links: ExternalLink[] = [
+    { id: 'tower', label: 'Tower', kind: 'audio', url: 'https://audio.example/tower', opensIn: 'popup' },
+    { id: 'all', label: 'Every channel', kind: 'page', url: 'https://audio.example/all', opensIn: 'tab' },
+  ]
+  const url = await serve({ heldClock: true, sources: [controlledSource(() => ({ links }), { id: 'sample-links', provides: ['links'], intervalMs: 60_000 }).source] })
+  const wanted = /Press Play there, and check that it shows KMSP\. Still silent\? .*"Every channel" has the current ones\.$/
+  for (const [path, id] of [['/ground.html', 'radioNote'], ['/', 'linkPopupNote']] as const) {
+    const { page, consoleErrors } = await openPage(browser, url, { width: 1280, height: 720, path })
+    await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+    await page.evaluate(async () => {
+      const t = window.viewerTest as TestSurface
+      await t.ready
+      await t.clock.advance(6000, { drawEvery: 1000 })
+    })
+    if (path === '/') await page.click('#rail [data-open="links"]')
+    assert.match(await page.locator(`#${id}`).innerText(), wanted, path)
+    if (path === '/') {
+      const opened = await page.evaluate(() => [true, false].map((allowed) => {
+        let followed = false
+        window.open = () => allowed ? window : null
+        window.addEventListener('click', (event) => { followed = !event.defaultPrevented; event.preventDefault() }, { once: true })
+        document.querySelector<HTMLElement>('#linkRows [data-link="tower"]')!.click()
+        return followed
+      }))
+      assert.deepEqual(opened, [false, true], 'the link itself is followed only without a window')
+    }
+    assert.deepEqual(consoleErrors, [])
+    await page.context().close()
+  }
 })
