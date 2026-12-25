@@ -264,6 +264,70 @@ test('an hour that is partly in the future keeps the part before now, on disk to
   assert.deepEqual([times.length, again.index().frames, times.at(-1), again.movements().length], [(last - T0) / 5000 + 2, times.length, T0 + 5 * MIN, 1])
 })
 
+const every5s = (from: number, before: number) => Array.from({ length: (before - from) / (5 * SEC) }, (_, i) => from + i * 5 * SEC)
+const timesIn = (store: HistoryStore) => everything(store).map(({ t }) => t)
+const recordedFrom = (from: number, to: number): Storage => {
+  const disk = createMemoryStorage(), store = open(createVirtualClock(to), disk)
+  for (let t = from; t <= to; t += 5 * SEC) store.add(frame(t))
+  store.flush()
+  return disk
+}
+// As the app does it: a frame every 5 s and a save every minute.
+const recordFor = async (clock: VirtualClock, store: HistoryStore, ms: number): Promise<void> => {
+  for (const until = clock.now() + ms; clock.now() < until; await clock.advance(5 * SEC)) {
+    store.offer(() => frame(clock.now()))
+    if (clock.now() % MIN === 0) store.flush()
+  }
+}
+
+test('hours recorded before a start with the clock behind are all there again once it is right', async () => {
+  const end = T0 + 2 * HOUR + 40 * MIN, disk = recordedFrom(T0, end)
+  const clock = createVirtualClock(T0 - 10 * MIN), store = open(clock, disk)
+  await recordFor(clock, store, 2 * MIN)
+  assert.equal(store.index().frames, 24, 'only what was recorded since, while it is behind')
+  await clock.advance(end + MIN - clock.now())
+  await recordFor(clock, store, 2 * MIN)
+  store.flush()
+  const wanted = [...every5s(T0 - 10 * MIN, T0 - 8 * MIN), ...every5s(T0, end + 5 * SEC), ...every5s(end + MIN, end + 3 * MIN)]
+  for (const one of [store, open(clock, disk)]) assert.deepEqual([timesIn(one), one.index().frames], [wanted, wanted.length])
+})
+
+test('the rest of the hour in which a clock that is behind starts comes back too, but for a minute', async () => {
+  const disk = recordedFrom(T0, T0 + 40 * MIN), more = open(createVirtualClock(T0 + 40 * MIN), disk)
+  more.addMovements([landing(T0 + 3 * MIN), landing(T0 + 30 * MIN)])
+  more.flush()
+  const clock = createVirtualClock(T0 + 5 * MIN + 2 * SEC), store = open(clock, disk)
+  await recordFor(clock, store, 2 * MIN)
+  await clock.advance(T0 + 41 * MIN - clock.now())
+  await recordFor(clock, store, MIN)
+  store.flush()
+  for (const [what, one] of [['now', store], ['after a restart', open(clock, disk)]] as const) {
+    const times = timesIn(one)
+    assert.deepEqual(times, times.toSorted((a, b) => a - b), what)
+    const longest = Math.max(...times.slice(1).map((t, i) => t - times[i]!))
+    assert.ok(longest <= MIN + 5 * SEC, `${what}: ${longest / SEC} s are missing`)
+    assert.deepEqual([times[0], times.at(-1), one.movements().map((m) => m.t)], [T0, clock.now() - 5 * SEC, [T0 + 30 * MIN, T0 + 3 * MIN]], what)
+  }
+})
+
+test('what a clock that was ahead recorded does not come back when that time is reached', async () => {
+  const disk = recordedFrom(T0, T0 + 70 * MIN) // two files
+  const clock = createVirtualClock(T0 - 2 * MIN), store = open(clock, disk)
+  await recordFor(clock, store, 75 * MIN)
+  store.flush()
+  for (const one of [store, open(clock, disk)]) assert.deepEqual(timesIn(one), every5s(T0 - 2 * MIN, T0 + 73 * MIN))
+})
+
+test('a file of another airport from an hour ahead is not written over when that hour comes', async () => {
+  const disk = createMemoryStorage(), elsewhere = open(createVirtualClock(T0 + MIN), disk, { pack: { id: 'elsewhere' } as AirportPack })
+  elsewhere.add(frame(T0))
+  elsewhere.flush()
+  const bytes = disk.read(FILE), clock = createVirtualClock(T0 - 2 * MIN), store = open(clock, disk)
+  await recordFor(clock, store, 5 * MIN)
+  store.flush()
+  assert.deepEqual(disk.read(FILE), bytes)
+})
+
 test('files from the future make room first', () => {
   const disk = createMemoryStorage(), future = 'traffic-2026-01-18T18.ndjson.gz'
   disk.write(future, new Uint8Array(MB))
