@@ -3,7 +3,7 @@
 import { NO_TYPES, feetWords } from '@msp-live/engine/shared'
 import type { AircraftId, Clock, Ms } from '@msp-live/model'
 import { altitudeWords } from '@msp-live/model'
-import { feedStatus } from '../state/feed-status.ts'
+import { isWaiting } from '../state/feed-status.ts'
 import { GROUPS, listMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
 import type { ListAction, ListMessage, ListRow } from '../state/list.ts'
 import { selectAircraft } from '../state/selection.ts'
@@ -126,7 +126,7 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
   }
 
   const draw = (): void => {
-    const { state } = store, { ui, pack, catalog, live } = state, traffic = store.shown
+    const { state } = store, { ui, pack, catalog } = state, traffic = store.shown
     if (search.value !== ui.search) search.value = ui.search
     for (const button of sortButtons) button.setAttribute('aria-pressed', String(button.dataset['sort'] === ui.sort))
     sizeOptions.hidden = ui.sort === 'group'
@@ -134,9 +134,8 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     box.setAttribute('aria-label', ui.sort === 'group' ? 'Aircraft, nearest first within each group' : `Aircraft by length, ${ui.sort} first${ui.groundOnly ? `, ${pack.shortName} ground only` : ''}`)
 
     const listed = traffic ? listRows(traffic, ui, pack, catalog, shown.now()) : []
-    const waiting = traffic?.kind !== 'replay' && (live?.positions.lastOkAt === undefined || feedStatus(state, clock.now()).failing)
     const offer = quietOffer?.()
-    drawMessage(listMessage(listed, traffic, ui, { pack, catalog, waiting, ...(offer && { quietOffer: offer.label }) }))
+    drawMessage(listMessage(listed, traffic, ui, { pack, catalog, waiting: isWaiting(state, clock.now()), ...(offer && { quietOffer: offer.label }) }))
     drawRows(listed, ui)
   }
 

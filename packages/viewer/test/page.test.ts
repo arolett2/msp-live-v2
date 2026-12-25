@@ -68,6 +68,47 @@ test('a normal server has no viewerTest, whatever the address says', LONG, async
   await page.context().close()
 })
 
+test('next to land: the heading says how soon, the list has one Tab stop and keeps the focus, and the filters count', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true }), { width: 1280, height: 720 })
+  const pass = (ms: number): Promise<void> => page.evaluate(async (ms) => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    await t.clock.advance(ms, { drawEvery: 10_000 })
+    await t.settled()
+  }, ms)
+  const seen = () => page.evaluate(() => {
+    const at = (id: string) => document.getElementById(id)!, rows = [...at('landingRows').querySelectorAll('button')]
+    return {
+      soonest: at('landingSoonest').innerText, isOpen: at('blk-landing').checkVisibility(), ids: rows.map((row) => row.dataset['id']), times: rows.map((row) => row.innerText.split('\n').at(-1)),
+      stops: rows.filter((row) => row.tabIndex === 0).length, focused: rows.indexOf(document.activeElement as HTMLButtonElement), note: at('landingNote').hidden ? '' : at('landingNote').innerText,
+    }
+  })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  await pass(8000)
+  await page.evaluate(() => { document.getElementById('helpOk')?.click() })
+  const closed = await seen()
+  assert.deepEqual([closed.isOpen, closed.soonest], [false, '<1 min'])
+  await page.focus('#rail [data-open="landing"]')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  const open = await seen()
+  assert.ok(open.ids.length > 2 && open.times.every((time) => /^(<|~\d*)\d min$/.test(time!)), `rows with times: ${JSON.stringify(open)}`)
+  assert.deepEqual([open.isOpen, open.stops, open.focused, open.note], [true, 1, 0, ''])
+
+  await pass(65_000)
+  const later = await seen()
+  assert.ok(!later.ids.includes(open.ids[0]), 'the first one has landed')
+  assert.deepEqual([later.stops, later.focused], [1, 0], 'and the row in its place has the focus')
+
+  await page.evaluate(() => { document.getElementById('f-arr')!.click() })
+  await pass(1100)
+  const filtered = await seen()
+  assert.deepEqual([filtered.ids, filtered.soonest, filtered.note], [[], '', 'Filtered out in Show.'])
+  assert.deepEqual(consoleErrors, [])
+  await page.context().close()
+})
+
 test('the wind in the top bar: its arrow turns with the map, and the whole report opens with the focus on it', LONG, async () => {
   browser ??= await launchBrowser()
   const observedAt = Date.parse('2026-01-15T17:50:00Z')

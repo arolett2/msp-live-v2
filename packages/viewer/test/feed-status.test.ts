@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SourceHealth } from '@msp-live/model'
-import { createRecoveryWatch, feedStatus } from '@msp-live/viewer'
+import { createRecoveryWatch, feedStatus, isWaiting } from '@msp-live/viewer'
 import type { StoreState } from '@msp-live/viewer'
 
 const NOW = 1_800_000_000_000, S = 1000, MIN = 60 * S
@@ -100,6 +100,12 @@ test('the tooltip of the line has what is wrong with a source, also while anothe
 test('a replay is never failing', () => {
   const state = { ...stateWith([failed('North')]), replay: {} } as StoreState
   assert.deepEqual(feedStatus(state, NOW + 5 * MIN), { level: 'replay', text: 'Replay · recorded traffic, not live', tooltip: 'Flight data feed status', failing: false })
+})
+
+test('it waits until the first good positions and after 10 s without, but never in a replay', () => {
+  const { lastOkAt: _, ...never } = failed('North')
+  assert.deepEqual([{} as StoreState, stateWith([never]), stateWith([failed('North', { lastOkAt: NOW - 11 * S })])].map((state) => isWaiting(state, NOW)), [true, true, true])
+  assert.deepEqual([stateWith([source('North')]), stateWith([never], { replay: {} })].map((state) => isWaiting(state, NOW)), [false, false])
 })
 
 test('recovery: once, for the first good positions after more than 10 s without', () => {

@@ -10,7 +10,7 @@ import { roving } from './roving.ts'
 
 const LAYERS: [string, keyof LayerSwitches][] = [['lyLabels', 'labels'], ['lyTrails', 'trails'], ['lyStems', 'stems'], ['lyTaxi', 'surface']]
 const LIGHTING: Record<LightingMode, string> = { auto: 'Auto sky', day: 'Day', night: 'Night' }
-const IN_PLACE = ['filters', 'layers'], ALWAYS_OPEN = ['views', 'demos'] // in the wide layout
+const IN_PLACE = ['filters', 'layers', 'landing'], ALWAYS_OPEN = ['views', 'demos'] // in the wide layout
 const FOCUSABLE = 'button:not([disabled]), input, a[href], [tabindex="0"]'
 
 export function startToolbar({ store, viewNames, actions }: { store: Store; viewNames: readonly string[]; actions: PageActions }): void {

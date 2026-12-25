@@ -64,6 +64,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `state/wanted.ts` | Asks for the watched aircraft at once and every 30 s | `js/routes.js` |
 | `state/info.ts` | Asks for the weather and the links at the start and every minute, sooner while there is none | |
 | `state/weather.ts` | What is said about the weather report, and the wind along the runways in use | |
+| `state/landing.ts` | Who lands next on which runway, and about when | |
 | `state/selection.ts` | `selectAircraft`: choosing one, the same from map, list, link and panel | `js/main.js` |
 | `state/details.ts` | The lines of the details panel | `js/flight.js` |
 | `state/links.ts`, `state/storage.ts` | The `#` address, kept by `startAddress`; what the browser remembers | `js/ui/deeplink.js`, `js/night.js:22-25` |
@@ -97,7 +98,7 @@ three `main` files as ES modules and copies `public/`. It takes under a second.
 | `ground/rules.ts` | Ground map rules (pure) | `js/ground-data.mjs` |
 | `ui/elements.ts` | Finding and changing elements of the page | new |
 | `ui/layout.ts` | Wide, narrow, short; `freeArea`, `panelRects` | `js/ui/layout.js:1-54` |
-| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
+| `ui/toolbar.ts`, `panel.ts`, `list.ts`, `status.ts`, `help.ts`, `type-picker.ts`, `compass.ts`, `weather.ts`, `landing.ts`, `roving.ts`, `keyboard.ts` | One part of the page each | the file of that name in `js/ui/` |
 | `ui/timeline.ts`, `flight-search.ts`, `clip.ts`, `captions.ts` | Replay bar and badge; search window; clip bar and messages; camera overlay | `js/replay.js:293-377`, `js/ui/flightbook.js`, `js/demo/captions.js` |
 | `testing/time.ts` | Held time and `advance` for `viewerTest` | new |
 | `testing/surface.ts`, `testing/expose.ts` | The types of `window.viewerTest`; the code behind it, loaded on demand | `js/debug.js` |
@@ -359,8 +360,8 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#clock` | Local time | "HH:MM MSP"; "HH:MM:SS replay". With the wind it is away up to 1099 px (without it up to 760 px), the gusts up to 1199 px, the words beside the counts up to 1399 px, and `#rwyUse` up to 820 px |
 | `#banner` | Problem banner, `role=status` | `data-kind` = `sources-failing` `server-lost` `bad-rows`; `title` has the kind of error |
 | `#bannerText` | | "Live feeds not responding – showing last known positions · retrying in Ns" (or "no data yet"); "Lost contact with the server – …" with the same ending; "Bad data from feed – N entries skipped" |
-| `#rail .grp-h[data-open=…]` | Group buttons: `views` `demos` `filters` `layers` `links`; and `#btnHelp` | `aria-expanded` |
-| `#blk-views` `#blk-demos` `#blk-filters` `#blk-layers` `#blk-links` `#blk-credits` `#blk-weather` `#blk-offer` | Their blocks; inside `#pop` when opened as a pop-up | |
+| `#rail .grp-h[data-open=…]` | Group buttons: `views` `demos` `filters` `layers` `links` `landing`; and `#btnHelp` | `aria-expanded`. The one of `landing` ends with `#landingSoonest`, "~N min" until the first of them lands |
+| `#blk-views` `#blk-demos` `#blk-filters` `#blk-layers` `#blk-links` `#blk-landing` `#blk-credits` `#blk-weather` `#blk-offer` | Their blocks; inside `#pop` when opened as a pop-up | |
 | `#weatherRows dd[data-weather=…]` | The weather report, one per line; a line the report says nothing about is absent | `wind` `runway` (one for each different wind along the runways in use) `visibility` `clouds` `pressure` `report` |
 | `#weatherFrom` | Who said it and when, or why there is none | "reported · *source* · 12 min ago"; "No weather report · the last copy is too old" |
 | `#pop` | The pop-up | `data-for` = the block's name |
@@ -373,6 +374,8 @@ not in the document for chips. Texts in quotes are exact; `N`, `T` and *italics*
 | `#lyLabels` `#lyTrails` `#lyStems` `#lyTaxi` | Layer switches | |
 | `#groundLink` | "Live ground map", to `/ground.html` | Always there, outside the links group |
 | `#linkRows [data-link=ID]` | One per link; `#blk-links` group is hidden if there are none | `data-opens` = `popup` or `tab`; link detail in `small` |
+| `#landingRows button[data-id]` | Next to land: arrivals lined up with a runway within 25 nm, three for each. The filters count here too | `data-runway`; `.first` is the first of its runway; `aria-pressed` when selected. Texts: runway, name, "<1 min" or "~N min" |
+| `#landingNote` | When there are none | "No recent report from anyone lined up with a runway."; "Filtered out in Show."; "Waiting for data…" |
 | `#chips` | Holds the chips below while they show | |
 | `#simChip` | "SIMULATED TRAFFIC" | No close button. Hidden only in a replay, which has its own badge |
 | `#quietChip` | Quiet offer; "Preparing the replay…" while one is opening | `data-offer` = `busy-hour` `simulated-rush`; button "Replay T–T (N movements)" or "Simulated rush (synthetic)" |

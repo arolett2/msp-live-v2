@@ -69,6 +69,9 @@ export function feedStatus(state: StoreState, now: Ms): FeedStatus {
   return { level, text, tooltip: notes || TOOLTIP, ...(banner && { banner }), failing }
 }
 
+/** True while the page can't say who is there: no good positions yet, or not any more. A replay waits for nobody. */
+export const isWaiting = (state: StoreState, now: Ms): boolean => !state.replay && (state.live?.positions.lastOkAt === undefined || feedStatus(state, now).failing)
+
 /** True once, for the first picture with good positions after more than 10 s without: sources failing, or the server
  * lost. That is MotionFrame.easeFast. After a hidden tab the jump comes first, and this is false. */
 export interface RecoveryWatch { next(state: StoreState, now: Ms, jump: boolean): boolean }

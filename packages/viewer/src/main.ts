@@ -46,6 +46,7 @@ import type { RecordedFlights } from './ui/flight-search.ts'
 import { startHelp } from './ui/help.ts'
 import { startKeyboard } from './ui/keyboard.ts'
 import type { PageActions } from './ui/keyboard.ts'
+import { startLanding } from './ui/landing.ts'
 import { freeArea, panelRects, startLayout } from './ui/layout.ts'
 import { startList } from './ui/list.ts'
 import { showOffers } from './ui/offer.ts'
@@ -198,6 +199,7 @@ function start({ pack, map, serverNow }: AirportReply): void {
   startPanel({ store, clock, shown, estimate: (id) => motion.drawn.get(id)?.estimate, follow: actions.follow, goTo: actions.goTo })
   startToolbar({ store, viewNames, actions })
   startWeather(parts)
+  startLanding({ store, clock, shown, goTo: actions.goTo })
   startKeyboard({ store, viewNames, actions })
   const recorded: RecordedFlights = { movements: [] }
   startFlightSearch({ ...parts, replay, recorded })
