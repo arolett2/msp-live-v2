@@ -287,6 +287,13 @@
 <button type="button" id="hudToggle" class="card" title="Toggle controls and map labels (U)" aria-keyshortcuts="U">Hide HUD</button>
 <div id="tip" hidden></div>
 <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<!-- Outside #chrome, which a camera and Hide HUD take away. -->
+<div id="drawing" class="card" role="alert" hidden>
+  <h2 id="drawingTitle"></h2>
+  <p id="drawingText"></p>
+  <button type="button" id="drawingReload">Reload the page</button>
+  <a href="/ground.html">Live ground map</a>
+</div>
 
 <script type="module" src="/main.js"></script>
 </body>

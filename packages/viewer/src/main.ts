@@ -1,5 +1,6 @@
 // The 3D page: asks for the airport, makes every part, and wires them together. The real clock, network and timers of
 // the browser are used here and handed on. docs/ARCHITECTURE-viewer.md section 5 says what each step of a frame does.
+import type { CesiumWidget } from 'cesium'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AirportReply, CatalogType, Ms } from '@msp-live/model'
 import { createMotion, nightFactor, nightStep, sunElevationDeg } from '@msp-live/motion'
@@ -40,6 +41,7 @@ import { createTrails } from './state/trails.ts'
 import { startWanted } from './state/wanted.ts'
 import { startClip } from './ui/clip.ts'
 import { startCompass } from './ui/compass.ts'
+import { sayDrawing } from './ui/drawing-notice.ts'
 import { byId, setText } from './ui/elements.ts'
 import { startFlightSearch } from './ui/flight-search.ts'
 import type { RecordedFlights } from './ui/flight-search.ts'
@@ -76,7 +78,22 @@ function start({ pack, map, serverNow }: AirportReply): void {
   const shown = { now: (): Ms => (store.state.replay ? replayClock.now() : clock.now()) }
 
   // ---------------------------------------------------------------- scene
-  const widget = openWidget(byId('scene'), pack, map), cesium = openPrivate(widget), { scene } = widget
+  const counts = { streamOpens: 0, streamMessages: 0, errors: [] as string[] }
+  const failed = (where: string) => (error: unknown): void => {
+    const text = `${where}: ${String(error)}` // once, though it may fail in every frame
+    if (!counts.errors.includes(text)) counts.errors.push(text)
+  }
+  let widget: CesiumWidget, drawn = false
+  try {
+    widget = openWidget(byId('scene'), pack, map, (error) => { failed('drawing')(error); console.error(error); sayDrawing(drawn ? 'stopped' : 'none') })
+  } catch (error) {
+    sayDrawing('none')
+    // Nothing else on the page will start, so every button would be dead.
+    for (const id of ['chrome', 'skipLink']) byId(id).hidden = true
+    throw error
+  }
+  const cesium = openPrivate(widget), { scene } = widget
+  scene.postRender.addEventListener(() => { drawn ||= counts.errors.length === 0 }) // it comes after a frame that failed too
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sceneStore: SceneStore = {
     get state() { return store.state },
@@ -155,11 +172,6 @@ function start({ pack, map, serverNow }: AirportReply): void {
     overlay() {},                      // the cameras write theirs in their own step
     sample(frame) { for (const fn of parts.afterFrame) fn(frame) },
   }
-  const counts = { streamOpens: 0, streamMessages: 0, errors: [] as string[] }
-  const failed = (where: string) => (error: unknown): void => {
-    const text = `${where}: ${String(error)}` // once, though it may fail in every frame
-    if (!counts.errors.includes(text)) counts.errors.push(text)
-  }
   for (const [name, step] of Object.entries(steps) as [keyof FrameSteps, FrameSteps[keyof FrameSteps]][]) {
     steps[name] = (frame) => { try { step(frame) } catch (error) { failed(name)(error); throw error } }
   }
@@ -168,7 +180,6 @@ function start({ pack, map, serverNow }: AirportReply): void {
   let replaying = false
   store.on('replay', () => { if (replaying !== (replaying = store.state.replay !== undefined) && !replaying) frames.run() })
   scene.preRender.addEventListener(frames.run)
-  scene.renderError.addEventListener((_: unknown, error: unknown) => failed('drawing')(error))
 
   // ---------------------------------------------------------------- the parts of the page
   const parts: Parts = { api, store, clock, replayClock, shown, widget, cesium, motion, sceneStore, layers, frames, freeArea, waits: [], afterFrame: [] }

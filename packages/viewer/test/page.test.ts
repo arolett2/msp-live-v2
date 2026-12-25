@@ -184,3 +184,52 @@ test('a radio link: both pages say what to do about silence, and a browser that 
     await page.context().close()
   }
 })
+
+test('a picture that could not start, or has stopped, is said in plain words over everything', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 400, height: 300 }), notice = page.locator('#drawing')
+  const ready = (): Promise<unknown> => page.waitForFunction(() => window.viewerTest?.ready.then(() => true), undefined, { polling: 50, timeout: 60_000 })
+  const errors = (): Promise<string[]> => page.evaluate(() => (window.viewerTest as TestSurface).counters().errors)
+  await ready()
+  assert.equal(await notice.isVisible(), false)
+
+  // The graphics processor was reset. The time is held, so nothing is drawn that would fail.
+  const loseIt = (): Promise<void> => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#scene canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await page.keyboard.press('t')       // any click ends the Tour and does nothing else, but not one on the notice
+  await page.waitForFunction(() => document.body.classList.contains('film'), undefined, { polling: 50, timeout: 10_000 })
+  await loseIt()
+  await notice.waitFor({ timeout: 5000 })
+  assert.match(await notice.innerText(), /^The 3D picture has stopped/)
+  assert.equal((await errors()).length, 1)
+  await page.evaluate(() => { document.body.classList.add('hud-hidden'); Object.assign(window, { before: true }) })
+  await page.click('#drawingReload', { timeout: 5000 })
+  await page.waitForFunction(() => !('before' in window), undefined, { polling: 50, timeout: 10_000 })
+
+  // A fault in the middle of drawing.
+  await ready()
+  assert.equal(await notice.isVisible(), false)
+  await page.evaluate(async () => {
+    WebGL2RenderingContext.prototype.drawElements = () => { throw new Error('made for this test') }
+    await (window.viewerTest as TestSurface).clock.advance(100).catch(() => {})
+  })
+  await notice.waitFor({ timeout: 5000 })
+  assert.match(await notice.innerText(), /^The 3D picture has stopped/)
+  assert.deepEqual(await errors(), ['drawing: Error: made for this test'])
+
+  // The same fault in the first frame, as when the graphics card's own compiler refuses Cesium's programs. The list still works.
+  await page.addInitScript(() => { WebGL2RenderingContext.prototype.drawElements = () => { throw new Error('made for this test') } })
+  await page.reload()
+  await notice.waitFor({ timeout: 30_000 })
+  assert.match(await notice.innerText(), /^The 3D picture could not start/)
+  assert.equal(await page.isVisible('#chrome'), true)
+
+  // No WebGL at all: only the notice is left, with a way to the map that does not need it.
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
+  await page.reload()
+  await notice.waitFor({ timeout: 30_000 })
+  assert.match(await notice.innerText(), /^The 3D picture could not start/)
+  assert.deepEqual([await page.isVisible('#chrome'), await page.locator('.cesium-widget-errorPanel').count()], [false, 0])
+  await page.click('#drawing a')
+  await page.waitForURL('**/ground.html')
+  await page.context().close()
+})
