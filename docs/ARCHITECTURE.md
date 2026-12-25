@@ -83,7 +83,8 @@ Tests may import any of these from `@msp-live/server`. Tools may too. Nothing el
 ### sources
 
 `simulator` ports server/synthetic.mjs. `adsb-fi`, `adsb-lol` and `readsb-local` are a few lines each around
-`readReadsb` (server/feeds.mjs:11-14, server/normalize.mjs). `adsbdb` ports server/routes.mjs:22-42. `metar` is new.
+`readReadsb` (server/feeds.mjs:11-14, server/normalize.mjs). `adsbdb` ports server/routes.mjs:22-42. `metar` and `vrs-routes`
+are new.
 A source is a folder with an `index.ts`; it needs no `package.json`. The private sources live in `plugins/`.
 
 ## 2. From a batch to the page

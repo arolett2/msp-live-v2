@@ -45,6 +45,7 @@ const serveOwner = async (check: Check, { startMs = flights.START, traffic, answ
     return { body: { now, [url.includes('adsb.fi') ? 'aircraft' : 'ac']: rows } }
   })
   web.on(/^https:\/\/aviationweather\.gov\//, { body: [] })
+  web.on(/^https:\/\/vrs-standing-data\.adsb\.lol\//, { status: 404, body: 'no such file' })
   web.on(/^https:\/\/api\.adsbdb\.com\//, { status: 404, body: { response: 'unknown callsign' } })
   answers(web)
   const started = await start({

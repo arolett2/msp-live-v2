@@ -30,6 +30,9 @@ const metarOf = (pack: AirportPack, more: object = {}): object => ({
 })
 const routeReply = { response: { flightroute: { callsign: 'TST101', airline: { name: 'Test Air', icao: 'TST', iata: 'T9' },
   origin: { iata_code: 'AAA', icao_code: 'XAAA', name: 'Alpha Field', municipality: 'Alpha' }, destination: { iata_code: 'BBB', icao_code: 'XBBB', name: 'Beta Field', municipality: 'Beta' } } } }
+// As data/generate-jsons.py of adsblol/vrs-standing-data writes it.
+const airport = (icao: string, iata: string, name: string, location: string): object => ({ name, icao, iata, location, countryiso2: 'XX', lat: 45, lon: 7, alt_feet: 1000, alt_meters: 304.8 })
+const routeFile = { callsign: 'TST101', number: '101', airline_code: 'TST', airport_codes: 'XAAA-XBBB', _airport_codes_iata: 'AAA-BBB', _airports: [airport('XAAA', 'AAA', 'Alpha Field', 'Alpha'), airport('XBBB', 'BBB', 'Beta Field', 'Beta')] }
 
 // What goes wrong in the same way for everyone. `body`: a good reply, which must not be used when the status says no.
 const failures = (body: string, padded: (bytes: number) => string): ConformanceCase[] => [
@@ -64,7 +67,7 @@ function positionCases(list: 'ac' | 'aircraft', now: number): ConformanceCase[] 
 
 interface Plan { config?: ConfigValues; cases: ConformanceCase[] }
 const plans = (pack: AirportPack): Record<string, Plan> => {
-  const metar = JSON.stringify([metarOf(pack)]), route = JSON.stringify(routeReply)
+  const metar = JSON.stringify([metarOf(pack)]), route = JSON.stringify(routeReply), file = JSON.stringify(routeFile)
   return {
     // The provider's clock is in seconds at adsb.fi and in a receiver's own file, in milliseconds at adsb.lol (old feeds.mjs:83).
     'adsb-fi': { cases: positionCases('aircraft', START / 1000) },
@@ -85,6 +88,14 @@ const plans = (pack: AirportPack): Record<string, Plan> => {
       // "Could not answer" is not "unknown", which would be kept for 6 hours.
       { name: 'wrong format', replies: json([]), expect: { fails: 'bad-payload' } },
       ...slow(route, 6000, { found: true }), ...failures(route, pad(route)),
+    ] },
+    'vrs-routes': { cases: [
+      { name: 'good', replies: () => ({ body: file }), expect: { found: true } },
+      { name: 'airports of which it knows no more', replies: json({ ...routeFile, _airports: [] }), expect: { found: true } },
+      { name: 'unknown, as 404 with a page', replies: () => ({ status: 404, body: html }), expect: { found: false } },
+      { name: 'there and back under one callsign', replies: json({ ...routeFile, airport_codes: 'XAAA-XBBB-XAAA' }), expect: { found: false } },
+      { name: 'wrong format', replies: json([]), expect: { fails: 'bad-payload' } },
+      ...slow(file, 6000, { found: true }), ...failures(file, pad(file)),
     ] },
     // It asks nobody. The arrival scenario is one aircraft; the empty one is none.
     simulator: { config: { scenario: 'arrival', seed: 7 }, cases: [{ name: 'one aircraft', replies: () => assert.fail('the simulator made a request'), expect: { rows: 1, rejected: 0 } }] },
@@ -241,13 +252,18 @@ acceptance('SRC-1', 'each plugin asks the right address and passes on what the r
   assert.deepEqual(await adsbdb.lookup(route.ctx, { callsign: 'TST101' }), { found: { callsign: 'TST101', airline: 'Test Air',
     origin: { iata: 'AAA', icao: 'XAAA', name: 'Alpha Field', city: 'Alpha' }, destination: { iata: 'BBB', icao: 'XBBB', name: 'Beta Field', city: 'Beta' } } })
   assert.deepEqual(route.asked, ['https://api.adsbdb.com/v0/callsign/TST101']); check.sample()
+
+  const vrs = await load('vrs-routes') as LookupSource, list = context(vrs, pack, routeFile)
+  assert.deepEqual(await vrs.lookup(list.ctx, { callsign: 'TST101' }), { found: { callsign: 'TST101',
+    origin: { iata: 'AAA', icao: 'XAAA', name: 'Alpha Field', city: 'Alpha' }, destination: { iata: 'BBB', icao: 'XBBB', name: 'Beta Field', city: 'Beta' } } })
+  assert.deepEqual(list.asked, ['https://vrs-standing-data.adsb.lol/routes/TS/TST101.json']); check.sample()
 })
 
-acceptance('SRC-1', 'each plugin declares what the table of sources says', { samples: 6 }, async (check) => {
+acceptance('SRC-1', 'each plugin declares what the table of sources says', { samples: 7 }, async (check) => {
   // SPEC.md, "Sources to build".
   const of = async (id: string) => { const source = await load(id); check.sample(); return source }
   const fi = await of('adsb-fi') as PollSource, lol = await of('adsb-lol') as PollSource, local = await of('readsb-local') as PollSource
-  const metar = await of('metar') as PollSource, adsbdb = await of('adsbdb') as LookupSource, simulator = await of('simulator')
+  const metar = await of('metar') as PollSource, adsbdb = await of('adsbdb') as LookupSource, vrs = await of('vrs-routes') as LookupSource, simulator = await of('simulator')
   for (const source of [fi, lol]) {
     assert.deepEqual([source.intervalMs, source.idleIntervalMs, source.limits.minRequestGapMs, source.limits.timeoutMs], [2000, 10_000, 1000, 3000], source.id)
     assert.deepEqual(source.provides, ['positions'])
@@ -261,6 +277,7 @@ acceptance('SRC-1', 'each plugin declares what the table of sources says', { sam
   assert.ok(address?.type === 'url' && address.required === true && address.default === undefined, 'off until given an address')
   assert.deepEqual([metar.provides, metar.intervalMs], [['weather'], 10 * 60_000])
   assert.deepEqual([adsbdb.mode, adsbdb.limits.maxConcurrent, adsbdb.limits.timeoutMs, adsbdb.cache, adsbdb.terms.use], ['lookup', 2, 6000, { foundMs: 6 * HOUR, unknownMs: 6 * HOUR, errorMs: 60_000 }, 'unconfirmed'])
+  assert.deepEqual([vrs.mode, vrs.limits.maxConcurrent, vrs.limits.minRequestGapMs, vrs.limits.timeoutMs, vrs.cache, vrs.terms.use], ['lookup', 1, 250, 6000, { foundMs: 6 * HOUR, unknownMs: 6 * HOUR, errorMs: 60_000 }, 'any'])
   assert.equal(simulator.simulated, true)
-  assert.ok([fi, lol, local, metar, adsbdb].every((s) => s.simulated === undefined))
+  assert.ok([fi, lol, local, metar, adsbdb, vrs].every((s) => s.simulated === undefined))
 })

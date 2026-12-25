@@ -135,17 +135,18 @@ for (const place of [MAIN, SURFACE]) {
     // SPEC.md section 6: adsb.fi asks for credit and a link; adsb.lol is under the ODbL and a standby.
     const fi: Wanted = { words: /adsb\.fi/, link: /^https:\/\/(www\.)?adsb\.fi\// }, lol: Wanted = { words: /adsb\.lol.*ODbL/, link: /^https:\/\/(www\.)?adsb\.lol\// }
     const metar: Wanted = { words: /Aviation Weather/, link: /^https:\/\/(www\.)?aviationweather\.gov\// }, adsbdb: Wanted = { words: /adsbdb/, link: /^https:\/\/(www\.)?adsbdb\.com\// }
+    const vrs: Wanted = { words: /VRS standing data.*CC0/, link: /^https:\/\/github\.com\/vradarserver\/standing-data$/ }
     const old = 'liveatc|airframes|mspairport|atis\\.info|esri|maxar|earthstar', always = { map: USGS, geometry: GEOMETRY }
     // They are asked for what they give and get no answer, so this also is a page on which everything fails.
     const asItComes = await serve(check, { simulate: '' })
-    await creditsAre(check, open, asItComes, place, { 'adsb-fi': fi, 'adsb-lol': lol, metar, ...always }, new RegExp(`${old}|adsbdb|own receiver|simulated traffic`, 'i'))
+    await creditsAre(check, open, asItComes, place, { 'adsb-fi': fi, 'adsb-lol': lol, metar, 'vrs-routes': vrs, ...always }, new RegExp(`${old}|adsbdb|own receiver|simulated traffic`, 'i'))
     await asItComes.close()
     const changed = await serve(check, { simulate: '', settings: { sources: { 'adsb-lol': { enabled: false }, metar: { enabled: false }, adsbdb: { enabled: true } } } })
-    await creditsAre(check, open, changed, place, { 'adsb-fi': fi, adsbdb, ...always }, new RegExp(`${old}|adsb\\.lol|aviation weather|own receiver|simulated traffic`, 'i'))
+    await creditsAre(check, open, changed, place, { 'adsb-fi': fi, adsbdb, 'vrs-routes': vrs, ...always }, new RegExp(`${old}|adsb\\.lol|aviation weather|own receiver|simulated traffic`, 'i'))
     await changed.close()
     if (place === SURFACE) { check.sample(3); return } // it refuses made-up traffic (GND-2)
     // Made-up traffic is nobody's.
-    await creditsAre(check, open, await serve(check, { simulate: 'thin' }), place, { simulator: { words: /simulated/i, link: null }, ...always }, new RegExp(`${old}|adsb\\.(fi|lol)|adsbdb|aviation weather|own receiver`, 'i'))
+    await creditsAre(check, open, await serve(check, { simulate: 'thin' }), place, { simulator: { words: /simulated/i, link: null }, ...always }, new RegExp(`${old}|adsb\\.(fi|lol)|adsbdb|vrs standing|aviation weather|own receiver`, 'i'))
   })
 }
 

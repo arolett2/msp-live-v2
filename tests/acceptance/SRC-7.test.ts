@@ -105,7 +105,7 @@ acceptance('SRC-7', 'the public plugins with no settings: adsb.fi, with adsb.lol
   const sources = configureSources(found, loadConfig(undefined, {}).config, {})
   const how = Object.fromEntries(sources.map((s) => [s.source.id, !s.enabled ? 'off' : s.standby ? 'standby' : 'on']))
   // SPEC.md, "Sources to build".
-  assert.deepEqual(how, { 'adsb-fi': 'on', 'adsb-lol': 'standby', 'readsb-local': 'off', metar: 'on', adsbdb: 'off', simulator: 'off' }); check.sample()
+  assert.deepEqual(how, { 'adsb-fi': 'on', 'adsb-lol': 'standby', 'readsb-local': 'off', metar: 'on', adsbdb: 'off', 'vrs-routes': 'on', simulator: 'off' }); check.sample()
 
   const fi = /^https:\/\/opendata\.adsb\.fi\//, lol = /^https:\/\/api\.adsb\.lol\//
   const rows = [{ hex: '4b1a01', lat: 44.9, lon: -93.1, alt_baro: 5000, gs: 200, track: 90, seen_pos: 0.5, flight: 'TST101' }]

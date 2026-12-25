@@ -334,6 +334,7 @@ the normal stream.
 | readsb-local | positions | 1 s; the owner's own receiver, address in settings | public, off until given an address |
 | metar | weather | 10 min; aviationweather.gov | public, on. Terms to be confirmed by the owner before publishing |
 | adsbdb | route | 2 at a time, 6 s time-out; keeps answers and "unknown" 6 h, errors 60 s | public, `unconfirmed`, so off by default |
+| vrs-routes | route | One at a time, gap 250 ms, 6 s time-out; keeps answers as adsbdb does. The standing data of Virtual Radar Server (CC0), served by adsb.lol | public, on |
 | msp-board | schedule | 2 min, not when idle; up to 8 pages each way, 500 ms apart, 15 s time-out, all or nothing; stale after 15 min | **private** |
 | msp-datis | bulletins | 5 min, not when idle | **private** |
 | msp-audio | links | LiveATC and Airframes links; they open the provider's own page | **private** |
