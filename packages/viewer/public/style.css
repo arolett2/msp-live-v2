@@ -95,7 +95,7 @@ a.grp-h { text-decoration: none; border-radius: 6px; }
   .grp-h, .grp:is([data-grp="links"], [data-grp="ground"], [data-grp="help"]) .grp-h { width: 34px; height: 34px; padding: 0; justify-content: center;
     border: 1px solid transparent; background: none; color: var(--fg); }
   .grp-h .ico { display: inline-flex; }
-  .grp-h .txt, .grp-h .chev, #landingSoonest { display: none; }
+  .grp-h .txt, .grp-h .chev { display: none; }
   .grp-h[aria-expanded="true"] { background: rgba(255, 210, 74, 0.2); border-color: rgba(255, 210, 74, 0.6); }
 }
 
@@ -279,16 +279,6 @@ body.stale #scene { filter: saturate(0.5) brightness(0.85); transition: filter 0
   #rail .grp:is([data-grp="links"], [data-grp="ground"]) .grp-h { white-space: nowrap; }
 }
 .chip.back { padding-left: 4px; }
-/* Next to land: last in the rail, because its length changes. */
-#rail .pop-title { display: none; } /* the heading is there already */
-#landingSoonest { margin-left: auto; font-size: 12px; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: var(--arr); }
-#landingSoonest + .chev { margin-left: 0; }
-#landingRows button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px; width: 100%; padding: 2px 4px; border: 0; background: none; text-align: left; font-size: 12.5px;
-  font-variant-numeric: tabular-nums; }
-#landingRows button:hover, #landingRows button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
-#landingRows span:first-child { visibility: hidden; font-weight: 700; color: #7dffb0; }
-#landingRows .first span:first-child { visibility: visible; } /* the runway once, beside its first */
-#landingRows span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; color: var(--arr); }
 
 /* ---------- cameras and replay: toolbar group, runway in use, timeline, overlay ---------- */
 #demoButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }

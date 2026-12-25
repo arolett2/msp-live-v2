@@ -34,7 +34,7 @@ export interface Connection {
 
 export type LightingMode = 'auto' | 'day' | 'night'
 export interface LayerSwitches { readonly labels: boolean; readonly trails: boolean; readonly stems: boolean; readonly surface: boolean }
-export type SortOrder = 'group' | 'largest' | 'smallest'
+export type SortOrder = 'group' | 'landing' | 'largest' | 'smallest'
 
 export interface UiState {
   readonly selected?: AircraftId

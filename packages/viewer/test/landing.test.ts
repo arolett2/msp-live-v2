@@ -17,17 +17,17 @@ const arrival = (callsign: string, { nm = 7, asideM = 0, end = '36', relation = 
     position: { ...at, observedAt: NOW, groundSpeedKt: 140, trackDeg: trueBearingDeg, ...position }, ...flight,
   } as unknown as Flight
 }
-const queues = (...flights: Flight[]) => nextToLand(flights, pack, NOW)
-const names = (...flights: Flight[]) => queues(...flights).map(({ runway, next }) => [runway, ...next.map(({ name }) => name)])
+const next = (...flights: Flight[]) => nextToLand(flights.map((flight) => ({ flight })), pack, NOW)
+const names = (...flights: Flight[]) => next(...flights).map(({ flight, landing }) => `${flight.callsign!.value} ${landing.runway}`)
 
-test('by runway, soonest first, three of each', () => {
-  assert.deepEqual(names(arrival('D', { nm: 20 }), arrival('E', { nm: 5, end: '09' }), arrival('B', { nm: 9 }), arrival('A', { nm: 2 }), arrival('C', { nm: 12 })), [['36', 'A', 'B', 'C'], ['09', 'E']])
+test('soonest first, whatever the runway', () => {
+  assert.deepEqual(names(arrival('D', { nm: 20 }), arrival('E', { nm: 5, end: '09' }), arrival('B', { nm: 9 }), arrival('A', { nm: 2 })), ['A 36', 'E 09', 'B 36', 'D 36'])
   // Farther out, but so much faster that it is there first.
-  assert.deepEqual(names(arrival('SLOW', { nm: 6, position: { groundSpeedKt: 70 } }), arrival('FAST', { nm: 7 })), [['36', 'FAST', 'SLOW']])
+  assert.deepEqual(names(arrival('SLOW', { nm: 6, position: { groundSpeedKt: 70 } }), arrival('FAST', { nm: 7 })), ['FAST 36', 'SLOW 36'])
 })
 
 test('the time from distance and speed: a fast one still slows down, and the age of the report counts', () => {
-  const minutes = (change: Change) => queues(arrival('A', change))[0]!.next[0]!.inMs / 60_000
+  const minutes = (change: Change) => next(arrival('A', change))[0]!.landing.inMs / 60_000
   const near = (got: number, wanted: number) => assert.ok(Math.abs(got - wanted) < 0.01, `${got} is not ${wanted}`)
   near(minutes({ nm: 7 }), 3)
   near(minutes({ nm: 20, position: { groundSpeedKt: 260 } }), 6) // at 200 kt in the mean
@@ -44,6 +44,6 @@ test('only who is on the way in and lined up now', () => {
     'turned away': { position: { trackDeg: 25 } }, 'without a direction': { position: { trackDeg: undefined } }, 'without a speed': { position: { groundSpeedKt: undefined } }, hovering: { position: { groundSpeedKt: 20 } },
     'an old report': { position: { observedAt: NOW - 21_000 } }, 'going around': { flight: { phase: { value: 'climbing' } } }, departing: { flight: { role: { value: 'departing' } } }, 'of no runway': { flight: { runway: { state: 'unknown', reason: 'pending' } } },
   }
-  for (const [why, change] of Object.entries(out)) assert.deepEqual(queues(arrival('X', change)), [], why)
-  assert.deepEqual(names(arrival('A', { nm: 24.9, asideM: 900, position: { trackDeg: 341, observedAt: NOW - 19_000 } })), [['36', 'A']])
+  for (const [why, change] of Object.entries(out)) assert.deepEqual(names(arrival('X', change)), [], why)
+  assert.deepEqual(names(arrival('A', { nm: 24.9, asideM: 900, position: { trackDeg: 341, observedAt: NOW - 19_000 } })), ['A 36'])
 })

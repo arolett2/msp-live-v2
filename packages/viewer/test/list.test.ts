@@ -8,7 +8,7 @@ import { selectAircraft } from '../src/state/selection.ts'
 
 const NOW = 1_000_000, catalog = createCatalog()
 // A field at 0°, 0°: one minute of arc is one nautical mile. The airport is 1.2 nm across.
-const pack = { center: { lat: 0, lon: 0 }, surfaceBounds: { west: -0.01, east: 0.01, south: -0.01, north: 0.01 }, shortName: 'TST' } as AirportPack
+const pack = { center: { lat: 0, lon: 0 }, surfaceBounds: { west: -0.01, east: 0.01, south: -0.01, north: 0.01 }, shortName: 'TST', runwayEnds: [] as AirportPack['runwayEnds'] } as AirportPack
 const said = <T>(value: T): Fact<T> => ({ value, basis: 'reported', source: 'feed', asOf: NOW })
 interface Made { nm?: number; role?: Role; kind?: Flight['kind']; call?: string; reg?: string; type?: string; category?: string; ageS?: number }
 const make = (id: string, { nm = 5, role = 'passing', kind = 'jet', call, reg, type, category, ageS = 1 }: Made = {}): Flight => {
@@ -48,6 +48,14 @@ test('groups in order and nearest first, whatever order they come in', () => {
   const sky = traffic(make('v', { role: 'vehicle', nm: 0 }), make('p', { nm: 1 }), make('g', { role: 'ground', nm: 0.1 }), make('d', { role: 'departing', nm: 9 }), make('a2', { role: 'arriving', nm: 12 }), make('a1', { role: 'arriving', nm: 7 }))
   assert.deepEqual(ids(sky, ui({ filters: only('arriving', 'departing', 'ground', 'passing', 'vehicle') })), ['a1', 'a2', 'd', 'g', 'p', 'v'])
   assert.deepEqual(ids(sky, ui({ filters: only('departing'), selected: 'icao:a2' })), ['a2 group', 'd'], 'the selected one keeps its place')
+})
+
+test('landing: nobody lined up, or a filter hides the arrivals', () => {
+  const sky = traffic(make('a', { role: 'arriving', nm: 7 }), make('d', { role: 'departing', nm: 9 })), state = (change: Partial<UiState> = {}) => ui({ sort: 'landing', ...change })
+  assert.deepEqual([ids(sky, state()), says(sky, state())], [[], 'No recent report from anyone lined up with a runway.'])
+  assert.equal(says(sky, state({ filters: only('departing') })), 'No arrival that Show lets through is lined up with a runway [show-all: Show all]')
+  assert.equal(says(sky, state({ filters: { ...START_FILTERS, types: ofType('A388') } })), 'No arrival that Show lets through is lined up with a runway [clear-types: Clear type filter]')
+  assert.equal(says(sky, state({ search: 'nothing' })), 'No aircraft match “nothing” [clear-search: Clear]')
 })
 
 test('the search looks at name, registration and type, not at the address of one that has a name', () => {

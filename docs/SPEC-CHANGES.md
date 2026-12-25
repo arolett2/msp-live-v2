@@ -71,6 +71,7 @@ are in section 3 of [`SPEC.md`](../SPEC.md), marked "found while building". Choi
 | 62 | CAM-7: a click or the wheel leaves Arrival and Takeoff Cam | They look around instead; CAM-9 is new (C-143) | The owner asked to move round the aircraft without leaving | Done |
 | 63 | `WeatherReport` has the time, the pressure and the raw text | It can also have the wind, the visibility and the clouds. All three may be absent, so nothing that reads or gives a report has to change | The source received them and dropped them, and the page could not show the wind beside the runway in use | In `contracts.ts` |
 | 64 | Section 3 lists every difference from the old app | One more: the top bar has the wind, and while it does, the words beside the counts go below 1400 px, the local time below 1100 px and the runways in use up to 820 px | The bar has no room for all of it, and how fresh the data is matters more. Section 3 has no row for it yet: that is the owner's to add | In `style.css` |
+| 65 | P-E06: the list can be sorted by group, largest and smallest | Also by "Landing": only the arrivals lined up with a runway, soonest first, with runway and minutes | The owner asked for who lands next, as a filter of the list and not as a part of its own (decision 138). PARITY.md has no row for it: that is the owner's to add | In `list.ts`, `landing.ts` |
 
 ## Considered and not changed
 

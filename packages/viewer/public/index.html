@@ -100,15 +100,6 @@
       <button class="grp-h" type="button" id="btnHelp" aria-expanded="false" aria-label="Help and shortcuts" title="Help and keyboard shortcuts (?)">
         <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg></span><span class="txt">Help</span></button>
     </section>
-    <section class="grp" data-grp="landing">
-      <button class="grp-h" type="button" aria-expanded="false" data-open="landing" aria-label="Next to land" title="Arrivals lined up with a runway, soonest first">
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7l1 5 14 4a2 2 0 001-3.8L15 11 11 4l-2-.5 1 6-3.500-1L6 7z"/><path d="M4 20h16"/></svg></span><span class="txt">Next to land</span><b id="landingSoonest"></b><span class="chev" aria-hidden="true"></span></button>
-      <div class="grp-b" id="blk-landing">
-        <div class="pop-title">Next to land</div>
-        <div id="landingRows" role="group" aria-label="Next to land"></div>
-        <div id="landingNote" class="linknote" hidden></div>
-      </div>
-    </section>
   </nav>
 
   <main id="stage" aria-label="Map area">
@@ -221,6 +212,7 @@
       <div class="list-sort" role="group" aria-label="Sort aircraft">
         <span>Sort</span>
         <button type="button" data-sort="group" aria-pressed="true" title="Nearest first within each group">Group</button>
+        <button type="button" data-sort="landing" aria-pressed="false" title="Next to land: only arrivals lined up with a runway, soonest first">Landing</button>
         <button type="button" data-sort="largest" aria-pressed="false" title="Longest planes first">Largest</button>
         <button type="button" data-sort="smallest" aria-pressed="false" title="Shortest planes first">Smallest</button>
       </div>

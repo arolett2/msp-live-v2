@@ -1,30 +1,25 @@
 // The arrivals that are lined up with a runway, soonest first, and about how long each still needs.
-import type { AircraftId, AirportPack, Flight, Ms } from '@msp-live/model'
+import type { AirportPack, Flight, Ms } from '@msp-live/model'
 import { KT_MS, NM_M, createField, runwayOffset } from '@msp-live/model'
-import { nameOf } from './list.ts'
 
-export interface NextToLand { aircraftId: AircraftId; name: string; inMs: Ms; distanceNm: number }
-export interface LandingQueue { runway: string; next: NextToLand[] }
+export interface Landing { runway: string; inMs: Ms }
 
 const FAR_NM = 25, ACROSS_M = 1000, TURNED_DEG = 20 // the engine's own limits for being lined up. It keeps the runway of one that has turned away
 const OLD_MS = 20_000                  // a report this old says little about now
 const SLOWEST_KT = 40                  // slower than any aeroplane lands: hovering, or a wrong speed
 const FINAL_KT = 140                   // about what an airliner comes in at. A faster one is taken to slow down evenly until the threshold
-const EACH = 3
 
-/** By runway, in the airport's order. A runway that nobody is lined up with is left out. */
-export function nextToLand(flights: Iterable<Flight>, { center, runwayEnds }: Pick<AirportPack, 'center' | 'runwayEnds'>, now: Ms): LandingQueue[] {
-  const field = createField(center), queues = new Map(runwayEnds.map((end) => [end.name, { end, next: [] as NextToLand[] }]))
-  for (const flight of flights) {
-    const { aircraftId, role, phase, runway, position } = flight, { groundSpeedKt: speedKt = 0, observedAt, trackDeg } = position
-    const queue = role.value === 'arriving' && phase.value !== 'climbing' && runway.state === 'known' && runway.value.relation === 'aligned' ? queues.get(runway.value.name) : undefined
-    if (!queue || speedKt < SLOWEST_KT || now - observedAt > OLD_MS) continue
-    const { alongM, acrossM, offHeadingDeg = 180 } = runwayOffset(field, queue.end, position, trackDeg)
-    if (alongM >= 0 || alongM < -FAR_NM * NM_M || acrossM > ACROSS_M || offHeadingDeg > TURNED_DEG) continue
+export function nextToLand<T extends { flight: Flight }>(rows: Iterable<T>, { center, runwayEnds }: Pick<AirportPack, 'center' | 'runwayEnds'>, now: Ms): (T & { landing: Landing })[] {
+  const field = createField(center), ends = new Map(runwayEnds.map((end) => [end.name, end]))
+  return [...rows].flatMap((row) => {
+    const { role, phase, runway, position } = row.flight, { groundSpeedKt: speedKt = 0, observedAt, trackDeg } = position
+    const end = role.value === 'arriving' && phase.value !== 'climbing' && runway.state === 'known' && runway.value.relation === 'aligned' ? ends.get(runway.value.name) : undefined
+    if (!end || speedKt < SLOWEST_KT || now - observedAt > OLD_MS) return []
+    const { alongM, acrossM, offHeadingDeg = 180 } = runwayOffset(field, end, position, trackDeg)
+    if (alongM >= 0 || alongM < -FAR_NM * NM_M || acrossM > ACROSS_M || offHeadingDeg > TURNED_DEG) return []
     const meanKt = (speedKt + Math.min(speedKt, FINAL_KT)) / 2
-    queue.next.push({ aircraftId, name: nameOf(flight), inMs: Math.max(0, -alongM / (meanKt * KT_MS) * 1000 - (now - observedAt)), distanceNm: -alongM / NM_M })
-  }
-  return [...queues].flatMap(([runway, { next }]) => next.length ? [{ runway, next: next.sort((a, b) => a.inMs - b.inMs).slice(0, EACH) }] : [])
+    return [{ ...row, landing: { runway: end.name, inMs: Math.max(0, -alongM / (meanKt * KT_MS) * 1000 - (now - observedAt)) } }]
+  }).sort((a, b) => a.landing.inMs - b.landing.inMs)
 }
 
 /** '<1 min', '~4 min'; for the ear 'less than a minute', 'about 4 minutes' */

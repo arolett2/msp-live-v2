@@ -4,7 +4,8 @@ import { NO_TYPES, feetWords } from '@msp-live/engine/shared'
 import type { AircraftId, Clock, Ms } from '@msp-live/model'
 import { altitudeWords } from '@msp-live/model'
 import { isWaiting } from '../state/feed-status.ts'
-import { GROUPS, listMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
+import { minutesWords } from '../state/landing.ts'
+import { GROUPS, isBySize, listMessage, listRows, nameOf, sizeOf } from '../state/list.ts'
 import type { ListAction, ListMessage, ListRow } from '../state/list.ts'
 import { selectAircraft } from '../state/selection.ts'
 import type { Store, UiState } from '../state/store.ts'
@@ -43,7 +44,7 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     return row
   }
 
-  const drawRow = ({ aircraftId, flight, hiddenBy, stale }: ListRow, { sort, selected }: UiState): HTMLButtonElement => {
+  const drawRow = ({ aircraftId, flight, hiddenBy, stale, landing }: ListRow, { sort, selected }: UiState): HTMLButtonElement => {
     const { button, name, mark, type, height } = rows.get(aircraftId) ?? makeRow(aircraftId)
     const called = nameOf(flight), { symbol, colour, name: group } = GROUPS[flight.role.value], code = flight.typeCode?.value ?? '', altitude = altitudeWords(flight.position).text
     setText(name, `${symbol} ${called}${flight.goAround ? ' ↺' : ''}`)
@@ -51,13 +52,14 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     if (!hiddenBy) name.nextSibling?.remove(), mark.remove()
     else if (!mark.isConnected) name.after(' ', mark)
     if (hiddenBy) setTitle(mark, `${hiddenBy === 'type' ? 'Not one of the aircraft types selected in Show' : 'Its group is switched off in Show'}; listed only because it is selected`)
-    setText(type, code)
+    setText(type, landing?.runway ?? code)
 
-    const sized = sort !== 'group', size = sized ? sizeOf(flight, store.state.catalog) : undefined, old = sized && stale
+    const sized = isBySize(sort), size = sized ? sizeOf(flight, store.state.catalog) : undefined, old = sized && stale
     const length = size && feetWords(size.lengthM)
-    setText(height, !sized ? altitude : old ? 'Stale' : length ?? '—')
-    const description = !sized ? '' : old ? ', stale position' : length ? `, length ${length}` : ', length unavailable'
-    setTitle(button, sized ? `${called}${description}, ${altitude}` : '')
+    const minutes = landing && minutesWords(landing.inMs), lands = minutes ? `, runway ${landing.runway}, ${minutes.spoken}` : ''
+    setText(height, minutes ? minutes.text : !sized ? altitude : old ? 'Stale' : length ?? '—')
+    const description = !sized ? lands : old ? ', stale position' : length ? `, length ${length}` : ', length unavailable'
+    setTitle(button, sized || landing ? `${called}${description}, ${altitude}${landing ? '. The time is an estimate from its distance and speed' : ''}` : '')
     button.setAttribute('aria-label', `${called}${code && `, ${code}`}, ${altitude}${description}${hiddenBy ? `, filtered out by the ${hiddenBy === 'type' ? 'aircraft-type' : 'group'} filter` : ''}`)
     button.setAttribute('aria-description', group) // the page says it by a symbol and a colour
     button.setAttribute('aria-selected', String(aircraftId === selected))
@@ -129,9 +131,9 @@ export function startList({ store, clock, shown, goTo, quietOffer }: ListParts):
     const { state } = store, { ui, pack, catalog } = state, traffic = store.shown
     if (search.value !== ui.search) search.value = ui.search
     for (const button of sortButtons) button.setAttribute('aria-pressed', String(button.dataset['sort'] === ui.sort))
-    sizeOptions.hidden = ui.sort === 'group'
+    sizeOptions.hidden = !isBySize(ui.sort)
     groundOnly.checked = ui.groundOnly
-    box.setAttribute('aria-label', ui.sort === 'group' ? 'Aircraft, nearest first within each group' : `Aircraft by length, ${ui.sort} first${ui.groundOnly ? `, ${pack.shortName} ground only` : ''}`)
+    box.setAttribute('aria-label', ui.sort === 'group' ? 'Aircraft, nearest first within each group' : ui.sort === 'landing' ? 'Next to land, soonest first' : `Aircraft by length, ${ui.sort} first${ui.groundOnly ? `, ${pack.shortName} ground only` : ''}`)
 
     const listed = traffic ? listRows(traffic, ui, pack, catalog, shown.now()) : []
     const offer = quietOffer?.()

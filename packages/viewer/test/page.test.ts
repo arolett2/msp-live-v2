@@ -68,43 +68,36 @@ test('a normal server has no viewerTest, whatever the address says', LONG, async
   await page.context().close()
 })
 
-test('next to land: the heading says how soon, the list has one Tab stop and keeps the focus, and the filters count', LONG, async () => {
+test('next to land in the list: only who is lined up, soonest first, with runway and minutes', LONG, async () => {
   browser ??= await launchBrowser()
-  const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true }), { width: 1280, height: 720 })
+  const { page, consoleErrors } = await openPage(browser, await serve({ heldClock: true }), { width: 900, height: 780 })
   const pass = (ms: number): Promise<void> => page.evaluate(async (ms) => {
     const t = window.viewerTest as TestSurface
     await t.ready
     await t.clock.advance(ms, { drawEvery: 10_000 })
     await t.settled()
   }, ms)
-  const seen = () => page.evaluate(() => {
-    const at = (id: string) => document.getElementById(id)!, rows = [...at('landingRows').querySelectorAll('button')]
-    return {
-      soonest: at('landingSoonest').innerText, isOpen: at('blk-landing').checkVisibility(), ids: rows.map((row) => row.dataset['id']), times: rows.map((row) => row.innerText.split('\n').at(-1)),
-      stops: rows.filter((row) => row.tabIndex === 0).length, focused: rows.indexOf(document.activeElement as HTMLButtonElement), note: at('landingNote').hidden ? '' : at('landingNote').innerText,
-    }
-  })
+  const press = (selector: string): Promise<void> => page.evaluate((selector) => { document.querySelector<HTMLElement>(selector)!.click() }, selector)
+  const seen = () => page.evaluate(() => ({
+    rows: [...document.querySelectorAll<HTMLElement>('#acList .row')].map((row) => ({ id: row.dataset['id'], runway: row.querySelector('.t')!.textContent, minutes: row.querySelector('.h')!.textContent!, title: row.title })),
+    cut: [...document.querySelectorAll('.list-sort button')].some((button) => button.scrollWidth > button.clientWidth), message: document.getElementById('listMsg')!.innerText,
+  }))
   await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
   await pass(8000)
-  await page.evaluate(() => { document.getElementById('helpOk')?.click() })
-  const closed = await seen()
-  assert.deepEqual([closed.isOpen, closed.soonest], [false, '<1 min'])
-  await page.focus('#rail [data-open="landing"]')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Tab')
-  const open = await seen()
-  assert.ok(open.ids.length > 2 && open.times.every((time) => /^(<|~\d*)\d min$/.test(time!)), `rows with times: ${JSON.stringify(open)}`)
-  assert.deepEqual([open.isOpen, open.stops, open.focused, open.note], [true, 1, 0, ''])
+  await press('#helpOk')
+  await press('[data-sort="landing"]')
+  await pass(500)
+  const first = await seen(), minutes = first.rows.map(({ minutes }) => minutes.startsWith('<') ? 0 : Number(minutes.slice(1, -4)))
+  assert.ok(first.rows.length > 3 && first.rows.every(({ runway, minutes }) => /^30[LR]$/.test(runway!) && /^(<|~\d*)\d min$/.test(minutes)), JSON.stringify(first))
+  assert.deepEqual([minutes, first.cut], [minutes.toSorted((a, b) => a - b), false])
+  assert.match(first.rows[0]!.title, /, runway 30[LR], less than a minute, .* The time is an estimate from its distance and speed$/)
 
   await pass(65_000)
-  const later = await seen()
-  assert.ok(!later.ids.includes(open.ids[0]), 'the first one has landed')
-  assert.deepEqual([later.stops, later.focused], [1, 0], 'and the row in its place has the focus')
-
-  await page.evaluate(() => { document.getElementById('f-arr')!.click() })
+  assert.ok(!(await seen()).rows.some(({ id }) => id === first.rows[0]!.id), 'the first one has landed')
+  await press('#f-arr')
   await pass(1100)
   const filtered = await seen()
-  assert.deepEqual([filtered.ids, filtered.soonest, filtered.note], [[], '', 'Filtered out in Show.'])
+  assert.deepEqual([filtered.rows, filtered.message], [[], 'No arrival that Show lets through is lined up with a runway – Show all'])
   assert.deepEqual(consoleErrors, [])
   await page.context().close()
 })
