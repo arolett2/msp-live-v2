@@ -2,7 +2,9 @@
 // No downloads and no measured drawings: every shape comes from the numbers in shapes.ts. The same input gives the same
 // bytes, in the repository that this script is in.
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { createCatalog } from '@msp-live/engine/shared'
 import type { AircraftModel, Vec3 } from '@msp-live/model'
 import { toFile, writeGlb } from './glb.ts'
@@ -42,8 +44,12 @@ function partsOf(shape: Drawn, livery = LIVERY): Part[] {
 }
 
 const named = process.argv.slice(2)
+if (named.length === 0) {              // all of them, shared by several threads: one alone needs about a minute
+  const threads = Math.min(4, availableParallelism())
+  for (let i = 0; i < threads; i++) new Worker(new URL(import.meta.url), { argv: BUNDLED.map(({ id }) => id).filter((_, k) => k % threads === i) })
+}
 for (const bundled of BUNDLED) {
-  if (named.length > 0 && !named.includes(bundled.id)) continue
+  if (!named.includes(bundled.id)) continue
   const shape = bundled.build(), { far, picture } = shape, dir = fileURLToPath(new URL(`../../visuals/aircraft/${bundled.id}/`, import.meta.url))
   mkdirSync(dir, { recursive: true })
   const said = [['model.glb', shape, picture], ...(far ? [['far.glb', far, picture!.reduced(4)] as const] : [])] as [string, Drawn, Picture | undefined][]

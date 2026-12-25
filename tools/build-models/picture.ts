@@ -62,7 +62,15 @@ export class Picture {
     }
     return small
   }
-  colourPng(): Buffer { return this.#png((i, k) => { const v = this.data[i + k]!; return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055 }) }
+  colourPng(): Buffer {
+    // Most places have the colour of the one before, and a power takes long.
+    const last = [NaN, NaN, NaN], made = [0, 0, 0]
+    return this.#png((i, k) => {
+      const v = this.data[i + k]!
+      if (v !== last[k]) { last[k] = v; made[k] = v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055 }
+      return made[k]!
+    })
+  }
   /** As glTF wants it: green is roughness, blue is metal. */
   surfacePng(): Buffer { return this.#png((i, k) => (k === 0 ? 1 : this.data[i + 2 + k]!)) }
 
@@ -70,12 +78,19 @@ export class Picture {
     const row = this.width * 3, rows = Buffer.alloc((row + 1) * this.height), plain = Buffer.alloc(row * this.height)
     for (let p = 0; p < this.width * this.height; p++) for (let k = 0; k < 3; k++) plain[p * 3 + k] = Math.round(value(p * LAYERS, k) * 255)
     // Each row is written as its difference from the one above or the pixel before, whichever leaves less.
+    const above = Buffer.alloc(row), before = Buffer.alloc(row)
     for (let y = 0; y < this.height; y++) {
-      const at = (i: number, up: boolean): number => (up ? (y ? plain[(y - 1) * row + i]! : 0) : i >= 3 ? plain[y * row + i - 3]! : 0)
-      const made = [false, true].map((up) => { const out = Buffer.alloc(row); let changes = 0; for (let i = 0; i < row; i++) { out[i] = plain[y * row + i]! - at(i, up); if (out[i] !== (out[i - 3] ?? 0)) changes++ } return { up, out, changes } })
-      const best = made[1]!.changes <= made[0]!.changes ? made[1]! : made[0]!
-      rows[y * (row + 1)] = best.up ? 2 : 1
-      best.out.copy(rows, y * (row + 1) + 1)
+      let aboves = 0, befores = 0
+      for (let i = 0, at = y * row; i < row; i++, at++) {
+        const v = plain[at]!
+        above[i] = v - (y ? plain[at - row]! : 0)
+        before[i] = v - (i >= 3 ? plain[at - 3]! : 0)
+        if (above[i] !== (i >= 3 ? above[i - 3] : 0)) aboves++
+        if (before[i] !== (i >= 3 ? before[i - 3] : 0)) befores++
+      }
+      const isAbove = aboves <= befores
+      rows[y * (row + 1)] = isAbove ? 2 : 1
+      ;(isAbove ? above : before).copy(rows, y * (row + 1) + 1)
     }
     const chunk = (kind: string, data: Buffer): Buffer => {
       const body = Buffer.concat([Buffer.from(kind, 'latin1'), data]), length = Buffer.alloc(4), sum = Buffer.alloc(4)
