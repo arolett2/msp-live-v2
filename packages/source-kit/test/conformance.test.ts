@@ -88,7 +88,7 @@ test('each fault in the declaration is named, and then nothing runs', async () =
     [{ terms: { ...terms, attribution: '' } }, /attribution/], [{ terms: { ...terms, attributionUrl: 'javascript:1' } }, /attributionUrl/], [{ terms: { ...terms, use: 'all' } }, /use/],
     [{ terms: { ...terms, mayRecord: undefined } }, /mayRecord/], [{ mode: 'push' }, /mode/], [{ poll: undefined }, /poll/], [{ intervalMs: 0 }, /intervalMs/], [{ idleIntervalMs: '5' }, /idleIntervalMs/],
     [{ mode: 'lookup', lookup: () => {}, provides: ['route'] }, /cache.foundMs/], [field({ type: 'date' }), /config.x.type/], [field({ type: 'secret' }), /config.x.env/],
-    [field({ type: 'number', default: '3' }), /config.x.default/], [{ config: { standby: { type: 'string' } } }, /config.standby/],
+    [field({ type: 'number', default: '3' }), /config.x.default/], [{ config: { standby: { type: 'string' } } }, /config.standby/], [{ config: { perDay: { type: 'string' } } }, /config.perDay/], [{ config: { perDay: { type: 'number', default: 0 } } }, /config.perDay/],
   ]
   for (const [change, named] of wrong) {
     const results = await check({ ...good, ...change } as unknown as Source)

@@ -61,6 +61,20 @@ Run one copy only. The providers limit how often one address may ask, and two co
 app waits as long as it is told to, and the page says that its data is old. The address `/api/v1/sources` of the running app
 says how each source is doing.
 
+Without a key adsb.lol allows 500 requests a day, which is about 17 minutes of standing in for the others.
+[A free key](https://www.adsb.lol/request) allows 1,000, and people who send adsb.lol their own receiver's data get 7,200. What
+your key allows goes into `config.json`, described below:
+
+```json
+{ "sources": { "adsb-lol": { "perDay": 1000 } } }
+```
+
+The key itself does not go into a file. Give it at each start:
+
+```
+ADSB_LOL_KEY=your-key npm start
+```
+
 ## Settings
 
 Everything has a default. To change something, make a file `config.json` in this folder; git ignores it. For example:

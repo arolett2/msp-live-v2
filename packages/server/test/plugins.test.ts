@@ -83,6 +83,19 @@ test('a wrong setting is refused by its path, and its value is never repeated', 
   assert.throws(() => configureSources([{ folder: 'x/a', source: source('twin') }, { folder: 'y/b', source: source('twin') }], loadConfig(undefined, {}).config, {}), (error) => refused(error, 'x/a', 'y/b'))
 })
 
+test('a source with a "perDay" setting of its own can be given another daily limit', () => {
+  const limits = { ...declared.limits, perDay: 500 }, made = source('counted', { limits, config: { perDay: { type: 'number' }, key: { type: 'secret', env: 'COUNTED_KEY' } } })
+  const perDay = (settings: object, env: Env = { COUNTED_KEY: 'k' }): unknown => configure([made], { sources: { counted: settings } }, env)[0]!.source.limits.perDay
+  assert.deepEqual([perDay({}), perDay({ perDay: 1000 }), perDay({ perDay: 1 })], [500, 1000, 1])
+  assert.equal(made.limits.perDay, 500, 'the plugin itself is left as it was')
+  for (const wrong of [0, -5, 2.5]) assert.throws(() => perDay({ perDay: wrong }), (error) => refused(error, 'sources.counted.perDay', 'whole number'))
+  // The key is given at each start and the number stands in a file, so the key is the one that gets forgotten.
+  assert.deepEqual([perDay({ perDay: 500 }, {}), perDay({ perDay: 9 }, {}), perDay({ perDay: 501, enabled: false }, {})], [500, 9, 501])
+  assert.throws(() => perDay({ perDay: 501 }, { COUNTED_KEY: ' ' }), (error) => refused(error, 'sources.counted.perDay', '500', 'COUNTED_KEY'))
+  // Without that field it is a setting that nobody knows, as before.
+  assert.throws(() => configure([source('plain', { limits })], { sources: { plain: { perDay: 9 } } }), (error) => refused(error, 'sources.plain.perDay'))
+})
+
 test('made-up positions run alone; other kinds may run beside them', () => {
   const madeUp = source('madeup', { simulated: true }), real = source('real'), weather = source('weather', { provides: ['weather'] })
   const on = { madeup: { enabled: true } }

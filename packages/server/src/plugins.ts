@@ -134,6 +134,14 @@ function configure(source: Source, settings: Config['sources'][string], env: Env
     config[name] = value
     if (field.type === 'secret') secrets.push(String(value))
   }
+  // How much a provider allows can depend on the key, so a source may let the settings give its daily limit.
+  const { perDay } = config, { limits } = source
+  if (typeof perDay === 'number') {
+    if (!Number.isInteger(perDay) || perDay < 1) throw new StartupError(`The setting "sources.${source.id}.perDay" must be a whole number from 1 up.`)
+    const noKey = Object.entries(fields).flatMap(([name, field]) => (field.type === 'secret' && config[name] === undefined ? [field.env] : []))
+    if (settings.enabled !== false && noKey.length > 0 && limits.perDay !== undefined && perDay > limits.perDay) throw new StartupError(`The setting "sources.${source.id}.perDay" is more than the ${limits.perDay} requests a day that are allowed without a key. Put the key in the environment variable ${noKey.join(' and ')}.`)
+    source = { ...source, limits: { ...limits, perDay } }
+  }
   const byDefault = (name: 'standby' | 'partial'): boolean => settings[name] ?? config[name] === true
   const lacking = missing(source, config)
   if (settings.enabled && lacking.length > 0) throw new StartupError(`The source "${source.id}" is enabled but has no ${lacking.join(' and no ')}.`)

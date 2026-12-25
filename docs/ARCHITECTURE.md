@@ -150,6 +150,8 @@ plugin ─> scheduler ─checkBatch─> app.onBatch
 - **Standby.** A standby source is asked while, for some kind it provides, no enabled normal source is working or still
   starting. With no normal source at all it is therefore always asked. `standby` in the settings wins, then the
   default of the plugin's own `standby` field: that is how adsb-lol is a standby without core knowing its id.
+- **Daily limit.** A plugin whose provider allows more with a key declares a number field `perDay`. Its value then takes the
+  place of `limits.perDay`. It may be higher only when the plugin's key is there.
 - **Idle.** Without viewers, positions are polled only if history is on and `recordWhenIdle` is true. The server starts
   idle, after one poll of each active source. While idle, the next attempt is at the later of the back-off and the idle
   interval. A source without `idleIntervalMs` is not asked again until a viewer opens, after a failure either.
