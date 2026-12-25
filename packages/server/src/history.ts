@@ -124,9 +124,11 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     if (!hour.parts) {
       const contents = read(hour.key)
       if (contents === 'busy') return undefined
+      const since = hour.open ? hour.notes.slice(-hour.open.frames.length) : []
+      if (waiting.delete(hour.key) && contents && leaveOutFuture(contents, since[0]?.t)) hour.dirty = true
       hour.parts = contents?.parts ?? []
       // Gone from the disk: it is gone from the index too, but for the frames that came since.
-      hour.notes = [...contents?.notes ?? [], ...hour.open ? hour.notes.slice(-hour.open.frames.length) : []]
+      hour.notes = [...contents?.notes ?? [], ...since]
       for (const [id, movement] of contents?.movements ?? []) if (!hour.movements.has(id)) hour.movements.set(id, movement)
     }
     return hour.parts
@@ -151,54 +153,58 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
   // record. With such a time as the last one, nothing would be recorded until then. So they wait: whole hours in their
   // files, the rest of the present hour in memory. If the clock then jumps over their time, it was behind, and they come
   // back. If it runs through it, new frames take their place. The block of a minute that holds this moment is lost.
-  const waiting = new Set<string>()    // hours whose files are left alone, oldest first
-  let ahead: Contents = { parts: [], notes: [], movements: new Map() } // of the present hour
+  const waiting = new Set<string>()    // hours whose files are not read yet, oldest first
+  let ahead: Contents = { parts: [], notes: [], movements: new Map() } // left out of files that are read
   let seenAt = clock.now()
 
   const isAhead = (key: string): boolean => hourEnd(key) - HOUR_MS > clock.now()
-  const splitNow = ({ parts, notes, movements }: Contents): [past: Contents, future: Contents] => {
-    const now = clock.now(), past = parts.filter(({ to }) => to <= now), future = parts.filter(({ from }) => from > now)
-    const last = past.at(-1)?.to ?? -Infinity, next = future[0]?.from ?? Infinity
-    const movementsOf = (isPast: boolean) => new Map([...movements].filter(([, { t, end }]) => Math.max(t, end) <= now === isPast))
+  // A movement that began before now belongs to both: cut to now, and whole for when the rest of it has come.
+  const splitNow = ({ parts, notes, movements }: Contents, before = Infinity): [past: Contents, future: Contents] => {
+    const now = clock.now(), past = parts.filter(({ to }) => to <= now && to < before), future = parts.filter(({ from }) => from > now)
+    const last = past.at(-1)?.to ?? -Infinity, next = future[0]?.from ?? Infinity, all = [...movements]
     return [
-      { parts: past, notes: notes.filter(({ t }) => t <= last), movements: movementsOf(true) },
-      { parts: future, notes: notes.filter(({ t }) => t >= next), movements: movementsOf(false) },
+      { parts: past, notes: notes.filter(({ t }) => t <= last), movements: new Map(all.flatMap(([id, m]) => m.t <= now ? [[id, { ...m, end: Math.min(m.end, now) }]] : [])) },
+      { parts: future, notes: notes.filter(({ t }) => t >= next), movements: new Map(all.filter(([, m]) => Math.max(m.t, m.end) > now)) },
     ]
   }
-  // Gives whether anything was left out.
-  const leaveOutFuture = (contents: Contents): boolean => {
-    const size = contents.notes.length + contents.movements.size, [past, future] = splitNow(contents)
+  // `before`: the first frame recorded since. Gives whether anything was left out.
+  const leaveOutFuture = (contents: Contents, before?: Ms): boolean => {
+    const frames = contents.notes.length, [past, future] = splitNow(contents, before)
     Object.assign(contents, past)
-    ahead = future                     // the hours come in order, and only the last can have any
-    return contents.notes.length + contents.movements.size < size
+    ahead = { parts: [...ahead.parts, ...future.parts], notes: [...ahead.notes, ...future.notes], movements: new Map([...ahead.movements, ...future.movements]) }
+    return past.notes.length < frames || future.movements.size > 0
   }
   const keepUp = (): void => {
     const hasJumped = clock.now() - seenAt > 2 * HISTORY.saveMs // this is called at every save
+    const [{ parts, notes, movements }, future] = splitNow(ahead)
     seenAt = clock.now()
-    const [{ parts, notes, movements }, future] = splitNow(ahead), present = parts[0] && hours.get(hourKey(parts[0].from))
     ahead = future
-    if (hasJumped && present) {
-      closeBlock(present)              // what was recorded since is older
-      partsOf(present)?.push(...parts)
-      present.notes.push(...notes)
-      for (const [id, movement] of movements) present.movements.set(id, movement)
-      present.dirty = true
+    const hour = parts[0] && hours.get(hourKey(parts[0].from)) // they are all of the hour in which they were left out
+    if (hasJumped && hour) {
+      closeBlock(hour)                 // what was recorded since is older
+      partsOf(hour)?.push(...parts)
+      hour.notes.push(...notes)
+      hour.dirty = true
       lastT = Math.max(lastT, notes.at(-1)!.t)
     }
-    for (const key of waiting) if (!isAhead(key)) {
-      const hour: Hour = { key, notes: [], movements: new Map(), dirty: false }
-      waiting.delete(key)
-      hours.set(key, hour)
-      if (!partsOf(hour)) continue     // it is read later
-      hour.dirty = leaveOutFuture(hour as Hour & Contents)
-      lastT = Math.max(lastT, hour.notes.at(-1)?.t ?? -Infinity)
+    if (hasJumped) for (const [id, movement] of movements) {
+      const its = hours.get(hourKey(movement.t))
+      if (its) { its.movements.set(id, movement); its.dirty = true }
+    }
+    for (const key of waiting) if (!isAhead(key) && !hours.has(key)) {
+      const come: Hour = { key, notes: [], movements: new Map(), dirty: false }
+      hours.set(key, come)
+      partsOf(come)
+      lastT = Math.max(lastT, come.notes.at(-1)?.t ?? -Infinity)
     }
   }
 
   if (storage) for (const key of fileKeys()) {
+    waiting.add(key)
     // Not removed: perhaps it is now that the clock is wrong. It goes when its day is over, or first when room is needed.
-    if (isAhead(key)) { log(`history: ${fileOf(key)} is from the future and is left alone`); waiting.add(key); continue }
+    if (isAhead(key)) { log(`history: ${fileOf(key)} is from the future and is left alone`); continue }
     const contents = read(key)
+    if (contents !== 'busy') waiting.delete(key)
     if (!contents) continue
     if (contents === 'busy') { hours.set(key, { key, notes: [], movements: new Map(), dirty: false }); continue }
     const isShorter = leaveOutFuture(contents), { parts, ...rest } = contents
@@ -343,7 +349,10 @@ export const createHistoryStore = (options: { pack: AirportPack; clock: Clock; s
     },
     flush() {
       keepUp()
-      for (const hour of hours.values()) closeBlock(hour)
+      for (const hour of hours.values()) {
+        if (waiting.has(hour.key)) partsOf(hour) // it could not be read before
+        closeBlock(hour)
+      }
       if (storage) try { tidyDisk(storage) } catch (error) { log(`history: could not be saved, trying again at the next save (${problemWith(error)})`) }
       for (const key of [...hours.keys()]) if (isOver(key)) hours.delete(key)
       if (!storage) return tidyMemory()
