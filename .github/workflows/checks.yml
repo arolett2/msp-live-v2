@@ -1,0 +1,48 @@
+# The tests that need nothing but the repository, on GitHub's computers: for each pull request and each change of main.
+# They ask no data provider for anything. Not here: verify:perf, verify:install, and verify:private, which needs the old app.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:                           # a newer push ends the checks of the one before
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Types and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run test:unit
+        env: { MSP_RESULTS: '${{ runner.temp }}/unit.jsonl' }
+      - run: '! grep blocked "$RUNNER_TEMP/unit.jsonl"' # a connection that a test tried without failing over it
+
+  acceptance:
+    name: Acceptance tests ${{ matrix.part }}/4
+    runs-on: macos-latest              # it has a graphics processor: some tests need one to be done in time
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0               # PUB-1 reads the whole history
+          ref: ${{ github.event.pull_request.head.sha || github.sha }} # and not the merge that GitHub makes to try it
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run verify -- --part ${{ matrix.part }}/4
+      - if: failure()
+        run: tail -n 60 test-results/verify/*.log

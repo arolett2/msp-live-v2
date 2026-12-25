@@ -357,8 +357,8 @@ acceptance('SRC-2', 'one upstream request however many tabs', { samples: 2 }, as
 `tools/mutants.ts` uses both. For `verify:install`, `tools/clean-clone.ts` first follows the README in a temporary folder, with
 this repository as the address and outside the network guard; PUB-4 gets the result, and the clone is removed at the end.
 
-`node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID]`. The npm
-scripts pass the command.
+`node tools/verify.ts [--command verify|verify:private|verify:perf|verify:install] [--through N] [--only ID,ID] [--part 2/4]`.
+The npm scripts pass the command.
 
 1. Check the registry. Run `tsc`.
 2. For each due ID, run its file in its own process: `node --import tests/harness/no-network.ts --test <file>`. First the
@@ -376,7 +376,8 @@ scripts pass the command.
 | `NOT RUN PERF-1  needs OLD_APP` | A precondition is missing: `OLD_APP`, Chromium, a visible window. Without Chromium, an ID whose Node parts passed is still not run if it has browser parts due | no |
 | `not due VIEW-1  step 5` | Its step is after `--through` | yes |
 
-`--only` is for builders. It says so in the last line and never reports success for a step.
+`--only` is for builders. It says so in the last line and never reports success for a step. The same holds for
+`--part 2/4`, which takes the second of every four tests: GitHub's computers share them that way.
 IDs that belong to another command are not listed, except that `verify` names the commands that hold the rest.
 
 ### No outgoing connections

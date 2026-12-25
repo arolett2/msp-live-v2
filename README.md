@@ -241,7 +241,8 @@ npx playwright install chromium     # once: the browser that the tests use
 npm run verify
 ```
 
-This takes a while and uses the whole computer. Tests ask nobody on the internet for anything. How the app is built is in
+This takes a while and uses the whole computer. GitHub runs the same tests for each pull request. Tests ask nobody on the
+internet for anything. How the app is built is in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), what it must do in [`SPEC.md`](SPEC.md), and what was tested and what was not in
 [`docs/STATUS.md`](docs/STATUS.md).
 

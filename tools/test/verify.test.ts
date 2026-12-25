@@ -54,7 +54,11 @@ test('verify gives each ID its line and fails for everything that is not a pass'
   assert.match(one.output, /This says nothing about a step/)
   assert.doesNotMatch(one.output, /AAA-2/)
 
+  const shared = await runTool(root, 'tools/verify.ts', '--part', '2/3', '--through', '0')
+  assert.deepEqual(shared.output.match(/^(?:PASS|FAIL|not due) [A-Z]+-\d/gm), ['FAIL AAA-2', 'FAIL AAA-5', 'FAIL AAA-8'], 'every third one, from the second')
+
   for (const [wrong, message] of [
+    [['--part', '3/2'], /needs a part/], [['--part', '2'], /needs a part/], [['--only', 'AAA-1', '--part', '2/2'], /nothing to run/],
     [['--only', 'CCC-1'], /belongs to verify:perf/], [['--only', 'ZZZ-1'], /not in tests\/registry/], [['--through', 'x'], /needs a step/],
     [['--command', 'verify:nothing'], /unknown command/], [['--trough', '1'], /trough/],
   ] as const) {
