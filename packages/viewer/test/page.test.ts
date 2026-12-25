@@ -83,6 +83,52 @@ test('a selected aircraft shows where it was before the page was opened', LONG, 
   await later.context().close()
 })
 
+test('a test that waits for the map draws its last picture only, also when the wait fails', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page, tiles } = await openPage(browser, await serve({ heldClock: true }), { width: 400, height: 300 })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  const seen = await page.evaluate(async () => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!, { drawElements, drawArrays } = gl
+    let drawn = 0
+    const count = (): void => { if (gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) === null) drawn++ } // onto the page, not into a map picture
+    gl.drawElements = (...how) => { count(); drawElements.apply(gl, how) }
+    gl.drawArrays = (...how) => { count(); drawArrays.apply(gl, how) }
+    const now = performance.now, failing = t.settled().then(() => '', String)
+    performance.now = () => now.call(performance) + 60_000
+    const failed = await failing, afterFailing = drawn
+    performance.now = now
+    await t.settled()
+    return { failed, afterFailing, afterAll: drawn }
+  })
+  assert.match(seen.failed, /still waiting after 30 s for \d+ map tiles/)
+  assert.ok(tiles.length > 20, `${tiles.length} pieces of the map`)
+  assert.equal(seen.afterFailing, 1)
+  assert.ok(seen.afterAll > 1 && seen.afterAll < 5, `${seen.afterAll} pictures`)
+  await page.context().close()
+})
+
+test('a pointer that moved before such a wait finds the aircraft under it', LONG, async () => {
+  browser ??= await launchBrowser()
+  const { page } = await openPage(browser, await serve({ heldClock: true }), { width: 900, height: 650 })
+  await page.waitForFunction(() => window.viewerTest !== undefined, undefined, { polling: 50, timeout: 60_000 })
+  const at = await page.evaluate(async () => {
+    const t = window.viewerTest as TestSurface
+    await t.ready
+    document.querySelector<HTMLElement>('#helpOk')!.click()
+    const id = t.ids().find((id) => !t.aircraft(id)!.onSurface)!
+    t.lookAt(id, { headingDeg: 0, pitchDeg: -45, rangeM: 3000 })
+    await t.clock.advance(500)
+    await t.settled()
+    return t.aircraft(id)!.screen!
+  })
+  await page.mouse.move(at.x, at.y)
+  await page.evaluate(() => (window.viewerTest as TestSurface).settled())
+  assert.equal(await page.locator('#tip').isVisible(), true, `the tip at ${JSON.stringify(at)}`)
+  await page.context().close()
+})
+
 test('a normal server has no viewerTest, whatever the address says', LONG, async () => {
   browser ??= await launchBrowser()
   const { page, consoleErrors } = await openPage(browser, await serve({ devMode: false }), { width: 400, height: 300, path: '/?viewerTest=1#test' })

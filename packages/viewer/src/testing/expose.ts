@@ -41,17 +41,24 @@ export function expose(parts: TestParts): void {
     if (draw) { widget.resize(); widget.render() } else cesium.frameWithoutDrawing(frames.run)
   }
   const pageClock = createPageClock({ ...parts, frame, drawingEnds: cesium.drawingEnds, stream: () => store.state })
-  // Things load only while frames are drawn. The clock may stand still meanwhile; nobody records those frames.
+  // Things load only in whole frames. The clock may stand still meanwhile; nobody records those frames. Only the last one
+  // is drawn: nobody sees the others, and in software their pictures would take the time that the loading needs.
   async function settle(waiting: () => string | undefined): Promise<void> {
-    let quiet = 0                      // drawn in a row with nothing on its way
+    let quiet = 0                      // in a row with nothing on its way
     settling = true
     try {
       await until(time, SETTLED_MS, () => {
-        if (clock.held) frame(true)
+        if (clock.held) {
+          if (quiet > 0) frame(true)
+          else { widget.resize(); cesium.frameWithoutPicture() }
+        }
         const what = waiting()
         quiet = what === undefined ? quiet + 1 : 0
         return what ?? (quiet < 2 ? 'one more frame' : undefined)
       })
+    } catch (error) {
+      if (clock.held) frame(true)      // what did load is seen
+      throw error
     } finally { settling = false }
   }
   const onItsWay = (): string | undefined => {

@@ -13,6 +13,10 @@ export interface CesiumPrivate {
   /** Everything Cesium does in a frame before and after `preRender` that moves the camera, without drawing: for tests
    * that hold the clock. (`initializeFrame`, `_postRender`) */
   frameWithoutDrawing(preRender: () => void): void
+  /** For tests: a whole frame, with all that loads in one, of which only the picture is left out. In software a picture
+   * takes up to half a second. What is drawn into a piece of the map has no pass, and is not left out. Nor is what a pick
+   * draws, to find what is under the pointer. (`context.clear`, `context.draw`, `resolveFramebuffers`, `frameState.passes`) */
+  frameWithoutPicture(): void
   /** Images in the icon atlas, which must not grow. (`_textureAtlas`) */
   atlasImages(): number
   /** How often the page read pixels back from the graphics card. (`context._gl.readPixels`, wrapped to count) */
@@ -24,7 +28,13 @@ export interface CesiumPrivate {
 
 interface EntityView { entity: unknown; update(time: JulianDate): void }
 interface PrivateWidget { _entityView: EntityView | undefined; _postRender(): void }
-interface PrivateScene { initializeFrame(): void; context: { _gl: WebGL2RenderingContext } }
+interface PrivateScene {
+  initializeFrame(): void
+  resolveFramebuffers(pass: unknown): void // the last strokes over the whole picture, and onto the page
+  context: { _gl: WebGL2RenderingContext; clear: Draws; draw: Draws }
+  frameState: { passes: { pick: boolean } }
+}
+type Draws = (command: unknown, pass: unknown, ...more: unknown[]) => void
 interface PrivateLens { _offCenterFrustum: PerspectiveOffCenterFrustum }
 
 function need(what: unknown, name: string): void {
@@ -36,6 +46,10 @@ export function openPrivate(widget: CesiumWidget): CesiumPrivate {
   need('_entityView' in hidden, '_entityView')
   need(hidden._postRender, '_postRender')
   need(inside.initializeFrame, 'initializeFrame')
+  need(inside.context.clear, 'context.clear')
+  need(inside.context.draw, 'context.draw')
+  need(inside.resolveFramebuffers, 'resolveFramebuffers')
+  need(inside.frameState.passes, 'frameState.passes')
   return {
     syncFollow() {
       const view = hidden._entityView
@@ -47,6 +61,14 @@ export function openPrivate(widget: CesiumWidget): CesiumPrivate {
       clock.tick()
       preRender()
       hidden._postRender()
+    },
+    frameWithoutPicture() {
+      const { context, resolveFramebuffers } = inside, { clear, draw } = context
+      const picking = (): boolean => inside.frameState.passes.pick
+      const notThePicture = (draws: Draws): Draws => (command, pass, ...more) => { if (!pass || picking()) draws.call(context, command, pass, ...more) }
+      Object.assign(context, { clear: notThePicture(clear), draw: notThePicture(draw) })
+      inside.resolveFramebuffers = (pass) => { if (picking()) resolveFramebuffers.call(scene, pass) }
+      try { widget.render() } finally { Object.assign(context, { clear, draw }); inside.resolveFramebuffers = resolveFramebuffers }
     },
     atlasImages: atlasImages(scene),
     readBacks: countReadBacks(inside),
