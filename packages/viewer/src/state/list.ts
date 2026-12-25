@@ -90,6 +90,9 @@ export function listMessage(rows: readonly ListRow[], traffic: Traffic | undefin
   if (onlyAtAirport(ui) && all.some(({ flight, hidden }) => !hidden && matches(flight, search))) {
     return { text: `No matching aircraft on the ${pack.shortName} surface.`, action: { id: 'include-all', label: 'Include all traffic' } }
   }
+  if (ui.sort === 'landing' && search && all.some(({ flight, hidden }) => !hidden && matches(flight, search))) {
+    return { text: `No match for “${search}” among those lined up with a runway`, action: { id: 'clear-search', label: 'Clear' } }
+  }
   if (search) return { text: `No aircraft match “${search}”`, action: { id: 'clear-search', label: 'Clear' } }
   if (ui.sort === 'landing') {
     const why = all.find(({ flight, hidden }) => hidden && flight.role.value === 'arriving')?.hidden

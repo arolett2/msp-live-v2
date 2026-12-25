@@ -37,19 +37,29 @@ export function createTrails(pack: Pick<AirportPack, 'elevationMslFt' | 'ellipso
     lookAt(detail) {
       lookedAt = detail?.flight.aircraftId
       if (!detail) return
-      const { flight: { aircraftId }, track } = detail, drawn = points.get(aircraftId) ?? [], own = new Map(drawn.flatMap((point) => fromServer.has(point) ? [] : [[point.t, point]]))
+      const { flight: { aircraftId, position }, track } = detail, drawn = points.get(aircraftId) ?? [], own = new Map(drawn.flatMap((point) => fromServer.has(point) ? [] : [[point.t, point]]))
       // The server does not say by which altimeter a height is. A report that both have gives the height of the field on it,
-      // for the reports up to the next one that both have. Without any, the last report before a landing or the first after
-      // a take-off is about that height. Without that either, the standard pressure is taken for the day's.
+      // for the reports up to the next one that both have.
       const zeroOf = ({ t, altFt }: Seen): number | undefined => { const point = own.get(t); return point && point.heightM > 0 && altFt !== undefined ? altFt * FT_M - point.heightM : undefined }
+      // On the ground that height is known by the day's pressure. Without it, the last report before a landing or the first
+      // after a take-off is about as high as the field, and without that either the standard pressure is taken for the day's.
       const touch = track.find(({ t, altFt }, i) => altFt !== undefined && [track[i - 1], track[i + 1]].some((next) => next && next.altFt === undefined && Math.abs(next.t - t) <= TOUCH_MS))
-      let zeroM = track.map(zeroOf).find((zero) => zero !== undefined) ?? (touch?.altFt ?? pack.elevationMslFt) * FT_M
-      const begin = track[0]?.t ?? Infinity, before = drawn.filter(({ t }) => t < begin)
-      let last = before.at(-1)
-      const seen = track.flatMap((report) => {
+      const { altBaroFt, altCorrectedFt } = position, fieldFt = altBaroFt !== undefined && altCorrectedFt !== undefined ? pack.elevationMslFt + altBaroFt - altCorrectedFt : touch?.altFt
+      const first = track.find((report) => zeroOf(report) !== undefined), firstM = first && zeroOf(first)
+      // On a cold or a warm day two altimeters differ the more the higher it is, so before the first report in common the
+      // one height goes over into the other.
+      const earlyM = (altFt: number): number => {
+        if (first?.altFt === undefined || firstM === undefined) return (fieldFt ?? pack.elevationMslFt) * FT_M
+        if (fieldFt === undefined || first.altFt <= fieldFt) return firstM
+        return fieldFt * FT_M + (firstM - fieldFt * FT_M) * Math.min(1, Math.max(0, (altFt - fieldFt) / (first.altFt - fieldFt)))
+      }
+      const begin = track[0]?.t ?? Infinity, end = track.at(-1)?.t ?? -Infinity, before = drawn.filter(({ t }) => t < begin), times = new Set(track.map(({ t }) => t))
+      const missing = [...own.values()].filter(({ t }) => t > begin && t < end && !times.has(t)) // without an altitude, so the server left it out
+      let last = before.at(-1), zeroM: number | undefined
+      const seen = [...track, ...missing.map(({ t, lat, lon }): Seen => ({ t, lat, lon }))].sort((a, b) => a.t - b.t).flatMap((report) => {
         const { t, lat, lon, altFt } = report, mine = own.get(t)
         zeroM = zeroOf(report) ?? zeroM
-        const point = mine ?? { t, lat, lon, heightM: altFt === undefined ? 0 : Math.max(0, altFt * FT_M - zeroM), onSurface: altFt === undefined }
+        const point = mine ?? { t, lat, lon, heightM: altFt === undefined ? 0 : Math.max(0, altFt * FT_M - (zeroM ?? earlyM(altFt))), onSurface: altFt === undefined }
         if (!mine) fromServer.add(point)
         return hasMoved(last, point) ? [last = point] : []
       })

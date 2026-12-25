@@ -1,6 +1,6 @@
 // One track for each aircraft from every positions source. No timers: time comes with each call.
 // SPEC section 7: which report counts, who the aircraft is, and when it is gone.
-import { createField, IDENTITY_FIELDS, KT_MS } from '@msp-live/model'
+import { createField, emergencyOf, IDENTITY_FIELDS, KT_MS } from '@msp-live/model'
 import type { AcceptedPosition, AircraftId, AircraftKind, AirportPack, EngineInput, IdentityFacts, IdentityField, LatLon, Ms, PositionReport } from '@msp-live/model'
 import { createProviderClock } from './provider-clock.ts'
 import type { ProviderClock } from './provider-clock.ts'
@@ -151,6 +151,10 @@ export const createMerge = (options: { pack: AirportPack; priority: string[]; se
       after[name] = { value, basis: 'reported', source, asOf: at }
       changed = true
     }
+    // A code that calls for help and never came again once it could count was only dialled in passing.
+    const code = after.squawk, holder = code && aircraft.voices.get(code.source)?.said.squawk
+    const calls = (observedAt: Ms): boolean => code !== undefined && emergencyOf({ squawk: code, position: { observedAt } }) !== undefined
+    if (code && calls(at) && !calls(holder?.value === code.value ? holder.at : code.asOf)) { delete after.squawk; changed = true }
     return changed ? after : before
   }
 

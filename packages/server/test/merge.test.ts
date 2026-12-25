@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { KT_MS, M_PER_DEG } from '@msp-live/model'
+import { KT_MS, M_PER_DEG, emergencyOf } from '@msp-live/model'
 import type { AircraftId, Ms, PositionReport } from '@msp-live/model'
 import { createMerge } from '../src/merge.ts'
 import type { MergeEvent, MergeSettings, Track } from '../src/merge.ts'
@@ -336,6 +336,22 @@ test('two sources that disagree do not change a field back and forth', () => {
   assert.deepEqual(types, ['A21N', 'B738'])
   listen(95, 105, undefined, 'A21N') // nobody has said the other for a minute
   assert.deepEqual(types, ['A21N', 'B738', 'A21N'])
+})
+
+test('identity: an emergency code that never comes again was only dialled in passing', () => {
+  for (const [last, stays] of [[1, false], [10, false], [11, true]] as const) {
+    const m = setUp([{ id: 'a' }]), code = () => m.track()?.identity.squawk?.value, calls = () => emergencyOf({ ...m.track()!.identity, position: m.track()!.position }) !== undefined
+    m.say(0, 'a', [row(0, { squawk: '1200' })])
+    for (let s = 1; s <= 60; s++) {
+      m.say(s * S, 'a', [row(s * S, s <= last ? { squawk: '7700' } : {})])
+      if (!stays) assert.equal(calls(), false, `${s} s`)
+    }
+    assert.deepEqual([code(), calls()], stays ? ['7700', true] : [undefined, false], `last sent at ${last} s`)
+  }
+  const m = setUp([{ id: 'a' }])
+  m.say(0, 'a', [row(0, { squawk: '1200' })])
+  for (let s = 1; s <= 60; s++) m.say(s * S, 'a', [row(s * S)])
+  assert.equal(m.track()!.identity.squawk?.value, '1200', 'any other code stays, as the other fields do')
 })
 
 test('the kind follows the category', () => {

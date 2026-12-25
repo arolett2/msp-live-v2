@@ -58,6 +58,7 @@ test('landing: nobody lined up, or a filter hides the arrivals', () => {
   assert.equal(says(sky, state({ filters: only('departing') })), 'No arrival that Show lets through is lined up with a runway [show-all: Show all]')
   assert.equal(says(sky, state({ filters: { ...START_FILTERS, types: ofType('A388') } })), 'No arrival that Show lets through is lined up with a runway [clear-types: Clear type filter]')
   assert.equal(says(sky, state({ search: 'nothing' })), 'No aircraft match “nothing” [clear-search: Clear]')
+  assert.equal(says(sky, state({ search: 'd' })), 'No match for “d” among those lined up with a runway [clear-search: Clear]')
 })
 
 test('the search looks at name, registration and type, not at the address of one that has a name', () => {

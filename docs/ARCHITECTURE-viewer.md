@@ -203,7 +203,7 @@ When things show:
 | Glow | Runways in use; hidden below 450 m camera height and in Arrival Cam |
 | Outline and ring | Not with the HUD hidden. A camera's subject has no outline |
 | Trails and stems | In the air only. A selected aircraft's trail also shows on the ground, with the switch off, and for up to 15 min from before the page was opened. None while a camera runs, except the trails of the replay in the Tour's time-lapse |
-| The label of an aircraft that sends an emergency code | Wherever it is, whatever the switch and the rules for the others say; not over a panel |
+| The label of an aircraft that sends an emergency code | Also with the switch off, without a name, as a vehicle or parked far away, and before all that nobody asked for. Like the others not over a panel, across another aircraft, at the edge or with the HUD hidden; while a camera runs, as in the next row |
 | Aircraft labels while a camera runs | The subject, and airborne arrivals and departures. In close shots the others only if drawn as a model; the subject's own is hidden once it covers over 90 px |
 
 `CesiumPrivate` hides every private part. Each function checks at start that what it needs exists and names it if not, so
@@ -413,7 +413,7 @@ List messages: "Waiting for data…"; "No aircraft in range right now."; "No air
 (Show all); "N aircraft hidden by the Show filters" (Show all); "No *types* in range right now" or "in the groups shown"
 (Clear type filter); "No matching aircraft on the MSP surface." (Include all traffic); "No current planes with known
 lengths."; "No recent report from anyone lined up with a runway."; "No arrival that Show lets through is lined up with a runway"
-(Show all, or Clear type filter).
+(Show all, or Clear type filter); "No match for “…” among those lined up with a runway" (Clear).
 
 `body` classes: `narrow` `short` `stale` `night` `film` `letterbox` `hud-hidden` `replaying` `has-sel`.
 

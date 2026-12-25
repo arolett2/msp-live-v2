@@ -122,7 +122,7 @@ export const conflictWords = (conflict: Conflict, flight: Flight, names: Airport
 // The three transponder codes that call for help. Only once positions at least 10 s apart came with it: while a pilot
 // dials another code any of them can come by, and an aircraft that has gone silent says nothing more.
 const HELP = new Map([['7500', 'hijack code'], ['7600', 'radio failure'], ['7700', 'emergency']]), DIALLED_MS = 10_000
-export const emergencyOf = ({ squawk, position }: Pick<Flight, 'squawk' | 'position'>): { code: string; meaning: string } | undefined => {
+export const emergencyOf = ({ squawk, position }: Pick<Flight, 'squawk'> & { position: Pick<AcceptedPosition, 'observedAt'> }): { code: string; meaning: string } | undefined => {
   const meaning = squawk && position.observedAt - squawk.asOf >= DIALLED_MS ? HELP.get(squawk.value) : undefined
   return squawk && meaning !== undefined ? { code: squawk.value, meaning } : undefined
 }
